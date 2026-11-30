@@ -1,0 +1,18 @@
+{
+  "name": "Turnos EP — Gestão de Escalas e Trocas",
+  "short_name": "Turnos EP",
+  "description": "Gestão de escalas, turnos e trocas de serviço",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "browser",
+  "background_color": "#020617",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./1000101809.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
