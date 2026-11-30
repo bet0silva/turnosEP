@@ -817,6 +817,68 @@
     </div>
   </div>
 
+<!-- Modal de Configuração e Sincronização com Google Apps Script -->
+  <div id="scriptSyncModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-base text-white">Sincronização via Google Apps Script</h3>
+          <p class="text-xs text-slate-400">Ficheiro: escalas_drive_data.json</p>
+        </div>
+        <button id="btnCloseScriptSync" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
+      </div>
+
+      <div class="p-4 space-y-3 text-xs sm:text-sm">
+        <div>
+          <label for="scriptExecUrlInput" class="block text-[11px] font-semibold text-slate-300 mb-1">
+            URL de Implantação do Apps Script (/exec) *
+          </label>
+          <input
+            id="scriptExecUrlInput"
+            type="url"
+            placeholder="https://script.google.com/macros/s/ID_IMPLEMENTACAO/exec"
+            class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+          />
+        </div>
+
+        <div>
+          <label for="scriptSecretInput" class="block text-[11px] font-semibold text-slate-300 mb-1">
+            Chave Secreta (APP_SECRET) *
+          </label>
+          <input
+            id="scriptSecretInput"
+            type="password"
+            placeholder="Introduza a APP_SECRET definida nas Script Properties"
+            class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+          />
+        </div>
+
+        <button id="btnSaveScriptConfig" type="button" class="w-full py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs transition">
+          💾 Guardar URL e Chave
+        </button>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="btnScriptUpload" type="button" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs transition">
+            ⬆️ Guardar no Drive
+          </button>
+          <button id="btnScriptDownload" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
+            ⬇️ Ler do Drive
+          </button>
+        </div>
+
+        <label class="flex items-center gap-2.5 bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 cursor-pointer select-none">
+          <input id="chkScriptAutoSync" type="checkbox" class="w-4 h-4 rounded accent-sky-400 cursor-pointer" />
+          <div>
+            <div class="text-xs font-bold text-sky-200">Sincronização automática ao gravar</div>
+            <div class="text-[10px] text-slate-400">Envia alterações por POST para o Apps Script após guardar localmente.</div>
+          </div>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div id="syncToast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[70] hidden bg-slate-800 border border-slate-600 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs font-semibold max-w-[92vw] text-center"></div>
+
   <!-- ==================== LÓGICA DA APLICAÇÃO ==================== -->
   <script>
     const STORAGE_KEY = 'turnos_ep_v5_data';
@@ -6265,6 +6327,284 @@
           showToast(`🔎 ${match.textContent.trim()}`);
         }
       });
+    });
+  </script>
+
+  <!-- ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT ==================== -->
+  <script>
+const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
+    const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
+
+    let scriptSyncCfg = loadScriptSyncCfg();
+    let scriptAutoSyncTimer = null;
+    let isScriptSyncing = false;
+
+    function loadScriptSyncCfg() {
+      try {
+        const raw = localStorage.getItem(SCRIPT_SYNC_CFG_KEY);
+        if (!raw) return { execUrl: '', secret: '', autoSync: true, lastSyncAt: '' };
+        const p = JSON.parse(raw);
+        return {
+          execUrl: String(p.execUrl || '').trim(),
+          secret: String(p.secret || '').trim(),
+          autoSync: p.autoSync !== undefined ? Boolean(p.autoSync) : true,
+          lastSyncAt: String(p.lastSyncAt || '')
+        };
+      } catch (e) {
+        return { execUrl: '', secret: '', autoSync: true, lastSyncAt: '' };
+      }
+    }
+
+    function saveScriptSyncCfg() {
+      try {
+        localStorage.setItem(SCRIPT_SYNC_CFG_KEY, JSON.stringify(scriptSyncCfg));
+      } catch (e) {}
+    }
+
+    function showSyncToast(msg) {
+      const el = document.getElementById('syncToast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showSyncToast._t);
+      showSyncToast._t = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function getCurrentAppStateForSync() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STATE_KEY);
+        return raw ? JSON.parse(raw) : { elements: [], schedules: [], swapRules: [] };
+      } catch (e) {
+        return { elements: [], schedules: [], swapRules: [] };
+      }
+    }
+
+    function buildAppsScriptPayload(stateObj) {
+      return {
+        team: Array.isArray(stateObj.elements) ? stateObj.elements : [],
+        schedules: Array.isArray(stateObj.schedules) ? stateObj.schedules : [],
+        swaps: Array.isArray(stateObj.swapRules) ? stateObj.swapRules : [],
+        extra: {
+          turnosEpState: stateObj
+        }
+      };
+    }
+
+    function extractAppStateFromScriptResponse(json) {
+      const data = json && json.data ? json.data : null;
+      if (!data || typeof data !== 'object') return null;
+      if (data.extra && data.extra.turnosEpState && typeof data.extra.turnosEpState === 'object') {
+        return data.extra.turnosEpState;
+      }
+      if (Array.isArray(data.elements)) {
+        return data;
+      }
+      return {
+        elements: Array.isArray(data.team) ? data.team : [],
+        schedules: Array.isArray(data.schedules) ? data.schedules : [],
+        swapRules: Array.isArray(data.swaps) ? data.swaps : []
+      };
+    }
+
+    function updateScriptSyncUI() {
+      const badge = document.getElementById('appsScriptBadge');
+      const statusTxt = document.getElementById('appsScriptStatusText');
+      const lastSyncEl = document.getElementById('appsScriptLastSync');
+      const urlInp = document.getElementById('scriptExecUrlInput');
+      const secInp = document.getElementById('scriptSecretInput');
+      const chkAuto = document.getElementById('chkScriptAutoSync');
+
+      if (urlInp && document.activeElement !== urlInp) urlInp.value = scriptSyncCfg.execUrl || '';
+      if (secInp && document.activeElement !== secInp) secInp.value = scriptSyncCfg.secret || '';
+      if (chkAuto) chkAuto.checked = Boolean(scriptSyncCfg.autoSync);
+
+      if (lastSyncEl) {
+        lastSyncEl.textContent = scriptSyncCfg.lastSyncAt
+          ? `Última sincronização: ${scriptSyncCfg.lastSyncAt}`
+          : '';
+      }
+
+      const configured = Boolean(scriptSyncCfg.execUrl && scriptSyncCfg.secret);
+
+      if (isScriptSyncing) {
+        if (badge) {
+          badge.textContent = 'A sincronizar...';
+          badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40';
+        }
+        if (statusTxt) statusTxt.textContent = 'A comunicar com o Google Apps Script...';
+        return;
+      }
+
+      if (configured) {
+        if (badge) {
+          badge.textContent = 'Configurado';
+          badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+        }
+        if (statusTxt) {
+          statusTxt.textContent = `Pronto para sincronizar com escalas_drive_data.json (${scriptSyncCfg.execUrl}).`;
+        }
+      } else {
+        if (badge) {
+          badge.textContent = 'Não configurado';
+          badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+        }
+        if (statusTxt) {
+          statusTxt.textContent = 'Configure o URL /exec do Apps Script e a APP_SECRET no botão "Sync Drive".';
+        }
+      }
+    }
+
+    async function pullFromAppsScript(silent = false) {
+      if (!scriptSyncCfg.execUrl || !scriptSyncCfg.secret) {
+        if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
+        return null;
+      }
+
+      isScriptSyncing = true;
+      updateScriptSyncUI();
+
+      try {
+        const sep = scriptSyncCfg.execUrl.includes('?') ? '&' : '?';
+        const url = `${scriptSyncCfg.execUrl}${sep}key=${encodeURIComponent(scriptSyncCfg.secret)}&_t=${Date.now()}`;
+        const res = await fetch(url, { method: 'GET' });
+        const json = await res.json();
+
+        if (!res.ok || !json || json.ok === false) {
+          throw new Error((json && json.error) || `HTTP ${res.status}`);
+        }
+
+        const extractedState = extractAppStateFromScriptResponse(json);
+        if (extractedState) {
+          localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(extractedState));
+          if (typeof appState === 'object' && appState !== null) {
+            Object.assign(appState, extractedState);
+            if (typeof syncControlsUI === 'function') syncControlsUI();
+            if (typeof renderActiveView === 'function') renderActiveView();
+          }
+        }
+
+        const now = new Date();
+        scriptSyncCfg.lastSyncAt = now.toLocaleString('pt-PT');
+        saveScriptSyncCfg();
+
+        if (!silent) showSyncToast('Dados lidos de escalas_drive_data.json com sucesso!');
+        return extractedState;
+      } catch (err) {
+        if (!silent) showSyncToast(`Erro ao ler do Drive: ${err.message || err}`);
+        return null;
+      } finally {
+        isScriptSyncing = false;
+        updateScriptSyncUI();
+      }
+    }
+
+    async function pushToAppsScript(action = 'saveAll', silent = false) {
+      if (!scriptSyncCfg.execUrl || !scriptSyncCfg.secret) {
+        if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
+        return false;
+      }
+
+      isScriptSyncing = true;
+      updateScriptSyncUI();
+
+      try {
+        const currentState = getCurrentAppStateForSync();
+        const bodyObj = {
+          key: scriptSyncCfg.secret,
+          action: action,
+          data: buildAppsScriptPayload(currentState)
+        };
+
+        // text/plain evita preflight CORS complexo no Google Apps Script Web App
+        const res = await fetch(scriptSyncCfg.execUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(bodyObj)
+        });
+        const json = await res.json();
+
+        if (!res.ok || !json || json.ok === false) {
+          throw new Error((json && json.error) || `HTTP ${res.status}`);
+        }
+
+        const now = new Date();
+        scriptSyncCfg.lastSyncAt = now.toLocaleString('pt-PT');
+        saveScriptSyncCfg();
+
+        if (!silent) showSyncToast('Dados guardados em escalas_drive_data.json!');
+        return true;
+      } catch (err) {
+        if (!silent) showSyncToast(`Erro ao guardar no Drive: ${err.message || err}`);
+        return false;
+      } finally {
+        isScriptSyncing = false;
+        updateScriptSyncUI();
+      }
+    }
+
+    function scheduleAppsScriptAutoSync() {
+      if (!scriptSyncCfg.autoSync || !scriptSyncCfg.execUrl || !scriptSyncCfg.secret) return;
+      clearTimeout(scriptAutoSyncTimer);
+      scriptAutoSyncTimer = setTimeout(() => {
+        pushToAppsScript('saveAll', true);
+      }, 1500);
+    }
+
+    // Intercepta chamadas a saveState() caso exista na página principal
+    if (typeof window.saveState === 'function') {
+      const originalSaveState = window.saveState;
+      window.saveState = function (skipCloudSync = false) {
+        const result = originalSaveState.apply(this, arguments);
+        if (!skipCloudSync) {
+          scheduleAppsScriptAutoSync();
+        }
+        return result;
+      };
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      updateScriptSyncUI();
+
+      const modal = document.getElementById('scriptSyncModal');
+      document.getElementById('btnOpenScriptSync')?.addEventListener('click', () => {
+        updateScriptSyncUI();
+        modal?.classList.remove('hidden');
+      });
+      document.getElementById('btnCloseScriptSync')?.addEventListener('click', () => {
+        modal?.classList.add('hidden');
+      });
+
+      document.getElementById('btnSaveScriptConfig')?.addEventListener('click', () => {
+        scriptSyncCfg.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
+        scriptSyncCfg.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
+        saveScriptSyncCfg();
+        updateScriptSyncUI();
+        showSyncToast('Configuração do Apps Script guardada.');
+      });
+
+      document.getElementById('chkScriptAutoSync')?.addEventListener('change', (e) => {
+        scriptSyncCfg.autoSync = Boolean(e.target.checked);
+        saveScriptSyncCfg();
+        showSyncToast(scriptSyncCfg.autoSync ? 'Sincronização automática ativa.' : 'Sincronização automática desativada.');
+      });
+
+      document.getElementById('btnScriptUpload')?.addEventListener('click', () => {
+        scriptSyncCfg.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
+        scriptSyncCfg.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
+        saveScriptSyncCfg();
+        pushToAppsScript('saveAll', false);
+      });
+
+      document.getElementById('btnScriptDownload')?.addEventListener('click', () => {
+        scriptSyncCfg.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
+        scriptSyncCfg.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
+        saveScriptSyncCfg();
+        pullFromAppsScript(false);
+      });
+
+      if (scriptSyncCfg.execUrl && scriptSyncCfg.secret) {
+        pullFromAppsScript(true);
+      }
     });
   </script>
 </body>
