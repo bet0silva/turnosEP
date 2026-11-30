@@ -6337,28 +6337,30 @@
 
   <!-- ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT ==================== -->
   <script>
-const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
+    const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
     const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
 
     let scriptSyncCfg = loadScriptSyncCfg();
     let scriptAutoSyncTimer = null;
     let isScriptSyncing = false;
+    let queuedScriptPush = null; // { action, silent } se houver pedido enquanto sincroniza
 
     const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyV7OKzwuYOgpu9sMLno2JczyFbbt-4fsp1MaFUtO-N5unH_3vkHkBfMohNyVvWxeI3RQ/exec';
 
     function loadScriptSyncCfg() {
       try {
         const raw = localStorage.getItem(SCRIPT_SYNC_CFG_KEY);
-        if (!raw) return { execUrl: DEFAULT_APPS_SCRIPT_URL, secret: '', autoSync: true, lastSyncAt: '' };
+        if (!raw) return { execUrl: DEFAULT_APPS_SCRIPT_URL, secret: '', autoSync: true, lastSyncAt: '', pendingPush: false };
         const p = JSON.parse(raw);
         return {
           execUrl: String(p.execUrl || DEFAULT_APPS_SCRIPT_URL).trim(),
           secret: String(p.secret || '').trim(),
           autoSync: p.autoSync !== undefined ? Boolean(p.autoSync) : true,
-          lastSyncAt: String(p.lastSyncAt || '')
+          lastSyncAt: String(p.lastSyncAt || ''),
+          pendingPush: Boolean(p.pendingPush)
         };
       } catch (e) {
-        return { execUrl: DEFAULT_APPS_SCRIPT_URL, secret: '', autoSync: true, lastSyncAt: '' };
+        return { execUrl: DEFAULT_APPS_SCRIPT_URL, secret: '', autoSync: true, lastSyncAt: '', pendingPush: false };
       }
     }
 
@@ -6374,7 +6376,7 @@ const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(showSyncToast._t);
-      showSyncToast._t = setTimeout(() => el.classList.add('hidden'), 3200);
+      showSyncToast._t = setTimeout(() => el.classList.add('hidden'), 3500);
     }
 
     function getCurrentAppStateForSync() {
@@ -6413,6 +6415,21 @@ const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       };
     }
 
+    async function parseAppsScriptResponse(res) {
+      const rawText = await res.text();
+      let json = null;
+      try {
+        json = rawText ? JSON.parse(rawText) : null;
+      } catch (parseErr) {
+        const snippet = (rawText || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+        throw new Error(`Resposta inválida do Apps Script (HTTP ${res.status})${snippet ? ': ' + snippet : ''}`);
+      }
+      if (!res.ok || !json || json.ok === false) {
+        throw new Error((json && json.error) || `Erro HTTP ${res.status}`);
+      }
+      return json;
+    }
+
     function updateScriptSyncUI() {
       const badge = document.getElementById('appsScriptBadge');
       const statusTxt = document.getElementById('appsScriptStatusText');
@@ -6426,9 +6443,10 @@ const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       if (chkAuto) chkAuto.checked = Boolean(scriptSyncCfg.autoSync);
 
       if (lastSyncEl) {
+        const pendingNote = scriptSyncCfg.pendingPush ? ' • Alterações locais pendentes de envio' : '';
         lastSyncEl.textContent = scriptSyncCfg.lastSyncAt
-          ? `Última sincronização: ${scriptSyncCfg.lastSyncAt}`
-          : '';
+          ? `Última sincronização: ${scriptSyncCfg.lastSyncAt}${pendingNote}`
+          : (scriptSyncCfg.pendingPush ? 'Alterações locais pendentes de envio' : '');
       }
 
       const configured = Boolean(scriptSyncCfg.execUrl && scriptSyncCfg.secret);
@@ -6444,11 +6462,15 @@ const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
 
       if (configured) {
         if (badge) {
-          badge.textContent = 'Configurado';
-          badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+          badge.textContent = scriptSyncCfg.pendingPush ? 'Pendente' : 'Configurado';
+          badge.className = scriptSyncCfg.pendingPush
+            ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40'
+            : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
         }
         if (statusTxt) {
-          statusTxt.textContent = `Pronto para sincronizar com escalas_drive_data.json (${scriptSyncCfg.execUrl}).`;
+          statusTxt.textContent = scriptSyncCfg.pendingPush
+            ? 'Existem alterações locais por enviar para escalas_drive_data.json.'
+            : 'Pronto para sincronizar com escalas_drive_data.json.';
         }
       } else {
         if (badge) {
@@ -6467,6 +6489,11 @@ const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
         return null;
       }
 
+      if (isScriptSyncing) {
+        if (!silent) showSyncToast('Aguarde: sincronização já em curso.');
+        return null;
+      }
+
       isScriptSyncing = true;
       updateScriptSyncUI();
 
@@ -6474,10 +6501,11 @@ const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
         const sep = scriptSyncCfg.execUrl.includes('?') ? '&' : '?';
         const url = `${scriptSyncCfg.execUrl}${sep}key=${encodeURIComponent(scriptSyncCfg.secret)}&_t=${Date.now()}`;
         const res = await fetch(url, { method: 'GET' });
-        const json = await res.json();
+        const json = await parseAppsScriptResponse(res);
 
-        if (!res.ok || !json || json.ok === false) {
-          throw new Error((json && json.error) || `HTTP ${res.status}`);
+        // Se entretanto o utilizador alterou dados locais durante o GET, não sobrescreve
+        if (scriptSyncCfg.pendingPush) {
+          return null;
         }
 
         const extractedState = extractAppStateFromScriptResponse(json);
@@ -6502,6 +6530,11 @@ const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       } finally {
         isScriptSyncing = false;
         updateScriptSyncUI();
+        if (queuedScriptPush) {
+          const nextPush = queuedScriptPush;
+          queuedScriptPush = null;
+          pushToAppsScript(nextPush.action, nextPush.silent);
+        }
       }
     }
 
@@ -6510,6 +6543,18 @@ const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
         if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
         return false;
       }
+
+      if (isScriptSyncing) {
+        queuedScriptPush = {
+          action,
+          silent: queuedScriptPush ? (queuedScriptPush.silent && silent) : silent
+        };
+        if (!silent) showSyncToast('A guardar assim que terminar o pedido atual...');
+        return false;
+      }
+
+      clearTimeout(scriptAutoSyncTimer);
+      scriptAutoSyncTimer = null;
 
       isScriptSyncing = true;
       updateScriptSyncUI();
@@ -6528,33 +6573,50 @@ const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(bodyObj)
         });
-        const json = await res.json();
-
-        if (!res.ok || !json || json.ok === false) {
-          throw new Error((json && json.error) || `HTTP ${res.status}`);
-        }
+        await parseAppsScriptResponse(res);
 
         const now = new Date();
         scriptSyncCfg.lastSyncAt = now.toLocaleString('pt-PT');
+        scriptSyncCfg.pendingPush = false;
         saveScriptSyncCfg();
 
         if (!silent) showSyncToast('Dados guardados em escalas_drive_data.json!');
         return true;
       } catch (err) {
+        scriptSyncCfg.pendingPush = true;
+        saveScriptSyncCfg();
         if (!silent) showSyncToast(`Erro ao guardar no Drive: ${err.message || err}`);
         return false;
       } finally {
         isScriptSyncing = false;
         updateScriptSyncUI();
+        if (queuedScriptPush) {
+          const nextPush = queuedScriptPush;
+          queuedScriptPush = null;
+          pushToAppsScript(nextPush.action, nextPush.silent);
+        }
       }
     }
 
     function scheduleAppsScriptAutoSync() {
-      if (!scriptSyncCfg.autoSync || !scriptSyncCfg.execUrl || !scriptSyncCfg.secret) return;
+      if (!scriptSyncCfg.execUrl || !scriptSyncCfg.secret) return;
+      scriptSyncCfg.pendingPush = true;
+      saveScriptSyncCfg();
+      updateScriptSyncUI();
+
+      if (!scriptSyncCfg.autoSync) return;
       clearTimeout(scriptAutoSyncTimer);
       scriptAutoSyncTimer = setTimeout(() => {
         pushToAppsScript('saveAll', true);
       }, 1500);
+    }
+
+    function flushPendingAppsScriptSync() {
+      if (!scriptSyncCfg.pendingPush) return;
+      if (!scriptSyncCfg.autoSync || !scriptSyncCfg.execUrl || !scriptSyncCfg.secret) return;
+      clearTimeout(scriptAutoSyncTimer);
+      scriptAutoSyncTimer = null;
+      pushToAppsScript('saveAll', true);
     }
 
     // Intercepta chamadas a saveState() caso exista na página principal
@@ -6568,6 +6630,16 @@ const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
         return result;
       };
     }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingAppsScriptSync();
+      }
+    });
+
+    window.addEventListener('pagehide', () => {
+      flushPendingAppsScriptSync();
+    });
 
     document.addEventListener('DOMContentLoaded', () => {
       updateScriptSyncUI();
@@ -6593,6 +6665,10 @@ const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       document.getElementById('chkScriptAutoSync')?.addEventListener('change', (e) => {
         scriptSyncCfg.autoSync = Boolean(e.target.checked);
         saveScriptSyncCfg();
+        updateScriptSyncUI();
+        if (scriptSyncCfg.autoSync && scriptSyncCfg.pendingPush) {
+          flushPendingAppsScriptSync();
+        }
         showSyncToast(scriptSyncCfg.autoSync ? 'Sincronização automática ativa.' : 'Sincronização automática desativada.');
       });
 
@@ -6606,12 +6682,24 @@ const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       document.getElementById('btnScriptDownload')?.addEventListener('click', () => {
         scriptSyncCfg.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
         scriptSyncCfg.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
+        if (scriptSyncCfg.pendingPush) {
+          const ok = window.confirm('Existem alterações locais ainda não enviadas para o Drive. Pretende mesmo substituí-las pelos dados da nuvem?');
+          if (!ok) return;
+          scriptSyncCfg.pendingPush = false;
+        }
         saveScriptSyncCfg();
         pullFromAppsScript(false);
       });
 
       if (scriptSyncCfg.execUrl && scriptSyncCfg.secret) {
-        pullFromAppsScript(true);
+        if (scriptSyncCfg.pendingPush) {
+          // Se havia alterações locais por enviar da sessão anterior, envia primeiro em vez de sobrescrever
+          if (scriptSyncCfg.autoSync) {
+            pushToAppsScript('saveAll', true);
+          }
+        } else {
+          pullFromAppsScript(true);
+        }
       }
     });
   </script>
