@@ -181,6 +181,7 @@
       color: #0f172a !important;
     }
   </style>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="bg-slate-950 text-slate-100 flex flex-col h-[100dvh] overflow-hidden select-none">
 
@@ -284,7 +285,7 @@
         <span>🎨</span><span>Cores e Siglas dos Turnos</span>
       </button>
       <hr class="border-slate-800 my-2" />
-      <button id="btnOpenScriptSync" data-nav="script-sync" type="button" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-emerald-200">
+      <button id="btnOpenScriptSync" data-nav="script-sync" type="button" onclick="if(typeof openScriptSyncModal==='function')openScriptSyncModal();" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-emerald-200">
         <span class="flex items-center gap-3"><span>☁️</span><span>Sync Drive (Script)</span></span>
         <span id="appsScriptBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Configurar</span>
       </button>
@@ -305,12 +306,61 @@
     <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
         <div>
-          <h3 class="font-extrabold text-base text-white">Menu Backup</h3>
-          <p class="text-xs text-slate-300">Cópias locais (.json) ou limpeza dos dados</p>
+          <h3 class="font-extrabold text-base text-white">Menu Backup & Google Drive</h3>
+          <p class="text-xs text-slate-300">Sincronização na nuvem, cópias locais ou limpeza</p>
         </div>
         <button id="btnCloseBackupModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-200 hover:text-white">✕</button>
       </div>
       <div class="p-4 overflow-y-auto space-y-3 text-sm">
+        <!-- Secção Google Drive Sync -->
+        <div class="bg-slate-800/80 border border-sky-500/40 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-base">☁️</span>
+              <div>
+                <h4 class="font-extrabold text-sky-300 text-xs uppercase tracking-wider">Sincronização Google Drive</h4>
+                <p id="driveSyncStatusText" class="text-[11px] text-slate-300">Desligado</p>
+              </div>
+            </div>
+            <span id="driveSyncBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">Offline</span>
+          </div>
+
+          <div>
+            <label for="driveClientIdInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Google OAuth Client ID (Aplicação Web)</label>
+            <div class="flex gap-1.5">
+              <input id="driveClientIdInput" type="text" placeholder="Ex.: 123456789-xxxx.apps.googleusercontent.com"
+                class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
+              <button id="btnSaveDriveClientId" type="button" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white shrink-0">
+                Guardar ID
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2">
+            <button id="btnDriveConnect" type="button" class="w-full py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs shadow transition flex items-center justify-center gap-2">
+              <span>🔐</span><span id="btnDriveConnectLabel">Ligar / Autenticar Google Drive</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnDriveUploadNow" type="button" class="py-2 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow transition flex items-center justify-center gap-1.5">
+              <span>⬆️</span><span>Guardar no Drive</span>
+            </button>
+            <button id="btnDriveDownloadNow" type="button" class="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition flex items-center justify-center gap-1.5">
+              <span>⬇️</span><span>Ler do Drive</span>
+            </button>
+          </div>
+
+          <label class="flex items-center gap-2.5 bg-slate-900/80 border border-slate-700/80 rounded-xl px-3 py-2 cursor-pointer select-none">
+            <input id="chkDriveAutoSync" type="checkbox" class="w-4 h-4 rounded accent-sky-400 cursor-pointer" />
+            <div>
+              <div class="text-xs font-bold text-sky-200">Sincronização automática</div>
+              <div class="text-[10px] text-slate-400">Grava no Drive automaticamente sempre que alterar escalas, trocas ou notas.</div>
+            </div>
+          </label>
+          <p id="driveLastSyncInfo" class="text-[10px] text-slate-400 text-right"></p>
+        </div>
+
         <!-- Secção Backup Local (.json) -->
         <div class="space-y-2">
           <h4 class="font-bold text-slate-400 text-[11px] uppercase tracking-wider px-1">Ficheiros Locais (.json)</h4>
@@ -977,6 +1027,9 @@
       if (!skipCloudSync) {
         if (typeof scheduleAppsScriptAutoSync === 'function') {
           scheduleAppsScriptAutoSync();
+        }
+        if (typeof scheduleDriveAutoUpload === 'function') {
+          scheduleDriveAutoUpload();
         }
       }
     }
@@ -5501,6 +5554,7 @@
     }
 
     function openBackupModal() {
+      updateDriveSyncUI();
       document.getElementById('backupModal').classList.remove('hidden');
     }
 
@@ -5528,6 +5582,347 @@
       document.getElementById('confirmDialog').classList.add('hidden');
       confirmCallback = null;
     }
+
+    /* ==================== INTEGRAÇÃO GOOGLE DRIVE API v3 ==================== */
+
+    const DRIVE_CONFIG_KEY = 'turnos_ep_drive_cfg_v1';
+    const DRIVE_SYNC_FILENAME = 'turnos_ep_sync.json';
+    const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file';
+
+    let driveSyncConfig = loadDriveSyncConfig();
+    let driveTokenClient = null;
+    let driveAccessToken = null;
+    let driveTokenExpiresAt = 0;
+    let driveCachedFileId = null;
+    let driveAutoSyncTimer = null;
+    let driveHasPendingChanges = false;
+    let drivePendingAction = null; // 'upload' | 'download' | 'connect' | null
+    let isDriveSyncing = false;
+
+    function loadDriveSyncConfig() {
+      try {
+        const raw = localStorage.getItem(DRIVE_CONFIG_KEY);
+        if (!raw) return { clientId: '', autoSync: true, lastSyncAt: '' };
+        const parsed = JSON.parse(raw);
+        return {
+          clientId: String(parsed.clientId || '').trim(),
+          autoSync: parsed.autoSync !== undefined ? Boolean(parsed.autoSync) : true,
+          lastSyncAt: String(parsed.lastSyncAt || '')
+        };
+      } catch (e) {
+        return { clientId: '', autoSync: true, lastSyncAt: '' };
+      }
+    }
+
+    function saveDriveSyncConfig() {
+      try {
+        localStorage.setItem(DRIVE_CONFIG_KEY, JSON.stringify(driveSyncConfig));
+      } catch (e) {}
+    }
+
+    function isDriveTokenValid() {
+      return Boolean(driveAccessToken && Date.now() < driveTokenExpiresAt - 30000);
+    }
+
+    function updateDriveSyncUI() {
+      const inp = document.getElementById('driveClientIdInput');
+      if (inp && document.activeElement !== inp) {
+        inp.value = driveSyncConfig.clientId || '';
+      }
+      const chk = document.getElementById('chkDriveAutoSync');
+      if (chk) {
+        chk.checked = Boolean(driveSyncConfig.autoSync);
+      }
+
+      const statusText = document.getElementById('driveSyncStatusText');
+      const badge = document.getElementById('driveSyncBadge');
+      const btnConnectLbl = document.getElementById('btnDriveConnectLabel');
+      const lastSyncEl = document.getElementById('driveLastSyncInfo');
+
+      if (lastSyncEl) {
+        lastSyncEl.textContent = driveSyncConfig.lastSyncAt
+          ? `Última sincronização: ${driveSyncConfig.lastSyncAt}`
+          : '';
+      }
+
+      if (!statusText || !badge) return;
+
+      if (isDriveSyncing) {
+        statusText.textContent = 'A sincronizar com o Google Drive...';
+        badge.textContent = 'A sincronizar';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40';
+        return;
+      }
+
+      if (isDriveTokenValid()) {
+        statusText.textContent = `Ligado (${DRIVE_SYNC_FILENAME})`;
+        badge.textContent = 'Ligado';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+        if (btnConnectLbl) btnConnectLbl.textContent = 'Renovar Sessão Google Drive';
+      } else if (driveSyncConfig.clientId) {
+        statusText.textContent = 'Client ID configurado • Clique em Ligar';
+        badge.textContent = 'Pronto';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40';
+        if (btnConnectLbl) btnConnectLbl.textContent = 'Ligar / Autenticar Google Drive';
+      } else {
+        statusText.textContent = 'Introduza o Client ID OAuth Web abaixo';
+        badge.textContent = 'Sem ID';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-300';
+        if (btnConnectLbl) btnConnectLbl.textContent = 'Ligar / Autenticar Google Drive';
+      }
+    }
+
+    function initGoogleTokenClient() {
+      const clientId = (driveSyncConfig.clientId || '').trim();
+      if (!clientId) {
+        showToast('Introduza e guarde primeiro o Google OAuth Client ID.');
+        return false;
+      }
+      if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+        showToast('Biblioteca Google Identity ainda a carregar. Verifique a ligação à internet e tente novamente.');
+        return false;
+      }
+
+      driveTokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: DRIVE_SCOPES,
+        callback: async (tokenResponse) => {
+          if (tokenResponse && tokenResponse.error) {
+            isDriveSyncing = false;
+            updateDriveSyncUI();
+            showToast(`Erro de autenticação Google: ${tokenResponse.error}`);
+            return;
+          }
+          if (tokenResponse && tokenResponse.access_token) {
+            driveAccessToken = tokenResponse.access_token;
+            const expiresInSec = Number(tokenResponse.expires_in || 3500);
+            driveTokenExpiresAt = Date.now() + expiresInSec * 1000;
+            updateDriveSyncUI();
+
+            const action = drivePendingAction;
+            drivePendingAction = null;
+            if (action === 'upload') {
+              await uploadStateToGoogleDrive(false);
+            } else if (action === 'download') {
+              await downloadStateFromGoogleDrive();
+            } else {
+              showToast('Conta Google Drive ligada com sucesso!');
+            }
+          }
+        }
+      });
+      return true;
+    }
+
+    function requestDriveAccess(actionAfterAuth = 'connect', silentOnly = false) {
+      if (!initGoogleTokenClient()) return;
+      drivePendingAction = actionAfterAuth;
+      try {
+        driveTokenClient.requestAccessToken({ prompt: silentOnly ? '' : 'consent' });
+      } catch (e) {
+        drivePendingAction = null;
+        if (!silentOnly) {
+          showToast('Não foi possível abrir a janela de login Google.');
+        }
+      }
+    }
+
+    async function findDriveSyncFileId() {
+      if (driveCachedFileId) return driveCachedFileId;
+      const q = encodeURIComponent(`name='${DRIVE_SYNC_FILENAME}' and trashed=false`);
+      const url = `https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc`;
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${driveAccessToken}` }
+      });
+      if (res.status === 401) {
+        driveAccessToken = null;
+        throw new Error('TOKEN_EXPIRED');
+      }
+      if (!res.ok) {
+        throw new Error(`Erro ao pesquisar ficheiro no Drive (${res.status})`);
+      }
+      const data = await res.json();
+      if (data.files && data.files.length > 0) {
+        driveCachedFileId = data.files[0].id;
+        return driveCachedFileId;
+      }
+      return null;
+    }
+
+    async function uploadStateToGoogleDrive(isAuto = false) {
+      if (!driveSyncConfig.clientId) {
+        if (!isAuto) showToast('Configure primeiro o Google OAuth Client ID no menu Backup.');
+        return;
+      }
+      if (!isDriveTokenValid()) {
+        if (isAuto) {
+          updateDriveSyncUI();
+          return;
+        }
+        requestDriveAccess('upload', false);
+        return;
+      }
+
+      isDriveSyncing = true;
+      updateDriveSyncUI();
+
+      try {
+        const fileId = await findDriveSyncFileId();
+        const payloadObj = {
+          ...appState,
+          _syncedAt: new Date().toISOString()
+        };
+        const jsonBody = JSON.stringify(payloadObj, null, 2);
+
+        if (fileId) {
+          const uploadUrl = `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`;
+          const res = await fetch(uploadUrl, {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${driveAccessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: jsonBody
+          });
+          if (!res.ok) throw new Error(`Falha ao atualizar no Drive (${res.status})`);
+        } else {
+          const metadata = {
+            name: DRIVE_SYNC_FILENAME,
+            mimeType: 'application/json'
+          };
+          const boundary = 'turnos_ep_boundary_' + Date.now();
+          const multipartBody =
+            `--${boundary}\r\n` +
+            `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+            `${JSON.stringify(metadata)}\r\n` +
+            `--${boundary}\r\n` +
+            `Content-Type: application/json\r\n\r\n` +
+            `${jsonBody}\r\n` +
+            `--${boundary}--`;
+
+          const createUrl = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+          const res = await fetch(createUrl, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${driveAccessToken}`,
+              'Content-Type': `multipart/related; boundary=${boundary}`
+            },
+            body: multipartBody
+          });
+          if (!res.ok) throw new Error(`Falha ao criar ficheiro no Drive (${res.status})`);
+          const created = await res.json();
+          if (created && created.id) driveCachedFileId = created.id;
+        }
+
+        driveHasPendingChanges = false;
+        const now = new Date();
+        const timeStr = `${formatDatePT(formatDateISO(now))} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        driveSyncConfig.lastSyncAt = timeStr;
+        saveDriveSyncConfig();
+        if (!isAuto) {
+          showToast('Dados guardados no Google Drive com sucesso!');
+        }
+      } catch (err) {
+        if (err && err.message === 'TOKEN_EXPIRED') {
+          driveCachedFileId = null;
+          if (!isAuto) requestDriveAccess('upload', false);
+        } else if (!isAuto) {
+          showToast(`Erro ao guardar no Drive: ${err.message || err}`);
+        }
+      } finally {
+        isDriveSyncing = false;
+        updateDriveSyncUI();
+      }
+    }
+
+    async function downloadStateFromGoogleDrive() {
+      if (!driveSyncConfig.clientId) {
+        showToast('Configure primeiro o Google OAuth Client ID no menu Backup.');
+        return;
+      }
+      if (!isDriveTokenValid()) {
+        requestDriveAccess('download', false);
+        return;
+      }
+
+      isDriveSyncing = true;
+      updateDriveSyncUI();
+
+      try {
+        const fileId = await findDriveSyncFileId();
+        if (!fileId) {
+          showToast(`Ficheiro "${DRIVE_SYNC_FILENAME}" ainda não existe no Google Drive. Clique primeiro em "Guardar no Drive".`);
+          return;
+        }
+
+        const url = `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`;
+        const res = await fetch(url, {
+          headers: { Authorization: `Bearer ${driveAccessToken}` }
+        });
+        if (!res.ok) throw new Error(`Falha ao ler do Drive (${res.status})`);
+
+        const parsed = await res.json();
+        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.elements)) {
+          showToast('O ficheiro no Google Drive tem formato inválido.');
+          return;
+        }
+
+        appState = {
+          ...createInitialState(),
+          ...parsed,
+          appBgColor: parsed.appBgColor || '#020617',
+          t1Minus1: Boolean(parsed.t1Minus1),
+          shifts: { ...DEFAULT_SHIFTS, ...(parsed.shifts || {}) }
+        };
+        saveState(true);
+        syncControlsUI();
+        renderActiveView();
+
+        const now = new Date();
+        const timeStr = `${formatDatePT(formatDateISO(now))} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        driveSyncConfig.lastSyncAt = timeStr;
+        saveDriveSyncConfig();
+        showToast('Dados carregados do Google Drive com sucesso!');
+      } catch (err) {
+        if (err && err.message === 'TOKEN_EXPIRED') {
+          driveCachedFileId = null;
+          requestDriveAccess('download', false);
+        } else {
+          showToast(`Erro ao ler do Drive: ${err.message || err}`);
+        }
+      } finally {
+        isDriveSyncing = false;
+        updateDriveSyncUI();
+      }
+    }
+
+    function flushPendingDriveAutoUpload() {
+      if (!driveHasPendingChanges) return;
+      if (!driveSyncConfig.autoSync || !driveSyncConfig.clientId || !isDriveTokenValid()) return;
+      if (isDriveSyncing) return;
+      clearTimeout(driveAutoSyncTimer);
+      driveAutoSyncTimer = null;
+      uploadStateToGoogleDrive(true);
+    }
+
+    function scheduleDriveAutoUpload() {
+      driveHasPendingChanges = true;
+      if (!driveSyncConfig.autoSync || !driveSyncConfig.clientId || !isDriveTokenValid()) return;
+      clearTimeout(driveAutoSyncTimer);
+      driveAutoSyncTimer = setTimeout(() => {
+        flushPendingDriveAutoUpload();
+      }, 2500);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingDriveAutoUpload();
+      }
+    });
+
+    window.addEventListener('pagehide', () => {
+      flushPendingDriveAutoUpload();
+    });
 
     /* ==================== INICIALIZAÇÃO DE EVENTOS ==================== */
 
@@ -5778,6 +6173,46 @@
       });
 
       document.getElementById('btnCloseBackupModal').addEventListener('click', closeBackupModal);
+      document.getElementById('btnSaveDriveClientId').addEventListener('click', () => {
+        const val = document.getElementById('driveClientIdInput').value.trim();
+        driveSyncConfig.clientId = val;
+        driveCachedFileId = null;
+        driveAccessToken = null;
+        driveTokenExpiresAt = 0;
+        saveDriveSyncConfig();
+        updateDriveSyncUI();
+        showToast(val ? 'Client ID guardado! Agora clique em "Ligar / Autenticar Google Drive".' : 'Client ID removido.');
+      });
+      document.getElementById('btnDriveConnect').addEventListener('click', () => {
+        const val = document.getElementById('driveClientIdInput').value.trim();
+        if (val && val !== driveSyncConfig.clientId) {
+          driveSyncConfig.clientId = val;
+          saveDriveSyncConfig();
+        }
+        requestDriveAccess('connect', false);
+      });
+      document.getElementById('btnDriveUploadNow').addEventListener('click', () => {
+        const val = document.getElementById('driveClientIdInput').value.trim();
+        if (val && val !== driveSyncConfig.clientId) {
+          driveSyncConfig.clientId = val;
+          saveDriveSyncConfig();
+        }
+        uploadStateToGoogleDrive(false);
+      });
+      document.getElementById('btnDriveDownloadNow').addEventListener('click', () => {
+        const val = document.getElementById('driveClientIdInput').value.trim();
+        if (val && val !== driveSyncConfig.clientId) {
+          driveSyncConfig.clientId = val;
+          saveDriveSyncConfig();
+        }
+        downloadStateFromGoogleDrive();
+      });
+      document.getElementById('chkDriveAutoSync').addEventListener('change', (e) => {
+        driveSyncConfig.autoSync = Boolean(e.target.checked);
+        saveDriveSyncConfig();
+        updateDriveSyncUI();
+        showToast(driveSyncConfig.autoSync ? 'Sincronização automática ativada.' : 'Sincronização automática desativada.');
+      });
       document.getElementById('btnBackupExportFull').addEventListener('click', () => {
         closeBackupModal();
         exportBackupJSON();
@@ -6068,14 +6503,13 @@
     });
   </script>
 
-<!-- ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT ==================== -->
+  <!-- ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT ==================== -->
   <script>
     (function () {
       const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
       const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyV7OKzwuYOgpu9sMLno2JczyFbbt-4fsp1MaFUtO-N5unH_3vkHkBfMohNyVvWxeI3RQ/exec';
-      // Coloque aqui a sua APP_SECRET para qualquer dispositivo novo sincronizar logo ao abrir:
-      const DEFAULT_APPS_SCRIPT_SECRET = 'COLOQUE_AQUI_A_SUA_APP_SECRET';
+      const POLL_INTERVAL_MS = 3000;
 
       function loadScriptSyncCfg() {
         try {
@@ -6083,27 +6517,30 @@
           if (!raw) {
             return {
               execUrl: DEFAULT_APPS_SCRIPT_URL,
-              secret: DEFAULT_APPS_SCRIPT_SECRET,
+              secret: '',
               autoSync: true,
               lastSyncAt: '',
-              pendingPush: false
+              pendingPush: false,
+              lastKnownUpdatedAt: 0
             };
           }
           const p = JSON.parse(raw);
           return {
             execUrl: String(p.execUrl || DEFAULT_APPS_SCRIPT_URL).trim(),
-            secret: String(p.secret || DEFAULT_APPS_SCRIPT_SECRET).trim(),
+            secret: String(p.secret || '').trim(),
             autoSync: p.autoSync !== undefined ? Boolean(p.autoSync) : true,
             lastSyncAt: String(p.lastSyncAt || ''),
-            pendingPush: Boolean(p.pendingPush)
+            pendingPush: Boolean(p.pendingPush),
+            lastKnownUpdatedAt: Number(p.lastKnownUpdatedAt) || 0
           };
         } catch (e) {
           return {
             execUrl: DEFAULT_APPS_SCRIPT_URL,
-            secret: DEFAULT_APPS_SCRIPT_SECRET,
+            secret: '',
             autoSync: true,
             lastSyncAt: '',
-            pendingPush: false
+            pendingPush: false,
+            lastKnownUpdatedAt: 0
           };
         }
       }
@@ -6120,8 +6557,10 @@
       }
 
       let scriptAutoSyncTimer = null;
+      let scriptPollTimer = null;
       let isScriptSyncing = false;
       let queuedScriptPush = null;
+      let lastStampedSnapshot = null;
 
       function saveScriptSyncCfg() {
         try {
@@ -6138,25 +6577,153 @@
         showSyncToast._t = setTimeout(() => el.classList.add('hidden'), 3500);
       }
 
+      function getStateUpdatedAt(stateObj) {
+        if (!stateObj || typeof stateObj !== 'object') return 0;
+        const ts = Number(stateObj._updatedAt || 0);
+        return Number.isFinite(ts) ? ts : 0;
+      }
+
+      function touchStateUpdatedAt(stateObj) {
+        const nowTs = Date.now();
+        if (stateObj && typeof stateObj === 'object') {
+          const curTs = getStateUpdatedAt(stateObj);
+          stateObj._updatedAt = nowTs > curTs ? nowTs : curTs + 1;
+          const cfg = getCfg();
+          if (stateObj._updatedAt > (Number(cfg.lastKnownUpdatedAt) || 0)) {
+            cfg.lastKnownUpdatedAt = stateObj._updatedAt;
+          }
+          return stateObj._updatedAt;
+        }
+        return nowTs;
+      }
+
+      function ensureEntryMetaObj(stateObj) {
+        if (!stateObj || typeof stateObj !== 'object') {
+          return { manualOverrides: {}, notes: {}, schedules: {}, swaps: {} };
+        }
+        if (!stateObj.entryMeta || typeof stateObj.entryMeta !== 'object') {
+          stateObj.entryMeta = {};
+        }
+        const m = stateObj.entryMeta;
+        m.manualOverrides = (m.manualOverrides && typeof m.manualOverrides === 'object') ? m.manualOverrides : {};
+        m.notes = (m.notes && typeof m.notes === 'object') ? m.notes : {};
+        m.schedules = (m.schedules && typeof m.schedules === 'object') ? m.schedules : {};
+        m.swaps = (m.swaps && typeof m.swaps === 'object') ? m.swaps : {};
+        return m;
+      }
+
+      function captureSimpleStateSnapshot(stateObj) {
+        if (!stateObj || typeof stateObj !== 'object') {
+          return { manualOverrides: {}, notes: {}, schedules: {}, swaps: {} };
+        }
+        const manual = {};
+        Object.entries(stateObj.manualOverrides || {}).forEach(([k, v]) => {
+          manual[k] = JSON.stringify(v);
+        });
+        const notes = {};
+        Object.entries(stateObj.notes || {}).forEach(([k, v]) => {
+          notes[k] = JSON.stringify(v);
+        });
+        const schedules = {};
+        (Array.isArray(stateObj.schedules) ? stateObj.schedules : []).forEach((s) => {
+          if (s && s.id !== undefined && s.id !== null) {
+            schedules[String(s.id)] = JSON.stringify(s);
+          }
+        });
+        const swaps = {};
+        (Array.isArray(stateObj.swapRules) ? stateObj.swapRules : []).forEach((r) => {
+          if (r && r.id !== undefined && r.id !== null) {
+            swaps[String(r.id)] = JSON.stringify(r);
+          }
+        });
+        return { manualOverrides: manual, notes, schedules, swaps };
+      }
+
+      function stampChangedEntriesMeta(stateObj) {
+        if (!stateObj || typeof stateObj !== 'object') return;
+        const nowTs = touchStateUpdatedAt(stateObj);
+        const meta = ensureEntryMetaObj(stateObj);
+        const curSnap = captureSimpleStateSnapshot(stateObj);
+        const prevSnap = lastStampedSnapshot || { manualOverrides: {}, notes: {}, schedules: {}, swaps: {} };
+
+        const stampMap = (curMap, prevMap, tsMap) => {
+          const keys = new Set([...Object.keys(curMap), ...Object.keys(prevMap)]);
+          keys.forEach((k) => {
+            if (curMap[k] !== prevMap[k]) {
+              if (curMap[k] !== undefined) {
+                tsMap[k] = nowTs;
+              } else {
+                delete tsMap[k];
+              }
+            } else if (curMap[k] !== undefined && !tsMap[k]) {
+              tsMap[k] = nowTs;
+            }
+          });
+        };
+
+        stampMap(curSnap.manualOverrides, prevSnap.manualOverrides, meta.manualOverrides);
+        stampMap(curSnap.notes, prevSnap.notes, meta.notes);
+        stampMap(curSnap.schedules, prevSnap.schedules, meta.schedules);
+        stampMap(curSnap.swaps, prevSnap.swaps, meta.swaps);
+
+        lastStampedSnapshot = curSnap;
+      }
+
+      function isUserActivelyEditing() {
+        const active = document.activeElement;
+        if (active && (
+          active.tagName === 'INPUT' ||
+          active.tagName === 'TEXTAREA' ||
+          active.tagName === 'SELECT' ||
+          active.isContentEditable
+        )) {
+          return true;
+        }
+        const openModalIds = [
+          'dayModal',
+          'quickShiftEditModal',
+          'elementsModal',
+          'scheduleModal',
+          'swapsModal',
+          'customizeModal',
+          'backupModal',
+          'swapPdfModal',
+          'scriptSyncModal',
+          'confirmDialog',
+          'choiceDialog'
+        ];
+        return openModalIds.some((id) => {
+          const el = document.getElementById(id);
+          return el && !el.classList.contains('hidden');
+        });
+      }
+
       function getCurrentAppStateForSync() {
         if (typeof appState === 'object' && appState !== null && Array.isArray(appState.elements)) {
           return appState;
         }
         try {
           const raw = localStorage.getItem(LOCAL_STATE_KEY);
-          return raw ? JSON.parse(raw) : { elements: [], schedules: [], swapRules: [] };
+          return raw ? JSON.parse(raw) : { elements: [], schedules: [], swapRules: [], _updatedAt: 0 };
         } catch (e) {
-          return { elements: [], schedules: [], swapRules: [] };
+          return { elements: [], schedules: [], swapRules: [], _updatedAt: 0 };
         }
       }
 
       function buildAppsScriptPayload(stateObj) {
+        stampChangedEntriesMeta(stateObj);
+        const updatedAt = getStateUpdatedAt(stateObj) || touchStateUpdatedAt(stateObj);
         return {
           team: Array.isArray(stateObj.elements) ? stateObj.elements : [],
           schedules: Array.isArray(stateObj.schedules) ? stateObj.schedules : [],
           swaps: Array.isArray(stateObj.swapRules) ? stateObj.swapRules : [],
+          _updatedAt: updatedAt,
           extra: {
-            turnosEpState: stateObj
+            _updatedAt: updatedAt,
+            turnosEpState: {
+              ...stateObj,
+              _updatedAt: updatedAt
+            }
           }
         };
       }
@@ -6164,16 +6731,180 @@
       function extractAppStateFromScriptResponse(json) {
         const data = json && json.data ? json.data : null;
         if (!data || typeof data !== 'object') return null;
+
+        const topUpdatedAt = Number(data._updatedAt || json._updatedAt || 0) || 0;
+
         if (data.extra && data.extra.turnosEpState && typeof data.extra.turnosEpState === 'object') {
-          return data.extra.turnosEpState;
+          const inner = data.extra.turnosEpState;
+          const extraTs = Number(data.extra._updatedAt || 0) || 0;
+          const innerTs = Number(inner._updatedAt || 0) || 0;
+          return {
+            ...inner,
+            _updatedAt: Math.max(topUpdatedAt, extraTs, innerTs)
+          };
         }
+
         if (Array.isArray(data.elements)) {
-          return data;
+          return {
+            ...data,
+            _updatedAt: Math.max(topUpdatedAt, Number(data._updatedAt || 0) || 0)
+          };
         }
+
         return {
           elements: Array.isArray(data.team) ? data.team : [],
           schedules: Array.isArray(data.schedules) ? data.schedules : [],
-          swapRules: Array.isArray(data.swaps) ? data.swaps : []
+          swapRules: Array.isArray(data.swaps) ? data.swaps : [],
+          _updatedAt: topUpdatedAt
+        };
+      }
+
+      function mergeKeyMapsWithMeta(localMap, remoteMap, localTsMap, remoteTsMap, fallbackLocalTs, fallbackRemoteTs) {
+        const merged = {};
+        const mergedTs = {};
+
+        const lMap = (localMap && typeof localMap === 'object') ? localMap : {};
+        const rMap = (remoteMap && typeof remoteMap === 'object') ? remoteMap : {};
+        const lTs = (localTsMap && typeof localTsMap === 'object') ? localTsMap : {};
+        const rTs = (remoteTsMap && typeof remoteTsMap === 'object') ? remoteTsMap : {};
+
+        const allKeys = new Set([...Object.keys(lMap), ...Object.keys(rMap)]);
+
+        allKeys.forEach((key) => {
+          const hasLocal = Object.prototype.hasOwnProperty.call(lMap, key);
+          const hasRemote = Object.prototype.hasOwnProperty.call(rMap, key);
+          const tLocal = Number(lTs[key] || fallbackLocalTs || 0) || 0;
+          const tRemote = Number(rTs[key] || fallbackRemoteTs || 0) || 0;
+
+          if (hasLocal && hasRemote) {
+            if (tLocal > tRemote) {
+              merged[key] = lMap[key];
+              mergedTs[key] = tLocal;
+            } else {
+              merged[key] = rMap[key];
+              mergedTs[key] = tRemote || fallbackRemoteTs;
+            }
+          } else if (hasLocal) {
+            merged[key] = lMap[key];
+            mergedTs[key] = tLocal || fallbackLocalTs;
+          } else if (hasRemote) {
+            merged[key] = rMap[key];
+            mergedTs[key] = tRemote || fallbackRemoteTs;
+          }
+        });
+
+        return { merged, mergedTs };
+      }
+
+      function mergeItemsByIdWithMeta(localArr, remoteArr, localTsMap, remoteTsMap, fallbackLocalTs, fallbackRemoteTs) {
+        const byId = new Map();
+        const tsOut = {};
+
+        const putEntry = (item, tsVal) => {
+          if (!item || item.id === undefined || item.id === null) return;
+          const idKey = String(item.id);
+          const ts = Number(tsVal || 0) || 0;
+          const prev = byId.get(idKey);
+          if (!prev || ts >= prev.ts) {
+            byId.set(idKey, { item, ts });
+            tsOut[idKey] = ts;
+          }
+        };
+
+        (Array.isArray(localArr) ? localArr : []).forEach((it) => {
+          putEntry(it, localTsMap[String(it && it.id)] || fallbackLocalTs || 0);
+        });
+
+        (Array.isArray(remoteArr) ? remoteArr : []).forEach((it) => {
+          putEntry(it, remoteTsMap[String(it && it.id)] || fallbackRemoteTs || 0);
+        });
+
+        return {
+          merged: Array.from(byId.values()).map((entry) => entry.item),
+          mergedTs: tsOut
+        };
+      }
+
+      function mergeLocalAndRemoteAppState(localState, remoteState) {
+        const normLocal = typeof normalizeAppState === 'function'
+          ? normalizeAppState(localState || {})
+          : (localState || {});
+        const normRemote = typeof normalizeAppState === 'function'
+          ? normalizeAppState(remoteState || {})
+          : (remoteState || {});
+
+        const localFallbackTs = getStateUpdatedAt(normLocal);
+        const remoteFallbackTs = getStateUpdatedAt(normRemote);
+
+        const lMeta = ensureEntryMetaObj(normLocal);
+        const rMeta = ensureEntryMetaObj(normRemote);
+
+        const manualMerged = mergeKeyMapsWithMeta(
+          normLocal.manualOverrides,
+          normRemote.manualOverrides,
+          lMeta.manualOverrides,
+          rMeta.manualOverrides,
+          localFallbackTs,
+          remoteFallbackTs
+        );
+
+        const notesMerged = mergeKeyMapsWithMeta(
+          normLocal.notes,
+          normRemote.notes,
+          lMeta.notes,
+          rMeta.notes,
+          localFallbackTs,
+          remoteFallbackTs
+        );
+
+        const schedulesMerged = mergeItemsByIdWithMeta(
+          normLocal.schedules,
+          normRemote.schedules,
+          lMeta.schedules,
+          rMeta.schedules,
+          localFallbackTs,
+          remoteFallbackTs
+        );
+
+        const swapsMerged = mergeItemsByIdWithMeta(
+          normLocal.swapRules,
+          normRemote.swapRules,
+          lMeta.swaps,
+          rMeta.swaps,
+          localFallbackTs,
+          remoteFallbackTs
+        );
+
+        const allTs = [
+          localFallbackTs,
+          remoteFallbackTs,
+          ...Object.values(manualMerged.mergedTs),
+          ...Object.values(notesMerged.mergedTs),
+          ...Object.values(schedulesMerged.mergedTs),
+          ...Object.values(swapsMerged.mergedTs)
+        ].map((n) => Number(n) || 0);
+
+        const effectiveUpdatedAt = Math.max(0, ...allTs);
+
+        const preferRemoteMeta = remoteFallbackTs >= localFallbackTs;
+        const basePick = preferRemoteMeta ? normRemote : normLocal;
+
+        return {
+          ...basePick,
+          elements: Array.isArray(normRemote.elements) && normRemote.elements.length > 0
+            ? normRemote.elements
+            : normLocal.elements,
+          manualOverrides: manualMerged.merged,
+          notes: notesMerged.merged,
+          schedules: schedulesMerged.merged,
+          swapRules: swapsMerged.merged,
+          entryMeta: {
+            manualOverrides: manualMerged.mergedTs,
+            notes: notesMerged.mergedTs,
+            schedules: schedulesMerged.mergedTs,
+            swaps: swapsMerged.mergedTs
+          },
+          _updatedAt: effectiveUpdatedAt
         };
       }
 
@@ -6212,7 +6943,7 @@
             : (cfg.pendingPush ? 'Alterações locais pendentes de envio' : '');
         }
 
-        const configured = Boolean(cfg.execUrl && cfg.secret && cfg.secret !== 'COLOQUE_AQUI_A_SUA_APP_SECRET');
+        const configured = Boolean(cfg.execUrl && cfg.secret);
 
         if (isScriptSyncing) {
           if (badge) {
@@ -6225,7 +6956,7 @@
 
         if (configured) {
           if (badge) {
-            badge.textContent = cfg.pendingPush ? 'Pendente' : 'Sincronizado';
+            badge.textContent = cfg.pendingPush ? 'Pendente' : 'Configurado';
             badge.className = cfg.pendingPush
               ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40'
               : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
@@ -6233,86 +6964,38 @@
           if (statusTxt) {
             statusTxt.textContent = cfg.pendingPush
               ? 'Existem alterações locais por enviar para escalas_drive_data.json.'
-              : 'Ligado e sincronizado com escalas_drive_data.json.';
+              : 'Sincronização ativa (3 s) com escalas_drive_data.json.';
           }
         } else {
           if (badge) {
-            badge.textContent = 'Configurar';
+            badge.textContent = 'Não configurado';
             badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
           }
           if (statusTxt) {
-            statusTxt.textContent = 'Configure o URL /exec e a APP_SECRET.';
+            statusTxt.textContent = 'Configure o URL /exec do Apps Script e a APP_SECRET no botão "Sync Drive".';
           }
         }
       }
 
-      function applyDownloadedStateToCalendar(normalized) {
-        if (typeof appState === 'object' && appState !== null) {
-          // Preserva a vista/data atual do dispositivo se já estiver a navegar, mas aplica todos os dados da nuvem
-          const LOCAL_ONLY = ['viewMode', 'focusedDate', 'selectedElement', 'displayMode'];
-          const keep = {};
-          LOCAL_ONLY.forEach((k) => { keep[k] = appState[k]; });
-
-          const stripLocal = (o) => {
-            const c = { ...o };
-            LOCAL_ONLY.forEach((k) => { delete c[k]; });
-            return JSON.stringify(c);
-          };
-          // Sem alterações na nuvem: não redesenha (evita saltos de scroll e trabalho inútil)
-          if (stripLocal(appState) === stripLocal(normalized)) return;
-
-          Object.keys(appState).forEach((k) => { delete appState[k]; });
-          Object.assign(appState, normalized);
-
-          LOCAL_ONLY.forEach((k) => { if (keep[k] !== undefined) appState[k] = keep[k]; });
-          if (!appState.viewMode) appState.viewMode = 'month';
-          if (!appState.focusedDate) appState.focusedDate = formatDateISO(new Date());
-
-          // Garante que existe um elemento selecionado válido após carregar do Drive
-          if (typeof getHeaderOrderedElements === 'function') {
-            const ordered = getHeaderOrderedElements();
-            if (ordered.length > 0) {
-              const exists = ordered.some((el) => Number(el.id) === Number(appState.selectedElement));
-              if (!exists) {
-                appState.selectedElement = Number(ordered[0].id);
-              }
-            }
-          }
-
-          if (typeof applyAppBackgroundColor === 'function') {
-            applyAppBackgroundColor(appState.appBgColor || '#020617');
-          }
-          if (typeof saveState === 'function') {
-            saveState(true);
-          } else {
-            localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState));
-          }
-          if (typeof syncControlsUI === 'function') syncControlsUI();
-          // Força sempre redesenho completo do calendário após sincronizar do Drive
-          if (typeof renderActiveView === 'function') {
-            renderActiveView();
-          }
-        } else {
-          localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(normalized));
-        }
-      }
-
-      async function pullFromAppsScript(silent = false, forceOverwrite = false) {
+      async function pullFromAppsScript(silent = false, options = {}) {
+        const forceApply = Boolean(options && options.forceApply);
+        const isBackgroundPoll = Boolean(options && options.isBackgroundPoll);
         const cfg = getCfg();
-        if (!cfg.execUrl || !cfg.secret || cfg.secret === 'COLOQUE_AQUI_A_SUA_APP_SECRET') {
+
+        if (!cfg.execUrl || !cfg.secret) {
           if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
           return null;
+        }
+
+        if (isBackgroundPoll) {
+          if (document.visibilityState !== 'visible') return null;
+          if (isScriptSyncing || cfg.pendingPush || scriptAutoSyncTimer !== null) return null;
+          if (isUserActivelyEditing()) return null;
         }
 
         if (isScriptSyncing) {
           if (!silent) showSyncToast('Aguarde: sincronização já em curso.');
           return null;
-        }
-
-        // Se há alterações locais por enviar e não foi forçado, envia primeiro antes de ler
-        if (cfg.pendingPush && !forceOverwrite) {
-          const pushed = await pushToAppsScript('saveAll', true);
-          if (!pushed) return null;
         }
 
         isScriptSyncing = true;
@@ -6321,23 +7004,75 @@
         try {
           const sep = cfg.execUrl.includes('?') ? '&' : '?';
           const url = `${cfg.execUrl}${sep}key=${encodeURIComponent(cfg.secret)}&_t=${Date.now()}`;
-          const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+          const res = await fetch(url, { method: 'GET' });
           const json = await parseAppsScriptResponse(res);
+
+          if (!forceApply && (cfg.pendingPush || scriptAutoSyncTimer !== null || isUserActivelyEditing())) {
+            return null;
+          }
 
           const extractedState = extractAppStateFromScriptResponse(json);
           if (extractedState) {
+            const currentLocal = getCurrentAppStateForSync();
+            const localUpdatedAt = Math.max(
+              getStateUpdatedAt(currentLocal),
+              Number(cfg.lastKnownUpdatedAt) || 0
+            );
+            const remoteUpdatedAt = getStateUpdatedAt(extractedState);
+
+            if (!forceApply && remoteUpdatedAt > 0 && localUpdatedAt > 0 && remoteUpdatedAt <= localUpdatedAt) {
+              const now = new Date();
+              cfg.lastSyncAt = now.toLocaleString('pt-PT');
+              saveScriptSyncCfg();
+              return extractedState;
+            }
+
+            const finalStateToApply = forceApply
+              ? extractedState
+              : mergeLocalAndRemoteAppState(currentLocal, extractedState);
+
             const normalized = typeof normalizeAppState === 'function'
-              ? normalizeAppState(extractedState)
-              : extractedState;
-            applyDownloadedStateToCalendar(normalized);
+              ? normalizeAppState(finalStateToApply)
+              : finalStateToApply;
+
+            const appliedTs = Math.max(remoteUpdatedAt, getStateUpdatedAt(normalized));
+            if (appliedTs > 0) {
+              normalized._updatedAt = appliedTs;
+              cfg.lastKnownUpdatedAt = Math.max(Number(cfg.lastKnownUpdatedAt) || 0, appliedTs);
+            }
+
+            if (typeof appState === 'object' && appState !== null) {
+              const prevSnap = typeof snapshotCalendarDiffState === 'function'
+                ? snapshotCalendarDiffState(appState)
+                : null;
+              Object.keys(appState).forEach((k) => { delete appState[k]; });
+              Object.assign(appState, normalized);
+              lastStampedSnapshot = captureSimpleStateSnapshot(appState);
+
+              if (typeof applyAppBackgroundColor === 'function') {
+                applyAppBackgroundColor(appState.appBgColor || '#020617');
+              }
+              if (typeof saveState === 'function') {
+                saveState(true);
+              } else {
+                localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState));
+              }
+              if (typeof syncControlsUI === 'function') syncControlsUI();
+              if (typeof applyCalendarUpdateAfterDiff === 'function' && prevSnap) {
+                applyCalendarUpdateAfterDiff(prevSnap);
+              } else if (typeof renderActiveView === 'function') {
+                renderActiveView();
+              }
+            } else {
+              localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(normalized));
+            }
           }
 
           const now = new Date();
           cfg.lastSyncAt = now.toLocaleString('pt-PT');
-          cfg.pendingPush = false;
           saveScriptSyncCfg();
 
-          if (!silent) showSyncToast('Calendário atualizado a partir do Drive!');
+          if (!silent) showSyncToast('Dados lidos de escalas_drive_data.json com sucesso!');
           return extractedState;
         } catch (err) {
           if (!silent) showSyncToast(`Erro ao ler do Drive: ${err.message || err}`);
@@ -6355,7 +7090,7 @@
 
       async function pushToAppsScript(action = 'saveAll', silent = false) {
         const cfg = getCfg();
-        if (!cfg.execUrl || !cfg.secret || cfg.secret === 'COLOQUE_AQUI_A_SUA_APP_SECRET') {
+        if (!cfg.execUrl || !cfg.secret) {
           if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
           return false;
         }
@@ -6365,6 +7100,7 @@
             action,
             silent: queuedScriptPush ? (queuedScriptPush.silent && silent) : silent
           };
+          if (!silent) showSyncToast('A guardar assim que terminar o pedido atual...');
           return false;
         }
 
@@ -6414,7 +7150,9 @@
 
       function scheduleAppsScriptAutoSync() {
         const cfg = getCfg();
-        if (!cfg.execUrl || !cfg.secret || cfg.secret === 'COLOQUE_AQUI_A_SUA_APP_SECRET') return;
+        const currentState = getCurrentAppStateForSync();
+        stampChangedEntriesMeta(currentState);
+        if (!cfg.execUrl || !cfg.secret) return;
         cfg.pendingPush = true;
         saveScriptSyncCfg();
         updateScriptSyncUI();
@@ -6422,6 +7160,7 @@
         if (!cfg.autoSync) return;
         clearTimeout(scriptAutoSyncTimer);
         scriptAutoSyncTimer = setTimeout(() => {
+          scriptAutoSyncTimer = null;
           pushToAppsScript('saveAll', true);
         }, 1200);
       }
@@ -6429,10 +7168,19 @@
       function flushPendingAppsScriptSync() {
         const cfg = getCfg();
         if (!cfg.pendingPush) return;
-        if (!cfg.autoSync || !cfg.execUrl || !cfg.secret || cfg.secret === 'COLOQUE_AQUI_A_SUA_APP_SECRET') return;
+        if (!cfg.autoSync || !cfg.execUrl || !cfg.secret) return;
         clearTimeout(scriptAutoSyncTimer);
         scriptAutoSyncTimer = null;
         pushToAppsScript('saveAll', true);
+      }
+
+      function startScriptPolling() {
+        if (scriptPollTimer !== null) return;
+        scriptPollTimer = setInterval(() => {
+          const cfg = getCfg();
+          if (!cfg.execUrl || !cfg.secret) return;
+          pullFromAppsScript(true, { isBackgroundPoll: true });
+        }, POLL_INTERVAL_MS);
       }
 
       window.scheduleAppsScriptAutoSync = scheduleAppsScriptAutoSync;
@@ -6441,14 +7189,13 @@
       window.pushToAppsScript = pushToAppsScript;
       window.updateScriptSyncUI = updateScriptSyncUI;
 
-      // Ao sair/ocultar a app envia alterações pendentes; ao voltar a abrir/focar lê atualizações de outros dispositivos
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
           flushPendingAppsScriptSync();
         } else if (document.visibilityState === 'visible') {
           const cfg = getCfg();
-          if (cfg.autoSync && cfg.execUrl && cfg.secret && cfg.secret !== 'COLOQUE_AQUI_A_SUA_APP_SECRET') {
-            pullFromAppsScript(true, false);
+          if (cfg.execUrl && cfg.secret && !cfg.pendingPush && !isUserActivelyEditing()) {
+            pullFromAppsScript(true, { isBackgroundPoll: true });
           }
         }
       });
@@ -6490,7 +7237,9 @@
 
       function initAppsScriptSyncUI() {
         const cfg = getCfg();
+        lastStampedSnapshot = captureSimpleStateSnapshot(getCurrentAppStateForSync());
         updateScriptSyncUI();
+        startScriptPolling();
 
         const modal = document.getElementById('scriptSyncModal');
         modal?.addEventListener('click', (e) => {
@@ -6505,7 +7254,11 @@
           updateScriptSyncUI();
           if (current.execUrl && current.secret) {
             showSyncToast('Configuração guardada! A sincronizar...');
-            pullFromAppsScript(false, false);
+            if (current.pendingPush) {
+              pushToAppsScript('saveAll', false);
+            } else {
+              pullFromAppsScript(false);
+            }
           } else {
             showSyncToast('Preencha o URL e a APP_SECRET.');
           }
@@ -6516,8 +7269,8 @@
           current.autoSync = Boolean(e.target.checked);
           saveScriptSyncCfg();
           updateScriptSyncUI();
-          if (current.autoSync) {
-            pullFromAppsScript(true, false);
+          if (current.autoSync && current.pendingPush) {
+            flushPendingAppsScriptSync();
           }
           showSyncToast(current.autoSync ? 'Sincronização automática ativa.' : 'Sincronização automática desativada.');
         });
@@ -6537,14 +7290,20 @@
           if (current.pendingPush) {
             const ok = window.confirm('Existem alterações locais ainda não enviadas para o Drive. Pretende mesmo substituí-las pelos dados da nuvem?');
             if (!ok) return;
+            current.pendingPush = false;
           }
           saveScriptSyncCfg();
-          pullFromAppsScript(false, true);
+          pullFromAppsScript(false, { forceApply: true });
         });
 
-        // Sincronização automática imediata ao abrir a página em qualquer dispositivo
-        if (cfg.execUrl && cfg.secret && cfg.secret !== 'COLOQUE_AQUI_A_SUA_APP_SECRET') {
-          pullFromAppsScript(false, false);
+        if (cfg.execUrl && cfg.secret) {
+          if (cfg.pendingPush && cfg.autoSync) {
+            pushToAppsScript('saveAll', true).then(() => {
+              pullFromAppsScript(true);
+            });
+          } else {
+            pullFromAppsScript(false);
+          }
         } else {
           showSyncToast('Sync Drive: configure a APP_SECRET no menu lateral quando pretender sincronizar.');
         }
