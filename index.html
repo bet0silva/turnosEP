@@ -285,7 +285,7 @@
         <span>🎨</span><span>Cores e Siglas dos Turnos</span>
       </button>
       <hr class="border-slate-800 my-2" />
-      <button id="btnOpenScriptSync" data-nav="script-sync" type="button" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-emerald-200">
+      <button id="btnOpenScriptSync" data-nav="script-sync" type="button" onclick="if(typeof openScriptSyncModal==='function')openScriptSyncModal();" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-emerald-200">
         <span class="flex items-center gap-3"><span>☁️</span><span>Sync Drive (Script)</span></span>
         <span id="appsScriptBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Configurar</span>
       </button>
@@ -5655,20 +5655,12 @@
           };
           const boundary = 'turnos_ep_boundary_' + Date.now();
           const multipartBody =
-            `--${boundary}
-` +
-            `Content-Type: application/json; charset=UTF-8
-
-` +
-            `${JSON.stringify(metadata)}
-` +
-            `--${boundary}
-` +
-            `Content-Type: application/json
-
-` +
-            `${jsonBody}
-` +
+            `--${boundary}\r\n` +
+            `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+            `${JSON.stringify(metadata)}\r\n` +
+            `--${boundary}\r\n` +
+            `Content-Type: application/json\r\n\r\n` +
+            `${jsonBody}\r\n` +
             `--${boundary}--`;
 
           const createUrl = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
@@ -6766,16 +6758,16 @@
       });
 
       if (scriptSyncCfg.execUrl && scriptSyncCfg.secret) {
-        if (scriptSyncCfg.pendingPush) {
-          // Se havia alterações locais por enviar da sessão anterior, envia primeiro em vez de sobrescrever
-          if (scriptSyncCfg.autoSync) {
-            pushToAppsScript('saveAll', true);
-          }
+        if (scriptSyncCfg.pendingPush && scriptSyncCfg.autoSync) {
+          pushToAppsScript('saveAll', true).then(() => {
+            pullFromAppsScript(true);
+          });
         } else {
-          pullFromAppsScript(true);
+          pullFromAppsScript(false);
         }
       } else {
-        showSyncToast('Sync Drive: introduza a APP_SECRET no menu.');
+        showSyncToast('Sync Drive: introduza a APP_SECRET para carregar os dados.');
+        openScriptSyncModal();
       }
     }
 
