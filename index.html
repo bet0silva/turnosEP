@@ -1012,7 +1012,7 @@
 
     let lastLocalStorageError = '';
 
-    function saveState(skipCloudSync = false) {
+    function saveState(skipCloudSync = false, navOnly = false) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
         lastLocalStorageError = '';
@@ -1024,7 +1024,7 @@
         showToast(`Aviso armazenamento local (${errName}). A app continua em memória.`);
       }
 
-      if (!skipCloudSync) {
+      if (!skipCloudSync && !navOnly) {
         if (typeof scheduleAppsScriptAutoSync === 'function') {
           scheduleAppsScriptAutoSync();
         }
@@ -1778,6 +1778,37 @@
             oldBtn.replaceWith(newBtn);
             updatedAny = true;
           }
+        });
+
+        if (scrollContainer) scrollContainer.scrollTop = prevScrollTop;
+        return updatedAny;
+      }
+
+      if (appState.viewMode === 'week') {
+        const container = document.getElementById('weekViewContainer');
+        if (!container) return false;
+
+        const activeEl = document.activeElement;
+        const affectedMondays = new Set();
+        let updatedAny = false;
+
+        changedDates.forEach((dateISO) => {
+          const dayCard = container.querySelector(`.week-day-card[data-date="${CSS.escape(dateISO)}"]`);
+          if (!dayCard) return;
+          if (activeEl && dayCard.contains(activeEl) && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
+            return;
+          }
+          const weekBlock = dayCard.closest('.week-block');
+          if (weekBlock && weekBlock.dataset.monday) {
+            affectedMondays.add(weekBlock.dataset.monday);
+          }
+        });
+
+        affectedMondays.forEach((mondayISO) => {
+          const oldWeek = container.querySelector(`.week-block[data-monday="${CSS.escape(mondayISO)}"]`);
+          if (!oldWeek) return;
+          oldWeek.replaceWith(buildWeekBlock(mondayISO));
+          updatedAny = true;
         });
 
         if (scrollContainer) scrollContainer.scrollTop = prevScrollTop;
@@ -2793,7 +2824,7 @@
 
     function openDayModal(dateISO) {
       appState.focusedDate = dateISO;
-      saveState();
+      saveState(false, true);
 
       const modal = document.getElementById('dayModal');
       const dObj = parseDateISO(dateISO);
@@ -5977,7 +6008,7 @@
             const newISO = `${y}-${String(m + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
             if (appState.focusedDate !== newISO) {
               appState.focusedDate = newISO;
-              saveState();
+              saveState(false, true);
             }
           }
         } else if (appState.viewMode === 'week') {
@@ -6007,7 +6038,7 @@
             const newISO = (curISO >= mondayISO && curISO <= sundayISO) ? curISO : mondayISO;
             if (appState.focusedDate !== newISO) {
               appState.focusedDate = newISO;
-              saveState();
+              saveState(false, true);
             }
           }
         } else if (appState.viewMode === 'day') {
@@ -6034,7 +6065,7 @@
             const newISO = activeBlock.dataset.date;
             if (appState.focusedDate !== newISO) {
               appState.focusedDate = newISO;
-              saveState();
+              saveState(false, true);
             }
           }
         }
@@ -6064,26 +6095,26 @@
 
       document.getElementById('elementSelect').addEventListener('change', (e) => {
         appState.selectedElement = Number(e.target.value);
-        saveState();
+        saveState(false, true);
         syncControlsUI();
         renderActiveView();
       });
 
       document.getElementById('btnModeIndividual').addEventListener('click', () => {
         appState.displayMode = 'individual';
-        saveState();
+        saveState(false, true);
         syncControlsUI();
         renderActiveView();
       });
       document.getElementById('btnModeElTrocas').addEventListener('click', () => {
         appState.displayMode = 'el_trocas';
-        saveState();
+        saveState(false, true);
         syncControlsUI();
         renderActiveView();
       });
       document.getElementById('btnModeAll').addEventListener('click', () => {
         appState.displayMode = 'all';
-        saveState();
+        saveState(false, true);
         syncControlsUI();
         renderActiveView();
       });
@@ -6091,28 +6122,28 @@
       document.getElementById('btnViewMonth').addEventListener('click', () => {
         updateFocusedDateFromScroll();
         appState.viewMode = 'month';
-        saveState();
+        saveState(false, true);
         syncControlsUI();
         renderActiveView();
       });
       document.getElementById('btnViewWeek').addEventListener('click', () => {
         updateFocusedDateFromScroll();
         appState.viewMode = 'week';
-        saveState();
+        saveState(false, true);
         syncControlsUI();
         renderActiveView();
       });
       document.getElementById('btnViewDay').addEventListener('click', () => {
         updateFocusedDateFromScroll();
         appState.viewMode = 'day';
-        saveState();
+        saveState(false, true);
         syncControlsUI();
         renderActiveView();
       });
 
       const jumpToToday = () => {
         appState.focusedDate = formatDateISO(new Date());
-        saveState();
+        saveState(false, true);
         renderActiveView();
         closeDrawer();
       };
@@ -6154,7 +6185,7 @@
           closeDrawer();
           if (action === 'today') {
             appState.focusedDate = formatDateISO(new Date());
-            saveState();
+            saveState(false, true);
             renderActiveView();
           } else if (action === 'elements') {
             openElementsModal();
@@ -6669,16 +6700,19 @@
         lastStampedSnapshot = curSnap;
       }
 
-      function isUserActivelyEditing() {
+      function isUserTypingInField() {
         const active = document.activeElement;
-        if (active && (
+        return Boolean(active && (
           active.tagName === 'INPUT' ||
           active.tagName === 'TEXTAREA' ||
           active.tagName === 'SELECT' ||
           active.isContentEditable
-        )) {
-          return true;
-        }
+        ));
+      }
+
+      function isAnyModalOrDrawerOpen() {
+        const drawer = document.getElementById('sideDrawer');
+        if (drawer && !drawer.classList.contains('-translate-x-full')) return true;
         const openModalIds = [
           'dayModal',
           'quickShiftEditModal',
@@ -6891,6 +6925,13 @@
 
         return {
           ...basePick,
+          focusedDate: normLocal.focusedDate || basePick.focusedDate,
+          viewMode: normLocal.viewMode || basePick.viewMode,
+          displayMode: normLocal.displayMode || basePick.displayMode,
+          selectedElement: normLocal.selectedElement || basePick.selectedElement,
+          preferredElementId: normLocal.preferredElementId !== undefined ? normLocal.preferredElementId : basePick.preferredElementId,
+          t1Minus1: Boolean(normLocal.t1Minus1),
+          appBgColor: normLocal.appBgColor || basePick.appBgColor,
           elements: Array.isArray(normRemote.elements) && normRemote.elements.length > 0
             ? normRemote.elements
             : normLocal.elements,
@@ -6990,7 +7031,7 @@
         if (isBackgroundPoll) {
           if (document.visibilityState !== 'visible') return null;
           if (isScriptSyncing || cfg.pendingPush || scriptAutoSyncTimer !== null) return null;
-          if (isUserActivelyEditing()) return null;
+          if (isUserTypingInField()) return null;
         }
 
         if (isScriptSyncing) {
@@ -7007,7 +7048,7 @@
           const res = await fetch(url, { method: 'GET' });
           const json = await parseAppsScriptResponse(res);
 
-          if (!forceApply && (cfg.pendingPush || scriptAutoSyncTimer !== null || isUserActivelyEditing())) {
+          if (!forceApply && (cfg.pendingPush || scriptAutoSyncTimer !== null || isUserTypingInField())) {
             return null;
           }
 
@@ -7042,26 +7083,49 @@
             }
 
             if (typeof appState === 'object' && appState !== null) {
+              const prevDataSig = JSON.stringify({
+                elements: appState.elements || [],
+                schedules: appState.schedules || [],
+                swapRules: appState.swapRules || [],
+                manualOverrides: appState.manualOverrides || {},
+                notes: appState.notes || {}
+              });
+              const nextDataSig = JSON.stringify({
+                elements: normalized.elements || [],
+                schedules: normalized.schedules || [],
+                swapRules: normalized.swapRules || [],
+                manualOverrides: normalized.manualOverrides || {},
+                notes: normalized.notes || {}
+              });
+
               const prevSnap = typeof snapshotCalendarDiffState === 'function'
                 ? snapshotCalendarDiffState(appState)
                 : null;
+
               Object.keys(appState).forEach((k) => { delete appState[k]; });
               Object.assign(appState, normalized);
               lastStampedSnapshot = captureSimpleStateSnapshot(appState);
 
-              if (typeof applyAppBackgroundColor === 'function') {
-                applyAppBackgroundColor(appState.appBgColor || '#020617');
-              }
               if (typeof saveState === 'function') {
-                saveState(true);
+                saveState(true, true);
               } else {
                 localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState));
               }
-              if (typeof syncControlsUI === 'function') syncControlsUI();
-              if (typeof applyCalendarUpdateAfterDiff === 'function' && prevSnap) {
-                applyCalendarUpdateAfterDiff(prevSnap);
-              } else if (typeof renderActiveView === 'function') {
-                renderActiveView();
+
+              if (prevDataSig !== nextDataSig || forceApply) {
+                const scrollContainer = document.getElementById('calendarScrollContainer');
+                const savedScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
+
+                if (typeof syncControlsUI === 'function') syncControlsUI();
+                if (typeof applyCalendarUpdateAfterDiff === 'function' && prevSnap) {
+                  applyCalendarUpdateAfterDiff(prevSnap);
+                } else if (typeof renderActiveView === 'function') {
+                  renderActiveView();
+                }
+
+                if (scrollContainer) {
+                  scrollContainer.scrollTop = savedScrollTop;
+                }
               }
             } else {
               localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(normalized));
@@ -7194,7 +7258,7 @@
           flushPendingAppsScriptSync();
         } else if (document.visibilityState === 'visible') {
           const cfg = getCfg();
-          if (cfg.execUrl && cfg.secret && !cfg.pendingPush && !isUserActivelyEditing()) {
+          if (cfg.execUrl && cfg.secret && !cfg.pendingPush && !isUserTypingInField()) {
             pullFromAppsScript(true, { isBackgroundPoll: true });
           }
         }
