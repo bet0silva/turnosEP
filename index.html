@@ -6702,7 +6702,7 @@
         if (typeof appState !== 'object' || !appState) return;
         const meta = ensureEntryMetaObj(appState);
         const key = String(id);
-        const stamp = Number(ts) || Date.now();
+        const stamp = Math.max(Number(ts) || Date.now(), touchStateUpdatedAt(appState));
         if (kind === 'swap') {
           meta.deletedSwaps[key] = stamp;
           delete meta.swaps[key];
@@ -6756,7 +6756,9 @@
                 if (deletedMap) delete deletedMap[k];
               } else {
                 delete tsMap[k];
-                if (deletedMap) deletedMap[k] = nowTs;
+                if (deletedMap) {
+                  deletedMap[k] = Math.max(Number(deletedMap[k] || 0) || 0, nowTs);
+                }
               }
             } else if (curMap[k] !== undefined) {
               if (!tsMap[k]) tsMap[k] = nowTs;
@@ -6827,6 +6829,7 @@
           _updatedAt: updatedAt,
           extra: {
             _updatedAt: updatedAt,
+            entryMeta: stateObj.entryMeta || {},
             turnosEpState: {
               ...stateObj,
               _updatedAt: updatedAt
@@ -6845,8 +6848,22 @@
           const inner = data.extra.turnosEpState;
           const extraTs = Number(data.extra._updatedAt || 0) || 0;
           const innerTs = Number(inner._updatedAt || 0) || 0;
+          const innerMeta = (inner.entryMeta && typeof inner.entryMeta === 'object') ? inner.entryMeta : {};
+          const extraMeta = (data.extra.entryMeta && typeof data.extra.entryMeta === 'object') ? data.extra.entryMeta : {};
           return {
             ...inner,
+            entryMeta: {
+              ...extraMeta,
+              ...innerMeta,
+              deletedSchedules: {
+                ...(extraMeta.deletedSchedules || {}),
+                ...(innerMeta.deletedSchedules || {})
+              },
+              deletedSwaps: {
+                ...(extraMeta.deletedSwaps || {}),
+                ...(innerMeta.deletedSwaps || {})
+              }
+            },
             _updatedAt: Math.max(topUpdatedAt, extraTs, innerTs)
           };
         }
@@ -7176,12 +7193,7 @@
             );
             const remoteUpdatedAt = getStateUpdatedAt(extractedState);
 
-            if (!forceApply && remoteUpdatedAt > 0 && localUpdatedAt > 0 && remoteUpdatedAt <= localUpdatedAt) {
-              const now = new Date();
-              cfg.lastSyncAt = now.toLocaleString('pt-PT');
-              saveScriptSyncCfg();
-              return extractedState;
-            }
+            // Não abortar quando remoteUpdatedAt <= localUpdatedAt para permitir aplicar eliminações (deletedSwaps / deletedSchedules) recebidas.
 
             const finalStateToApply = forceApply
               ? extractedState
@@ -7203,14 +7215,18 @@
                 schedules: appState.schedules || [],
                 swapRules: appState.swapRules || [],
                 manualOverrides: appState.manualOverrides || {},
-                notes: appState.notes || {}
+                notes: appState.notes || {},
+                deletedSchedules: (appState.entryMeta && appState.entryMeta.deletedSchedules) || {},
+                deletedSwaps: (appState.entryMeta && appState.entryMeta.deletedSwaps) || {}
               });
               const nextDataSig = JSON.stringify({
                 elements: normalized.elements || [],
                 schedules: normalized.schedules || [],
                 swapRules: normalized.swapRules || [],
                 manualOverrides: normalized.manualOverrides || {},
-                notes: normalized.notes || {}
+                notes: normalized.notes || {},
+                deletedSchedules: (normalized.entryMeta && normalized.entryMeta.deletedSchedules) || {},
+                deletedSwaps: (normalized.entryMeta && normalized.entryMeta.deletedSwaps) || {}
               });
 
               const prevSnap = typeof snapshotCalendarDiffState === 'function'
@@ -7236,6 +7252,23 @@
                   applyCalendarUpdateAfterDiff(prevSnap);
                 } else if (typeof renderActiveView === 'function') {
                   renderActiveView();
+                }
+
+                const swapsModalEl = document.getElementById('swapsModal');
+                if (swapsModalEl && !swapsModalEl.classList.contains('hidden')) {
+                  if (typeof syncSwapsFilterBarUI === 'function') syncSwapsFilterBarUI();
+                  if (typeof renderActiveSwapsList === 'function') renderActiveSwapsList();
+                }
+
+                const scheduleModalEl = document.getElementById('scheduleModal');
+                if (scheduleModalEl && !scheduleModalEl.classList.contains('hidden')) {
+                  if (typeof syncScheduleFilterBarUI === 'function') syncScheduleFilterBarUI();
+                  if (typeof renderAssignedSchedulesList === 'function') renderAssignedSchedulesList();
+                }
+
+                const elementsModalEl = document.getElementById('elementsModal');
+                if (elementsModalEl && !elementsModalEl.classList.contains('hidden')) {
+                  if (typeof renderElementsManagementList === 'function') renderElementsManagementList();
                 }
 
                 if (scrollContainer) {
