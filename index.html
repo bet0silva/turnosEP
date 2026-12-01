@@ -954,24 +954,31 @@
       };
     }
 
+    function normalizeAppState(parsed) {
+      const base = createInitialState();
+      if (!parsed || typeof parsed !== 'object') return base;
+      const elements = Array.isArray(parsed.elements) ? parsed.elements : [];
+      const maxElemId = elements.reduce((acc, el) => Math.max(acc, Number(el && el.id) || 0), 0);
+      return {
+        ...base,
+        ...parsed,
+        nextElementId: Math.max(Number(parsed.nextElementId) || 1, maxElemId + 1),
+        appBgColor: parsed.appBgColor || '#020617',
+        t1Minus1: Boolean(parsed.t1Minus1),
+        shifts: { ...DEFAULT_SHIFTS, ...(parsed.shifts || {}) },
+        elements,
+        schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
+        swapRules: Array.isArray(parsed.swapRules) ? parsed.swapRules : [],
+        manualOverrides: (parsed.manualOverrides && typeof parsed.manualOverrides === 'object') ? parsed.manualOverrides : {},
+        notes: (parsed.notes && typeof parsed.notes === 'object') ? parsed.notes : {}
+      };
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return createInitialState();
-        const parsed = JSON.parse(raw);
-        const base = createInitialState();
-        return {
-          ...base,
-          ...parsed,
-          appBgColor: parsed.appBgColor || '#020617',
-          t1Minus1: Boolean(parsed.t1Minus1),
-          shifts: { ...DEFAULT_SHIFTS, ...(parsed.shifts || {}) },
-          elements: Array.isArray(parsed.elements) ? parsed.elements : [],
-          schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
-          swapRules: Array.isArray(parsed.swapRules) ? parsed.swapRules : [],
-          manualOverrides: parsed.manualOverrides || {},
-          notes: parsed.notes || {}
-        };
+        return normalizeAppState(JSON.parse(raw));
       } catch (e) {
         return createInitialState();
       }
@@ -980,8 +987,13 @@
     function saveState(skipCloudSync = false) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-        if (!skipCloudSync && typeof scheduleDriveAutoUpload === 'function') {
-          scheduleDriveAutoUpload();
+        if (!skipCloudSync) {
+          if (typeof scheduleAppsScriptAutoSync === 'function') {
+            scheduleAppsScriptAutoSync();
+          }
+          if (typeof scheduleDriveAutoUpload === 'function') {
+            scheduleDriveAutoUpload();
+          }
         }
       } catch (e) {
         showToast('Erro ao guardar no armazenamento local.');
@@ -5771,7 +5783,7 @@
       }
       appState.viewMode = 'month';
       appState.focusedDate = formatDateISO(new Date());
-      saveState();
+      saveState(true);
 
       syncControlsUI();
       renderActiveView();
@@ -6510,11 +6522,24 @@
 
         const extractedState = extractAppStateFromScriptResponse(json);
         if (extractedState) {
-          localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(extractedState));
+          const normalized = typeof normalizeAppState === 'function'
+            ? normalizeAppState(extractedState)
+            : extractedState;
           if (typeof appState === 'object' && appState !== null) {
-            Object.assign(appState, extractedState);
+            Object.keys(appState).forEach((k) => { delete appState[k]; });
+            Object.assign(appState, normalized);
+            if (typeof applyAppBackgroundColor === 'function') {
+              applyAppBackgroundColor(appState.appBgColor || '#020617');
+            }
+            if (typeof saveState === 'function') {
+              saveState(true);
+            } else {
+              localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState));
+            }
             if (typeof syncControlsUI === 'function') syncControlsUI();
             if (typeof renderActiveView === 'function') renderActiveView();
+          } else {
+            localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(normalized));
           }
         }
 
@@ -6619,17 +6644,7 @@
       pushToAppsScript('saveAll', true);
     }
 
-    // Intercepta chamadas a saveState() caso exista na página principal
-    if (typeof window.saveState === 'function') {
-      const originalSaveState = window.saveState;
-      window.saveState = function (skipCloudSync = false) {
-        const result = originalSaveState.apply(this, arguments);
-        if (!skipCloudSync) {
-          scheduleAppsScriptAutoSync();
-        }
-        return result;
-      };
-    }
+    // Sincronização automática integrada diretamente em saveState()
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
