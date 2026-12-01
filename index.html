@@ -285,7 +285,7 @@
         <span>🎨</span><span>Cores e Siglas dos Turnos</span>
       </button>
       <hr class="border-slate-800 my-2" />
-      <button id="btnOpenScriptSync" data-nav="script-sync" type="button" onclick="event.stopPropagation();if(typeof closeDrawer==='function')closeDrawer();if(typeof openScriptSyncModal==='function'){openScriptSyncModal();}else{var m=document.getElementById('scriptSyncModal');if(m){m.classList.remove('hidden');m.style.display='flex';}}" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-emerald-200">
+      <button id="btnOpenScriptSync" data-nav="script-sync" type="button" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-emerald-200">
         <span class="flex items-center gap-3"><span>☁️</span><span>Sync Drive (Script)</span></span>
         <span id="appsScriptBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Configurar</span>
       </button>
@@ -822,7 +822,7 @@
   </div>
 
 <!-- Modal de Configuração e Sincronização com Google Apps Script -->
-  <div id="scriptSyncModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div id="scriptSyncModal" class="fixed inset-0 bg-black/75 z-[60] hidden items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
         <div>
@@ -850,12 +850,20 @@
           <label for="scriptSecretInput" class="block text-[11px] font-semibold text-slate-300 mb-1">
             Chave Secreta (APP_SECRET) *
           </label>
-          <input
-            id="scriptSecretInput"
-            type="password"
-            placeholder="Introduza a APP_SECRET definida nas Script Properties"
-            class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
-          />
+          <div class="flex gap-1.5">
+            <input
+              id="scriptSecretInput"
+              type="password"
+              placeholder="Introduza a APP_SECRET definida nas Script Properties"
+              class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+            />
+            <button
+              type="button"
+              onclick="var i=document.getElementById('scriptSecretInput');if(i){i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈';}"
+              class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700 shrink-0"
+              title="Mostrar/ocultar chave"
+            >👁️</button>
+          </div>
         </div>
 
         <button id="btnSaveScriptConfig" type="button" class="w-full py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs transition">
@@ -6691,7 +6699,7 @@
       const modal = document.getElementById('scriptSyncModal');
       if (modal) {
         modal.classList.remove('hidden');
-        modal.style.display = 'flex';
+        modal.classList.add('flex');
       }
     }
 
@@ -6699,7 +6707,7 @@
       const modal = document.getElementById('scriptSyncModal');
       if (modal) {
         modal.classList.add('hidden');
-        modal.style.display = '';
+        modal.classList.remove('flex');
       }
     }
 
@@ -6716,7 +6724,16 @@
         scriptSyncCfg.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
         saveScriptSyncCfg();
         updateScriptSyncUI();
-        showSyncToast('Configuração do Apps Script guardada.');
+        if (scriptSyncCfg.execUrl && scriptSyncCfg.secret) {
+          showSyncToast('Configuração guardada! A sincronizar...');
+          if (scriptSyncCfg.pendingPush) {
+            pushToAppsScript('saveAll', false);
+          } else {
+            pullFromAppsScript(false);
+          }
+        } else {
+          showSyncToast('Preencha o URL e a APP_SECRET.');
+        }
       });
 
       document.getElementById('chkScriptAutoSync')?.addEventListener('change', (e) => {
@@ -6757,6 +6774,8 @@
         } else {
           pullFromAppsScript(true);
         }
+      } else {
+        showSyncToast('Sync Drive: introduza a APP_SECRET no menu.');
       }
     }
 
