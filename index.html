@@ -1295,7 +1295,9 @@
         if (elev === '16-00' || elev === '00-08') {
           if (phase === 0) {
             if (elId === elA) {
-              if (d >= 6) {
+              if (elev === '16-00') {
+                items = [{ code: 'T1', swapped: true, note: `Troca 2/4: faz T1 (00-08) de ${nameC}` }];
+              } else if (d >= 6) {
                 items = [{ code: 'T1', swapped: true, note: `Troca 2/4: faz T1 (00-08) de ${nameC}` }];
               } else {
                 setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu T4 16-00)`);
@@ -1306,7 +1308,9 @@
               { code: 'T4', swapped: true, note: `Troca 2/4: faz T2 (08-16) próprio + T4 (16-00) de ${nameA}` }
             ];
             if (elId === elC) {
-              if (d >= 6) {
+              if (elev === '16-00') {
+                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T1 00-08)`);
+              } else if (d >= 6) {
                 setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T1 00-08)`);
               } else {
                 items = [{ code: 'T1', swapped: false, note: '' }];
@@ -4227,6 +4231,11 @@
               const dPlus2 = addDaysISO(startDate, d + 2);
               const dPlus4 = addDaysISO(startDate, d + 4);
               if (phase === 0) {
+                if (d === 0) {
+                  // Na data inicial (d = 0), Elemento C tem T1 (00-08) e quem faz é o Elemento A
+                  pushEntry(2, 'trocar', curISO, '00-08', elA);
+                  pushEntry(0, 'fazer', curISO, '00-08', elC);
+                }
                 pushEntry(0, 'trocar', curISO, '16-00', elB);
                 pushEntry(0, 'fazer', dPlus2, '16-00', elB);
                 pushEntry(0, 'trocar', dPlus2, '00-08', elB);
