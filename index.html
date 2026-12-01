@@ -917,12 +917,12 @@
     const CYCLE_SEQUENCE = ['T1', 'F', 'T2', 'T3', 'T4', 'F'];
 
     const DEFAULT_SHIFTS = {
-      T1:  { code: 'T1',  label: '1.º Turno', hours: '00:00 - 08:00', bg: '#7f1d1d', text: '#ffffff' },
-      T2:  { code: 'T2',  label: '2.º Turno', hours: '08:00 - 16:00', bg: '#0f766e', text: '#ffffff' },
-      T3:  { code: 'T3',  label: '3.º Turno', hours: '08:00 - 19:00', bg: '#1d4ed8', text: '#ffffff' },
-      T4:  { code: 'T4',  label: '4.º Turno', hours: '16:00 - 00:00', bg: '#1e293b', text: '#facc15' },
-      F:   { code: 'F',   label: 'Folga',     hours: 'Folga',         bg: '#22c55e', text: '#052e16' },
-      FER: { code: 'FER', label: 'Férias',    hours: '00:00-23:59',   bg: '#d97706', text: '#ffffff' }
+      T1: { code: 'T1', label: '1.º Turno', hours: '00:00 - 08:00', bg: '#7f1d1d', text: '#ffffff' },
+      T2: { code: 'T2', label: '2.º Turno', hours: '08:00 - 16:00', bg: '#0f766e', text: '#ffffff' },
+      T3: { code: 'T3', label: '3.º Turno', hours: '08:00 - 19:00', bg: '#1d4ed8', text: '#ffffff' },
+      T4: { code: 'T4', label: '4.º Turno', hours: '16:00 - 00:00', bg: '#1e293b', text: '#facc15' },
+      F: { code: 'F', label: 'Folga', hours: 'Folga', bg: '#22c55e', text: '#052e16' },
+      FER: { code: 'FER', label: 'Férias', hours: '00:00-23:59', bg: '#d97706', text: '#ffffff' }
     };
 
     const MONTH_NAMES = [
@@ -939,15 +939,15 @@
         selectedElement: null,
         elementsSortMode: 'scaleNum', // 'scaleNum' | 'alpha' | 'category'
         displayMode: 'individual', // 'individual' | 'el_trocas' | 'all'
-        viewMode: 'month',         // 'month' | 'week' | 'day'
+        viewMode: 'month', // 'month' | 'week' | 'day'
         focusedDate: formatDateISO(new Date()),
         appBgColor: '#020617',
         t1Minus1: false,
         shifts: JSON.parse(JSON.stringify(DEFAULT_SHIFTS)),
-        schedules: [],             // { id, elementId, startDate, endDate, startCycleIndex }
-        swapRules: [],             // Trocas Normais e Trocas Certas (1/2 e 2/4)
-        manualOverrides: {},       // { "YYYY-MM-DD|elementId": [{ code, swapped, note }] }
-        notes: {}                  // { "YYYY-MM-DD|elementId": "texto" }
+        schedules: [], // { id, elementId, startDate, endDate, startCycleIndex }
+        swapRules: [], // Trocas Normais e Trocas Certas (1/2 e 2/4)
+        manualOverrides: {}, // { "YYYY-MM-DD|elementId": [{ code, swapped, note }] }
+        notes: {} // { "YYYY-MM-DD|elementId": "texto" }
       };
     }
 
@@ -957,7 +957,7 @@
     let renderedDays = [];
     let confirmCallback = null;
     let activeSwapCategory = 'normal'; // 'normal' | 'certas'
-    let activeCertasSubType = '1_2';   // '1_2' | '2_4'
+    let activeCertasSubType = '1_2'; // '1_2' | '2_4'
     let scheduleFilterMode = 'individual'; // 'individual' | 'all'
     let scheduleFilterElementId = null;
     let swapsFilterMode = 'individual'; // 'individual' | 'all'
@@ -1524,8 +1524,8 @@
           }
         } else {
           // 1. Data da Troca (ex.: Dia 6):
-          //    - El. 1 cede o seu turno (ex.: T4)
-          //    - El. 2 MANTÉM o seu turno desse dia (ex.: T2) e ACUMULA o turno do El. 1 (T2 + T4)
+          // - El. 1 cede o seu turno (ex.: T4)
+          // - El. 2 MANTÉM o seu turno desse dia (ex.: T2) e ACUMULA o turno do El. 1 (T2 + T4)
           if (dateISO === dataTroca && turnoEl1 && turnoEl1 !== 'F') {
             if (elId === el1) {
               const idx = items.findIndex((it) => it.code === turnoEl1);
@@ -1552,8 +1552,8 @@
           }
 
           // 2. Data da Destroca (ex.: Dia 7):
-          //    - El. 1 MANTÉM o turno que já tinha nesse dia (ex.: T1) e ACUMULA o turno escolhido na destroca (ex.: T3) -> T1 + T3
-          //    - El. 2 cede o turno escolhido na destroca
+          // - El. 1 MANTÉM o turno que já tinha nesse dia (ex.: T1) e ACUMULA o turno escolhido na destroca (ex.: T3) -> T1 + T3
+          // - El. 2 cede o turno escolhido na destroca
           if (dateISO === dataDestroca && turnoEl2Clean && turnoEl2Clean !== 'F') {
             if (elId === el1) {
               items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, turnoEl2Clean);
@@ -2122,12 +2122,10 @@
         const resetBtn = document.getElementById('btnResetManualDay');
         if (resetBtn) {
           resetBtn.addEventListener('click', () => {
-            const scrollContainer = document.getElementById('calendarScrollContainer');
-            const prevScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
+            const prevSnap = snapshotCalendarDiffState(appState);
             delete appState.manualOverrides[manualKey];
             saveState();
-            renderActiveView();
-            if (scrollContainer) scrollContainer.scrollTop = prevScrollTop;
+            applyCalendarUpdateAfterDiff(prevSnap);
             renderForm(elId);
             showToast('Turno original reposto.');
           });
@@ -2222,7 +2220,7 @@
 
       return `
         <div class="${widthClass} flex items-center px-1.5 py-0.5 rounded-[4px] ${swapOutline}"
-             style="background-color:${cfg.bg};color:${cfg.text};">
+          style="background-color:${cfg.bg};color:${cfg.text};">
           <span class="w-1/2 text-left text-[9px] sm:text-[10px] font-bold opacity-95 truncate">${scaleLabel}</span>
           <span class="w-1/2 text-left text-[10px] sm:text-[11px] font-extrabold tracking-tight truncate">
             ${codesText}${hasAnySwap ? ' ↻' : ''}
@@ -3066,27 +3064,27 @@
       list.innerHTML = sortedElements.map((el) => {
         const isPref = Number(appState.preferredElementId) === Number(el.id);
         return `
-        <div class="bg-slate-800/80 border ${isPref ? 'border-amber-400/70' : 'border-slate-700'} rounded-xl p-3 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <input type="checkbox" data-id="${el.id}" ${isPref ? 'checked' : ''} title="Elemento preferencial ao abrir a app" class="chk-pref-el w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" />
-            <div class="min-w-0">
-              <div class="font-bold text-white text-xs sm:text-sm truncate flex items-center gap-1.5">
-                <span class="truncate">${el.name}</span>
-                ${isPref ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">Preferencial</span>' : ''}
-              </div>
-              <div class="text-[11px] text-slate-300 mt-0.5">
-                Categoria: <span class="text-slate-100 font-medium">${el.category || '—'}</span> •
-                Nr. Escala: <span class="text-emerald-300 font-bold">${el.scaleNum || '—'}</span>${el.scaleName ? ` • Nome Escala: <span class="text-amber-200 font-semibold">${el.scaleName}</span>` : ''} •
-                SRH: <span class="text-slate-100 font-medium">${el.srh || '—'}</span>
+          <div class="bg-slate-800/80 border ${isPref ? 'border-amber-400/70' : 'border-slate-700'} rounded-xl p-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input type="checkbox" data-id="${el.id}" ${isPref ? 'checked' : ''} title="Elemento preferencial ao abrir a app" class="chk-pref-el w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" />
+              <div class="min-w-0">
+                <div class="font-bold text-white text-xs sm:text-sm truncate flex items-center gap-1.5">
+                  <span class="truncate">${el.name}</span>
+                  ${isPref ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">Preferencial</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-300 mt-0.5">
+                  Categoria: <span class="text-slate-100 font-medium">${el.category || '—'}</span> •
+                  Nr. Escala: <span class="text-emerald-300 font-bold">${el.scaleNum || '—'}</span>${el.scaleName ? ` • Nome Escala: <span class="text-amber-200 font-semibold">${el.scaleName}</span>` : ''} •
+                  SRH: <span class="text-slate-100 font-medium">${el.srh || '—'}</span>
+                </div>
               </div>
             </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-id="${el.id}" class="btn-edit-el px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Editar</button>
+              <button type="button" data-id="${el.id}" class="btn-del-el px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs font-bold">✕</button>
+            </div>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" data-id="${el.id}" class="btn-edit-el px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Editar</button>
-            <button type="button" data-id="${el.id}" class="btn-del-el px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs font-bold">✕</button>
-          </div>
-        </div>
-      `;
+        `;
       }).join('');
 
       list.querySelectorAll('.chk-pref-el').forEach((chk) => {
@@ -4178,22 +4176,22 @@
           if (rule.subType === '1_2') {
             if (phase === 0) {
               pushEntry(0, 'trocar', curISO, '16-00', elB);
-              pushEntry(1, 'fazer',  curISO, '16-00', elA);
+              pushEntry(1, 'fazer', curISO, '16-00', elA);
             } else if (phase === 1) {
               pushEntry(1, 'trocar', curISO, '08-19', elA);
-              pushEntry(0, 'fazer',  curISO, '08-19', elB);
+              pushEntry(0, 'fazer', curISO, '08-19', elB);
             } else if (phase === 2) {
               pushEntry(1, 'trocar', curISO, '16-00', elC);
-              pushEntry(2, 'fazer',  curISO, '16-00', elB);
+              pushEntry(2, 'fazer', curISO, '16-00', elB);
             } else if (phase === 3) {
               pushEntry(2, 'trocar', curISO, '08-19', elB);
-              pushEntry(1, 'fazer',  curISO, '08-19', elC);
+              pushEntry(1, 'fazer', curISO, '08-19', elC);
             } else if (phase === 4) {
               pushEntry(2, 'trocar', curISO, '16-00', elA);
-              pushEntry(0, 'fazer',  curISO, '16-00', elC);
+              pushEntry(0, 'fazer', curISO, '16-00', elC);
             } else if (phase === 5) {
               pushEntry(0, 'trocar', curISO, '08-19', elC);
-              pushEntry(2, 'fazer',  curISO, '08-19', elA);
+              pushEntry(2, 'fazer', curISO, '08-19', elA);
             }
           } else if (rule.subType === '2_4') {
             const elev = rule.elevador || '16-00';
@@ -4202,77 +4200,77 @@
               const dPlus4 = addDaysISO(startDate, d + 4);
               if (phase === 0) {
                 pushEntry(0, 'trocar', curISO, '16-00', elB);
-                pushEntry(0, 'fazer',  dPlus2, '16-00', elB);
+                pushEntry(0, 'fazer', dPlus2, '16-00', elB);
                 pushEntry(0, 'trocar', dPlus2, '00-08', elB);
-                pushEntry(0, 'fazer',  dPlus4, '00-08', elB);
+                pushEntry(0, 'fazer', dPlus4, '00-08', elB);
               } else if (phase === 2) {
                 pushEntry(1, 'trocar', curISO, '16-00', elC);
-                pushEntry(1, 'fazer',  dPlus2, '16-00', elC);
+                pushEntry(1, 'fazer', dPlus2, '16-00', elC);
                 pushEntry(1, 'trocar', dPlus2, '00-08', elC);
-                pushEntry(1, 'fazer',  dPlus4, '00-08', elC);
+                pushEntry(1, 'fazer', dPlus4, '00-08', elC);
               } else if (phase === 4) {
                 pushEntry(2, 'trocar', curISO, '16-00', elA);
-                pushEntry(2, 'fazer',  dPlus2, '16-00', elA);
+                pushEntry(2, 'fazer', dPlus2, '16-00', elA);
                 pushEntry(2, 'trocar', dPlus2, '00-08', elA);
-                pushEntry(2, 'fazer',  dPlus4, '00-08', elA);
+                pushEntry(2, 'fazer', dPlus4, '00-08', elA);
               }
             } else if (elev === '00-08') {
               const dPlus2 = addDaysISO(startDate, d + 2);
               if (phase === 0) {
                 pushEntry(0, 'trocar', curISO, '16-00', elA);
-                pushEntry(0, 'fazer',  dPlus2, '16-00', elA);
+                pushEntry(0, 'fazer', dPlus2, '16-00', elA);
                 pushEntry(2, 'trocar', curISO, '00-08', elC);
-                pushEntry(2, 'fazer',  dPlus2, '00-08', elC);
+                pushEntry(2, 'fazer', dPlus2, '00-08', elC);
               } else if (phase === 2) {
                 pushEntry(0, 'trocar', curISO, '00-08', elA);
-                pushEntry(0, 'fazer',  dPlus2, '00-08', elA);
+                pushEntry(0, 'fazer', dPlus2, '00-08', elA);
                 pushEntry(1, 'trocar', curISO, '16-00', elB);
-                pushEntry(1, 'fazer',  dPlus2, '16-00', elB);
+                pushEntry(1, 'fazer', dPlus2, '16-00', elB);
               } else if (phase === 4) {
                 pushEntry(1, 'trocar', curISO, '00-08', elB);
-                pushEntry(1, 'fazer',  dPlus2, '00-08', elB);
+                pushEntry(1, 'fazer', dPlus2, '00-08', elB);
                 pushEntry(2, 'trocar', curISO, '16-00', elC);
-                pushEntry(2, 'fazer',  dPlus2, '16-00', elC);
+                pushEntry(2, 'fazer', dPlus2, '16-00', elC);
               }
             } else if (elev === '08-16') {
               if (phase === 0) {
                 pushEntry(0, 'trocar', curISO, '08-16', elB);
-                pushEntry(1, 'fazer',  curISO, '08-16', elA);
+                pushEntry(1, 'fazer', curISO, '08-16', elA);
               } else if (phase === 1) {
                 pushEntry(0, 'trocar', curISO, '08-19', elB);
-                pushEntry(1, 'fazer',  curISO, '08-19', elA);
+                pushEntry(1, 'fazer', curISO, '08-19', elA);
               } else if (phase === 2) {
                 pushEntry(2, 'trocar', curISO, '08-16', elA);
-                pushEntry(0, 'fazer',  curISO, '08-16', elC);
+                pushEntry(0, 'fazer', curISO, '08-16', elC);
               } else if (phase === 3) {
                 pushEntry(2, 'trocar', curISO, '08-19', elA);
-                pushEntry(0, 'fazer',  curISO, '08-19', elC);
+                pushEntry(0, 'fazer', curISO, '08-19', elC);
               } else if (phase === 4) {
                 pushEntry(1, 'trocar', curISO, '08-16', elC);
-                pushEntry(2, 'fazer',  curISO, '08-16', elB);
+                pushEntry(2, 'fazer', curISO, '08-16', elB);
               } else if (phase === 5) {
                 pushEntry(1, 'trocar', curISO, '08-19', elC);
-                pushEntry(2, 'fazer',  curISO, '08-19', elB);
+                pushEntry(2, 'fazer', curISO, '08-19', elB);
               }
             } else if (elev === '08-19') {
               if (phase === 0) {
                 pushEntry(0, 'trocar', curISO, '08-19', elB);
-                pushEntry(1, 'fazer',  curISO, '08-19', elA);
+                pushEntry(1, 'fazer', curISO, '08-19', elA);
               } else if (phase === 1) {
                 pushEntry(2, 'trocar', curISO, '08-16', elA);
-                pushEntry(0, 'fazer',  curISO, '08-16', elC);
+                pushEntry(0, 'fazer', curISO, '08-16', elC);
               } else if (phase === 2) {
                 pushEntry(2, 'trocar', curISO, '08-19', elA);
-                pushEntry(0, 'fazer',  curISO, '08-19', elC);
+                pushEntry(0, 'fazer', curISO, '08-19', elC);
               } else if (phase === 3) {
                 pushEntry(1, 'trocar', curISO, '08-16', elC);
-                pushEntry(2, 'fazer',  curISO, '08-16', elB);
+                pushEntry(2, 'fazer', curISO, '08-16', elB);
               } else if (phase === 4) {
                 pushEntry(1, 'trocar', curISO, '08-19', elC);
-                pushEntry(2, 'fazer',  curISO, '08-19', elB);
+                pushEntry(2, 'fazer', curISO, '08-19', elB);
               } else if (phase === 5) {
                 pushEntry(0, 'trocar', curISO, '08-16', elB);
-                pushEntry(1, 'fazer',  curISO, '08-16', elA);
+                pushEntry(1, 'fazer', curISO, '08-16', elA);
               }
             }
           }
@@ -4290,7 +4288,7 @@
               const turnoCol2 = mapShiftCodeToExcelCol(turnoEl2Clean);
               if (turnoCol2) {
                 pushEntry(1, 'trocar', curISO, turnoCol2, el1Obj);
-                pushEntry(0, 'fazer',  curISO, turnoCol2, el2Obj);
+                pushEntry(0, 'fazer', curISO, turnoCol2, el2Obj);
               }
             }
           } else {
@@ -4298,14 +4296,14 @@
               const turnoCol1 = mapShiftCodeToExcelCol(turnoEl1);
               if (turnoCol1) {
                 pushEntry(0, 'trocar', curISO, turnoCol1, el2Obj);
-                pushEntry(1, 'fazer',  curISO, turnoCol1, el1Obj);
+                pushEntry(1, 'fazer', curISO, turnoCol1, el1Obj);
               }
             }
             if (curISO === rule.endDate) {
               const turnoCol2 = mapShiftCodeToExcelCol(turnoEl2Clean);
               if (turnoCol2) {
                 pushEntry(1, 'trocar', curISO, turnoCol2, el1Obj);
-                pushEntry(0, 'fazer',  curISO, turnoCol2, el2Obj);
+                pushEntry(0, 'fazer', curISO, turnoCol2, el2Obj);
               }
             }
           }
@@ -6686,10 +6684,9 @@
               if (curMap[k] !== undefined) {
                 tsMap[k] = nowTs;
               } else {
-                // Regista tombstone com timestamp negativo para propagar remoções (ex.: Repor Turno Original)
-                tsMap[k] = -nowTs;
+                delete tsMap[k];
               }
-            } else if (curMap[k] !== undefined && (!tsMap[k] || Number(tsMap[k]) < 0)) {
+            } else if (curMap[k] !== undefined && !tsMap[k]) {
               tsMap[k] = nowTs;
             }
           });
@@ -6805,56 +6802,31 @@
         const lTs = (localTsMap && typeof localTsMap === 'object') ? localTsMap : {};
         const rTs = (remoteTsMap && typeof remoteTsMap === 'object') ? remoteTsMap : {};
 
-        const allKeys = new Set([
-          ...Object.keys(lMap),
-          ...Object.keys(rMap),
-          ...Object.keys(lTs),
-          ...Object.keys(rTs)
-        ]);
+        const allKeys = new Set([...Object.keys(lMap), ...Object.keys(rMap)]);
 
         allKeys.forEach((key) => {
           const hasLocal = Object.prototype.hasOwnProperty.call(lMap, key);
           const hasRemote = Object.prototype.hasOwnProperty.call(rMap, key);
-
-          const rawL = Number(lTs[key] || 0) || 0;
-          const rawR = Number(rTs[key] || 0) || 0;
-
-          const lDeleted = !hasLocal && rawL < 0;
-          const rDeleted = !hasRemote && rawR < 0;
-
-          const absL = lDeleted ? Math.abs(rawL) : (hasLocal ? (rawL > 0 ? rawL : (fallbackLocalTs || 0)) : 0);
-          const absR = rDeleted ? Math.abs(rawR) : (hasRemote ? (rawR > 0 ? rawR : (fallbackRemoteTs || 0)) : 0);
-
-          if (lDeleted && absL >= absR) {
-            mergedTs[key] = -absL;
-            return;
-          }
-          if (rDeleted && absR >= absL) {
-            mergedTs[key] = -absR;
-            return;
-          }
+          const tLocal = Number(lTs[key] || fallbackLocalTs || 0) || 0;
+          const tRemote = Number(rTs[key] || fallbackRemoteTs || 0) || 0;
 
           if (hasLocal && hasRemote) {
-            if (absL > absR) {
+            if (tLocal > tRemote) {
               merged[key] = lMap[key];
-              mergedTs[key] = absL;
+              mergedTs[key] = tLocal;
             } else {
               merged[key] = rMap[key];
-              mergedTs[key] = absR || fallbackRemoteTs;
+              mergedTs[key] = tRemote || fallbackRemoteTs;
             }
           } else if (hasLocal) {
-            if (absR > absL && !hasRemote && fallbackRemoteTs > absL) {
-              mergedTs[key] = -absR;
-            } else {
+            if (tLocal >= fallbackRemoteTs || fallbackRemoteTs === 0) {
               merged[key] = lMap[key];
-              mergedTs[key] = absL || fallbackLocalTs;
+              mergedTs[key] = tLocal || fallbackLocalTs;
             }
           } else if (hasRemote) {
-            if (absL > absR && !hasLocal && fallbackLocalTs > absR) {
-              mergedTs[key] = -absL;
-            } else {
+            if (tRemote >= fallbackLocalTs || fallbackLocalTs === 0) {
               merged[key] = rMap[key];
-              mergedTs[key] = absR || fallbackRemoteTs;
+              mergedTs[key] = tRemote || fallbackRemoteTs;
             }
           }
         });
@@ -6948,7 +6920,7 @@
           ...Object.values(notesMerged.mergedTs),
           ...Object.values(schedulesMerged.mergedTs),
           ...Object.values(swapsMerged.mergedTs)
-        ].map((n) => Math.abs(Number(n) || 0));
+        ].map((n) => Number(n) || 0);
 
         const effectiveUpdatedAt = Math.max(0, ...allTs);
 
