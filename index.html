@@ -6380,425 +6380,453 @@
 
   <!-- ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT ==================== -->
   <script>
-    const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
-    const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
+    (function () {
+      const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
+      const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
+      const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyV7OKzwuYOgpu9sMLno2JczyFbbt-4fsp1MaFUtO-N5unH_3vkHkBfMohNyVvWxeI3RQ/exec';
 
-    let scriptSyncCfg = loadScriptSyncCfg();
-    let scriptAutoSyncTimer = null;
-    let isScriptSyncing = false;
-    let queuedScriptPush = null; // { action, silent } se houver pedido enquanto sincroniza
+      function loadScriptSyncCfg() {
+        try {
+          const raw = localStorage.getItem(SCRIPT_SYNC_CFG_KEY);
+          if (!raw) {
+            return { execUrl: DEFAULT_APPS_SCRIPT_URL, secret: '', autoSync: true, lastSyncAt: '', pendingPush: false };
+          }
+          const p = JSON.parse(raw);
+          return {
+            execUrl: String(p.execUrl || DEFAULT_APPS_SCRIPT_URL).trim(),
+            secret: String(p.secret || '').trim(),
+            autoSync: p.autoSync !== undefined ? Boolean(p.autoSync) : true,
+            lastSyncAt: String(p.lastSyncAt || ''),
+            pendingPush: Boolean(p.pendingPush)
+          };
+        } catch (e) {
+          return { execUrl: DEFAULT_APPS_SCRIPT_URL, secret: '', autoSync: true, lastSyncAt: '', pendingPush: false };
+        }
+      }
 
-    const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyV7OKzwuYOgpu9sMLno2JczyFbbt-4fsp1MaFUtO-N5unH_3vkHkBfMohNyVvWxeI3RQ/exec';
+      var scriptSyncCfg = loadScriptSyncCfg();
+      window.scriptSyncCfg = scriptSyncCfg;
 
-    function loadScriptSyncCfg() {
-      try {
-        const raw = localStorage.getItem(SCRIPT_SYNC_CFG_KEY);
-        if (!raw) return { execUrl: DEFAULT_APPS_SCRIPT_URL, secret: '', autoSync: true, lastSyncAt: '', pendingPush: false };
-        const p = JSON.parse(raw);
+      function getCfg() {
+        if (!scriptSyncCfg) {
+          scriptSyncCfg = loadScriptSyncCfg();
+          window.scriptSyncCfg = scriptSyncCfg;
+        }
+        return scriptSyncCfg;
+      }
+
+      let scriptAutoSyncTimer = null;
+      let isScriptSyncing = false;
+      let queuedScriptPush = null;
+
+      function saveScriptSyncCfg() {
+        try {
+          localStorage.setItem(SCRIPT_SYNC_CFG_KEY, JSON.stringify(getCfg()));
+        } catch (e) {}
+      }
+
+      function showSyncToast(msg) {
+        const el = document.getElementById('syncToast') || document.getElementById('toastMessage');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(showSyncToast._t);
+        showSyncToast._t = setTimeout(() => el.classList.add('hidden'), 3500);
+      }
+
+      function getCurrentAppStateForSync() {
+        if (typeof appState === 'object' && appState !== null && Array.isArray(appState.elements)) {
+          return appState;
+        }
+        try {
+          const raw = localStorage.getItem(LOCAL_STATE_KEY);
+          return raw ? JSON.parse(raw) : { elements: [], schedules: [], swapRules: [] };
+        } catch (e) {
+          return { elements: [], schedules: [], swapRules: [] };
+        }
+      }
+
+      function buildAppsScriptPayload(stateObj) {
         return {
-          execUrl: String(p.execUrl || DEFAULT_APPS_SCRIPT_URL).trim(),
-          secret: String(p.secret || '').trim(),
-          autoSync: p.autoSync !== undefined ? Boolean(p.autoSync) : true,
-          lastSyncAt: String(p.lastSyncAt || ''),
-          pendingPush: Boolean(p.pendingPush)
+          team: Array.isArray(stateObj.elements) ? stateObj.elements : [],
+          schedules: Array.isArray(stateObj.schedules) ? stateObj.schedules : [],
+          swaps: Array.isArray(stateObj.swapRules) ? stateObj.swapRules : [],
+          extra: {
+            turnosEpState: stateObj
+          }
         };
-      } catch (e) {
-        return { execUrl: DEFAULT_APPS_SCRIPT_URL, secret: '', autoSync: true, lastSyncAt: '', pendingPush: false };
       }
-    }
 
-    function saveScriptSyncCfg() {
-      try {
-        localStorage.setItem(SCRIPT_SYNC_CFG_KEY, JSON.stringify(scriptSyncCfg));
-      } catch (e) {}
-    }
-
-    function showSyncToast(msg) {
-      const el = document.getElementById('syncToast');
-      if (!el) return;
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      clearTimeout(showSyncToast._t);
-      showSyncToast._t = setTimeout(() => el.classList.add('hidden'), 3500);
-    }
-
-    function getCurrentAppStateForSync() {
-      if (typeof appState === 'object' && appState !== null && Array.isArray(appState.elements)) {
-        return appState;
-      }
-      try {
-        const raw = localStorage.getItem(LOCAL_STATE_KEY);
-        return raw ? JSON.parse(raw) : { elements: [], schedules: [], swapRules: [] };
-      } catch (e) {
-        return { elements: [], schedules: [], swapRules: [] };
-      }
-    }
-
-    function buildAppsScriptPayload(stateObj) {
-      return {
-        team: Array.isArray(stateObj.elements) ? stateObj.elements : [],
-        schedules: Array.isArray(stateObj.schedules) ? stateObj.schedules : [],
-        swaps: Array.isArray(stateObj.swapRules) ? stateObj.swapRules : [],
-        extra: {
-          turnosEpState: stateObj
+      function extractAppStateFromScriptResponse(json) {
+        const data = json && json.data ? json.data : null;
+        if (!data || typeof data !== 'object') return null;
+        if (data.extra && data.extra.turnosEpState && typeof data.extra.turnosEpState === 'object') {
+          return data.extra.turnosEpState;
         }
-      };
-    }
-
-    function extractAppStateFromScriptResponse(json) {
-      const data = json && json.data ? json.data : null;
-      if (!data || typeof data !== 'object') return null;
-      if (data.extra && data.extra.turnosEpState && typeof data.extra.turnosEpState === 'object') {
-        return data.extra.turnosEpState;
-      }
-      if (Array.isArray(data.elements)) {
-        return data;
-      }
-      return {
-        elements: Array.isArray(data.team) ? data.team : [],
-        schedules: Array.isArray(data.schedules) ? data.schedules : [],
-        swapRules: Array.isArray(data.swaps) ? data.swaps : []
-      };
-    }
-
-    async function parseAppsScriptResponse(res) {
-      const rawText = await res.text();
-      let json = null;
-      try {
-        json = rawText ? JSON.parse(rawText) : null;
-      } catch (parseErr) {
-        const snippet = (rawText || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-        throw new Error(`Resposta inválida do Apps Script (HTTP ${res.status})${snippet ? ': ' + snippet : ''}`);
-      }
-      if (!res.ok || !json || json.ok === false) {
-        throw new Error((json && json.error) || `Erro HTTP ${res.status}`);
-      }
-      return json;
-    }
-
-    function updateScriptSyncUI() {
-      const badge = document.getElementById('appsScriptBadge');
-      const statusTxt = document.getElementById('appsScriptStatusText');
-      const lastSyncEl = document.getElementById('appsScriptLastSync');
-      const urlInp = document.getElementById('scriptExecUrlInput');
-      const secInp = document.getElementById('scriptSecretInput');
-      const chkAuto = document.getElementById('chkScriptAutoSync');
-
-      if (urlInp && document.activeElement !== urlInp) urlInp.value = scriptSyncCfg.execUrl || '';
-      if (secInp && document.activeElement !== secInp) secInp.value = scriptSyncCfg.secret || '';
-      if (chkAuto) chkAuto.checked = Boolean(scriptSyncCfg.autoSync);
-
-      if (lastSyncEl) {
-        const pendingNote = scriptSyncCfg.pendingPush ? ' • Alterações locais pendentes de envio' : '';
-        lastSyncEl.textContent = scriptSyncCfg.lastSyncAt
-          ? `Última sincronização: ${scriptSyncCfg.lastSyncAt}${pendingNote}`
-          : (scriptSyncCfg.pendingPush ? 'Alterações locais pendentes de envio' : '');
-      }
-
-      const configured = Boolean(scriptSyncCfg.execUrl && scriptSyncCfg.secret);
-
-      if (isScriptSyncing) {
-        if (badge) {
-          badge.textContent = 'A sincronizar...';
-          badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40';
+        if (Array.isArray(data.elements)) {
+          return data;
         }
-        if (statusTxt) statusTxt.textContent = 'A comunicar com o Google Apps Script...';
-        return;
+        return {
+          elements: Array.isArray(data.team) ? data.team : [],
+          schedules: Array.isArray(data.schedules) ? data.schedules : [],
+          swapRules: Array.isArray(data.swaps) ? data.swaps : []
+        };
       }
 
-      if (configured) {
-        if (badge) {
-          badge.textContent = scriptSyncCfg.pendingPush ? 'Pendente' : 'Configurado';
-          badge.className = scriptSyncCfg.pendingPush
-            ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40'
-            : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+      async function parseAppsScriptResponse(res) {
+        const rawText = await res.text();
+        let json = null;
+        try {
+          json = rawText ? JSON.parse(rawText) : null;
+        } catch (parseErr) {
+          const snippet = (rawText || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+          throw new Error(`Resposta inválida do Apps Script (HTTP ${res.status})${snippet ? ': ' + snippet : ''}`);
         }
-        if (statusTxt) {
-          statusTxt.textContent = scriptSyncCfg.pendingPush
-            ? 'Existem alterações locais por enviar para escalas_drive_data.json.'
-            : 'Pronto para sincronizar com escalas_drive_data.json.';
+        if (!res.ok || !json || json.ok === false) {
+          throw new Error((json && json.error) || `Erro HTTP ${res.status}`);
         }
-      } else {
-        if (badge) {
-          badge.textContent = 'Não configurado';
-          badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+        return json;
+      }
+
+      function updateScriptSyncUI() {
+        const cfg = getCfg();
+        const badge = document.getElementById('appsScriptBadge');
+        const statusTxt = document.getElementById('appsScriptStatusText');
+        const lastSyncEl = document.getElementById('appsScriptLastSync');
+        const urlInp = document.getElementById('scriptExecUrlInput');
+        const secInp = document.getElementById('scriptSecretInput');
+        const chkAuto = document.getElementById('chkScriptAutoSync');
+
+        if (urlInp && document.activeElement !== urlInp) urlInp.value = cfg.execUrl || '';
+        if (secInp && document.activeElement !== secInp) secInp.value = cfg.secret || '';
+        if (chkAuto) chkAuto.checked = Boolean(cfg.autoSync);
+
+        if (lastSyncEl) {
+          const pendingNote = cfg.pendingPush ? ' • Alterações locais pendentes de envio' : '';
+          lastSyncEl.textContent = cfg.lastSyncAt
+            ? `Última sincronização: ${cfg.lastSyncAt}${pendingNote}`
+            : (cfg.pendingPush ? 'Alterações locais pendentes de envio' : '');
         }
-        if (statusTxt) {
-          statusTxt.textContent = 'Configure o URL /exec do Apps Script e a APP_SECRET no botão "Sync Drive".';
+
+        const configured = Boolean(cfg.execUrl && cfg.secret);
+
+        if (isScriptSyncing) {
+          if (badge) {
+            badge.textContent = 'A sincronizar...';
+            badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40';
+          }
+          if (statusTxt) statusTxt.textContent = 'A comunicar com o Google Apps Script...';
+          return;
+        }
+
+        if (configured) {
+          if (badge) {
+            badge.textContent = cfg.pendingPush ? 'Pendente' : 'Configurado';
+            badge.className = cfg.pendingPush
+              ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40'
+              : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+          }
+          if (statusTxt) {
+            statusTxt.textContent = cfg.pendingPush
+              ? 'Existem alterações locais por enviar para escalas_drive_data.json.'
+              : 'Pronto para sincronizar com escalas_drive_data.json.';
+          }
+        } else {
+          if (badge) {
+            badge.textContent = 'Não configurado';
+            badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+          }
+          if (statusTxt) {
+            statusTxt.textContent = 'Configure o URL /exec do Apps Script e a APP_SECRET no botão "Sync Drive".';
+          }
         }
       }
-    }
 
-    async function pullFromAppsScript(silent = false) {
-      if (!scriptSyncCfg.execUrl || !scriptSyncCfg.secret) {
-        if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
-        return null;
-      }
-
-      if (isScriptSyncing) {
-        if (!silent) showSyncToast('Aguarde: sincronização já em curso.');
-        return null;
-      }
-
-      isScriptSyncing = true;
-      updateScriptSyncUI();
-
-      try {
-        const sep = scriptSyncCfg.execUrl.includes('?') ? '&' : '?';
-        const url = `${scriptSyncCfg.execUrl}${sep}key=${encodeURIComponent(scriptSyncCfg.secret)}&_t=${Date.now()}`;
-        const res = await fetch(url, { method: 'GET' });
-        const json = await parseAppsScriptResponse(res);
-
-        // Se entretanto o utilizador alterou dados locais durante o GET, não sobrescreve
-        if (scriptSyncCfg.pendingPush) {
+      async function pullFromAppsScript(silent = false) {
+        const cfg = getCfg();
+        if (!cfg.execUrl || !cfg.secret) {
+          if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
           return null;
         }
 
-        const extractedState = extractAppStateFromScriptResponse(json);
-        if (extractedState) {
-          const normalized = typeof normalizeAppState === 'function'
-            ? normalizeAppState(extractedState)
-            : extractedState;
-          if (typeof appState === 'object' && appState !== null) {
-            Object.keys(appState).forEach((k) => { delete appState[k]; });
-            Object.assign(appState, normalized);
-            if (typeof applyAppBackgroundColor === 'function') {
-              applyAppBackgroundColor(appState.appBgColor || '#020617');
-            }
-            if (typeof saveState === 'function') {
-              saveState(true);
+        if (isScriptSyncing) {
+          if (!silent) showSyncToast('Aguarde: sincronização já em curso.');
+          return null;
+        }
+
+        isScriptSyncing = true;
+        updateScriptSyncUI();
+
+        try {
+          const sep = cfg.execUrl.includes('?') ? '&' : '?';
+          const url = `${cfg.execUrl}${sep}key=${encodeURIComponent(cfg.secret)}&_t=${Date.now()}`;
+          const res = await fetch(url, { method: 'GET' });
+          const json = await parseAppsScriptResponse(res);
+
+          if (cfg.pendingPush) {
+            return null;
+          }
+
+          const extractedState = extractAppStateFromScriptResponse(json);
+          if (extractedState) {
+            const normalized = typeof normalizeAppState === 'function'
+              ? normalizeAppState(extractedState)
+              : extractedState;
+            if (typeof appState === 'object' && appState !== null) {
+              Object.keys(appState).forEach((k) => { delete appState[k]; });
+              Object.assign(appState, normalized);
+              if (typeof applyAppBackgroundColor === 'function') {
+                applyAppBackgroundColor(appState.appBgColor || '#020617');
+              }
+              if (typeof saveState === 'function') {
+                saveState(true);
+              } else {
+                localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState));
+              }
+              if (typeof syncControlsUI === 'function') syncControlsUI();
+              if (typeof renderActiveView === 'function') renderActiveView();
             } else {
-              localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState));
+              localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(normalized));
             }
-            if (typeof syncControlsUI === 'function') syncControlsUI();
-            if (typeof renderActiveView === 'function') renderActiveView();
-          } else {
-            localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(normalized));
+          }
+
+          const now = new Date();
+          cfg.lastSyncAt = now.toLocaleString('pt-PT');
+          saveScriptSyncCfg();
+
+          if (!silent) showSyncToast('Dados lidos de escalas_drive_data.json com sucesso!');
+          return extractedState;
+        } catch (err) {
+          if (!silent) showSyncToast(`Erro ao ler do Drive: ${err.message || err}`);
+          return null;
+        } finally {
+          isScriptSyncing = false;
+          updateScriptSyncUI();
+          if (queuedScriptPush) {
+            const nextPush = queuedScriptPush;
+            queuedScriptPush = null;
+            pushToAppsScript(nextPush.action, nextPush.silent);
           }
         }
+      }
 
-        const now = new Date();
-        scriptSyncCfg.lastSyncAt = now.toLocaleString('pt-PT');
-        saveScriptSyncCfg();
+      async function pushToAppsScript(action = 'saveAll', silent = false) {
+        const cfg = getCfg();
+        if (!cfg.execUrl || !cfg.secret) {
+          if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
+          return false;
+        }
 
-        if (!silent) showSyncToast('Dados lidos de escalas_drive_data.json com sucesso!');
-        return extractedState;
-      } catch (err) {
-        if (!silent) showSyncToast(`Erro ao ler do Drive: ${err.message || err}`);
-        return null;
-      } finally {
-        isScriptSyncing = false;
+        if (isScriptSyncing) {
+          queuedScriptPush = {
+            action,
+            silent: queuedScriptPush ? (queuedScriptPush.silent && silent) : silent
+          };
+          if (!silent) showSyncToast('A guardar assim que terminar o pedido atual...');
+          return false;
+        }
+
+        clearTimeout(scriptAutoSyncTimer);
+        scriptAutoSyncTimer = null;
+
+        isScriptSyncing = true;
         updateScriptSyncUI();
-        if (queuedScriptPush) {
-          const nextPush = queuedScriptPush;
-          queuedScriptPush = null;
-          pushToAppsScript(nextPush.action, nextPush.silent);
+
+        try {
+          const currentState = getCurrentAppStateForSync();
+          const bodyObj = {
+            key: cfg.secret,
+            action: action,
+            data: buildAppsScriptPayload(currentState)
+          };
+
+          const res = await fetch(cfg.execUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(bodyObj)
+          });
+          await parseAppsScriptResponse(res);
+
+          const now = new Date();
+          cfg.lastSyncAt = now.toLocaleString('pt-PT');
+          cfg.pendingPush = false;
+          saveScriptSyncCfg();
+
+          if (!silent) showSyncToast('Dados guardados em escalas_drive_data.json!');
+          return true;
+        } catch (err) {
+          cfg.pendingPush = true;
+          saveScriptSyncCfg();
+          if (!silent) showSyncToast(`Erro ao guardar no Drive: ${err.message || err}`);
+          return false;
+        } finally {
+          isScriptSyncing = false;
+          updateScriptSyncUI();
+          if (queuedScriptPush) {
+            const nextPush = queuedScriptPush;
+            queuedScriptPush = null;
+            pushToAppsScript(nextPush.action, nextPush.silent);
+          }
         }
       }
-    }
 
-    async function pushToAppsScript(action = 'saveAll', silent = false) {
-      if (!scriptSyncCfg.execUrl || !scriptSyncCfg.secret) {
-        if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
-        return false;
-      }
-
-      if (isScriptSyncing) {
-        queuedScriptPush = {
-          action,
-          silent: queuedScriptPush ? (queuedScriptPush.silent && silent) : silent
-        };
-        if (!silent) showSyncToast('A guardar assim que terminar o pedido atual...');
-        return false;
-      }
-
-      clearTimeout(scriptAutoSyncTimer);
-      scriptAutoSyncTimer = null;
-
-      isScriptSyncing = true;
-      updateScriptSyncUI();
-
-      try {
-        const currentState = getCurrentAppStateForSync();
-        const bodyObj = {
-          key: scriptSyncCfg.secret,
-          action: action,
-          data: buildAppsScriptPayload(currentState)
-        };
-
-        // text/plain evita preflight CORS complexo no Google Apps Script Web App
-        const res = await fetch(scriptSyncCfg.execUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(bodyObj)
-        });
-        await parseAppsScriptResponse(res);
-
-        const now = new Date();
-        scriptSyncCfg.lastSyncAt = now.toLocaleString('pt-PT');
-        scriptSyncCfg.pendingPush = false;
+      function scheduleAppsScriptAutoSync() {
+        const cfg = getCfg();
+        if (!cfg.execUrl || !cfg.secret) return;
+        cfg.pendingPush = true;
         saveScriptSyncCfg();
-
-        if (!silent) showSyncToast('Dados guardados em escalas_drive_data.json!');
-        return true;
-      } catch (err) {
-        scriptSyncCfg.pendingPush = true;
-        saveScriptSyncCfg();
-        if (!silent) showSyncToast(`Erro ao guardar no Drive: ${err.message || err}`);
-        return false;
-      } finally {
-        isScriptSyncing = false;
         updateScriptSyncUI();
-        if (queuedScriptPush) {
-          const nextPush = queuedScriptPush;
-          queuedScriptPush = null;
-          pushToAppsScript(nextPush.action, nextPush.silent);
-        }
+
+        if (!cfg.autoSync) return;
+        clearTimeout(scriptAutoSyncTimer);
+        scriptAutoSyncTimer = setTimeout(() => {
+          pushToAppsScript('saveAll', true);
+        }, 1500);
       }
-    }
 
-    function scheduleAppsScriptAutoSync() {
-      if (!scriptSyncCfg.execUrl || !scriptSyncCfg.secret) return;
-      scriptSyncCfg.pendingPush = true;
-      saveScriptSyncCfg();
-      updateScriptSyncUI();
-
-      if (!scriptSyncCfg.autoSync) return;
-      clearTimeout(scriptAutoSyncTimer);
-      scriptAutoSyncTimer = setTimeout(() => {
+      function flushPendingAppsScriptSync() {
+        const cfg = getCfg();
+        if (!cfg.pendingPush) return;
+        if (!cfg.autoSync || !cfg.execUrl || !cfg.secret) return;
+        clearTimeout(scriptAutoSyncTimer);
+        scriptAutoSyncTimer = null;
         pushToAppsScript('saveAll', true);
-      }, 1500);
-    }
-
-    function flushPendingAppsScriptSync() {
-      if (!scriptSyncCfg.pendingPush) return;
-      if (!scriptSyncCfg.autoSync || !scriptSyncCfg.execUrl || !scriptSyncCfg.secret) return;
-      clearTimeout(scriptAutoSyncTimer);
-      scriptAutoSyncTimer = null;
-      pushToAppsScript('saveAll', true);
-    }
-
-    // Sincronização automática integrada diretamente em saveState()
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        flushPendingAppsScriptSync();
       }
-    });
 
-    window.addEventListener('pagehide', () => {
-      flushPendingAppsScriptSync();
-    });
+      window.scheduleAppsScriptAutoSync = scheduleAppsScriptAutoSync;
+      window.flushPendingAppsScriptSync = flushPendingAppsScriptSync;
+      window.pullFromAppsScript = pullFromAppsScript;
+      window.pushToAppsScript = pushToAppsScript;
+      window.updateScriptSyncUI = updateScriptSyncUI;
 
-    function openScriptSyncModal() {
-      if (typeof closeDrawer === 'function') closeDrawer();
-      updateScriptSyncUI();
-      const diagEl = document.getElementById('localStorageDiagText');
-      if (diagEl) {
-        if (typeof lastLocalStorageError === 'string' && lastLocalStorageError) {
-          diagEl.textContent = `Diagnóstico local: ${lastLocalStorageError}`;
-          diagEl.classList.remove('hidden');
-        } else {
-          diagEl.textContent = '';
-          diagEl.classList.add('hidden');
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          flushPendingAppsScriptSync();
         }
-      }
-      const modal = document.getElementById('scriptSyncModal');
-      if (modal) {
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-    }
-
-    function closeScriptSyncModal() {
-      const modal = document.getElementById('scriptSyncModal');
-      if (modal) {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-    }
-
-    function initAppsScriptSyncUI() {
-      updateScriptSyncUI();
-
-      const modal = document.getElementById('scriptSyncModal');
-      modal?.addEventListener('click', (e) => {
-        if (e.target === modal) closeScriptSyncModal();
       });
 
-      document.getElementById('btnSaveScriptConfig')?.addEventListener('click', () => {
-        scriptSyncCfg.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
-        scriptSyncCfg.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
-        saveScriptSyncCfg();
+      window.addEventListener('pagehide', () => {
+        flushPendingAppsScriptSync();
+      });
+
+      function openScriptSyncModal() {
+        if (typeof closeDrawer === 'function') closeDrawer();
         updateScriptSyncUI();
-        if (scriptSyncCfg.execUrl && scriptSyncCfg.secret) {
-          showSyncToast('Configuração guardada! A sincronizar...');
-          if (scriptSyncCfg.pendingPush) {
-            pushToAppsScript('saveAll', false);
+        const diagEl = document.getElementById('localStorageDiagText');
+        if (diagEl) {
+          if (typeof lastLocalStorageError === 'string' && lastLocalStorageError) {
+            diagEl.textContent = `Diagnóstico local: ${lastLocalStorageError}`;
+            diagEl.classList.remove('hidden');
+          } else {
+            diagEl.textContent = '';
+            diagEl.classList.add('hidden');
+          }
+        }
+        const modal = document.getElementById('scriptSyncModal');
+        if (modal) {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        }
+      }
+
+      function closeScriptSyncModal() {
+        const modal = document.getElementById('scriptSyncModal');
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      }
+
+      window.openScriptSyncModal = openScriptSyncModal;
+      window.closeScriptSyncModal = closeScriptSyncModal;
+
+      function initAppsScriptSyncUI() {
+        const cfg = getCfg();
+        updateScriptSyncUI();
+
+        const modal = document.getElementById('scriptSyncModal');
+        modal?.addEventListener('click', (e) => {
+          if (e.target === modal) closeScriptSyncModal();
+        });
+
+        document.getElementById('btnSaveScriptConfig')?.addEventListener('click', () => {
+          const current = getCfg();
+          current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
+          current.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
+          saveScriptSyncCfg();
+          updateScriptSyncUI();
+          if (current.execUrl && current.secret) {
+            showSyncToast('Configuração guardada! A sincronizar...');
+            if (current.pendingPush) {
+              pushToAppsScript('saveAll', false);
+            } else {
+              pullFromAppsScript(false);
+            }
+          } else {
+            showSyncToast('Preencha o URL e a APP_SECRET.');
+          }
+        });
+
+        document.getElementById('chkScriptAutoSync')?.addEventListener('change', (e) => {
+          const current = getCfg();
+          current.autoSync = Boolean(e.target.checked);
+          saveScriptSyncCfg();
+          updateScriptSyncUI();
+          if (current.autoSync && current.pendingPush) {
+            flushPendingAppsScriptSync();
+          }
+          showSyncToast(current.autoSync ? 'Sincronização automática ativa.' : 'Sincronização automática desativada.');
+        });
+
+        document.getElementById('btnScriptUpload')?.addEventListener('click', () => {
+          const current = getCfg();
+          current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
+          current.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
+          saveScriptSyncCfg();
+          pushToAppsScript('saveAll', false);
+        });
+
+        document.getElementById('btnScriptDownload')?.addEventListener('click', () => {
+          const current = getCfg();
+          current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
+          current.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
+          if (current.pendingPush) {
+            const ok = window.confirm('Existem alterações locais ainda não enviadas para o Drive. Pretende mesmo substituí-las pelos dados da nuvem?');
+            if (!ok) return;
+            current.pendingPush = false;
+          }
+          saveScriptSyncCfg();
+          pullFromAppsScript(false);
+        });
+
+        if (cfg.execUrl && cfg.secret) {
+          if (cfg.pendingPush && cfg.autoSync) {
+            pushToAppsScript('saveAll', true).then(() => {
+              pullFromAppsScript(true);
+            });
           } else {
             pullFromAppsScript(false);
           }
         } else {
-          showSyncToast('Preencha o URL e a APP_SECRET.');
+          showSyncToast('Sync Drive: configure a APP_SECRET no menu lateral quando pretender sincronizar.');
         }
-      });
+      }
 
-      document.getElementById('chkScriptAutoSync')?.addEventListener('change', (e) => {
-        scriptSyncCfg.autoSync = Boolean(e.target.checked);
-        saveScriptSyncCfg();
-        updateScriptSyncUI();
-        if (scriptSyncCfg.autoSync && scriptSyncCfg.pendingPush) {
-          flushPendingAppsScriptSync();
+      function safeInitAppsScriptSyncUI() {
+        try {
+          initAppsScriptSyncUI();
+        } catch (err) {
+          console.error('[Turnos EP] Erro em initAppsScriptSyncUI:', err);
+          showSyncToast('Aviso Sync Drive: ' + (err && err.message ? err.message : err));
         }
-        showSyncToast(scriptSyncCfg.autoSync ? 'Sincronização automática ativa.' : 'Sincronização automática desativada.');
-      });
+      }
 
-      document.getElementById('btnScriptUpload')?.addEventListener('click', () => {
-        scriptSyncCfg.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
-        scriptSyncCfg.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
-        saveScriptSyncCfg();
-        pushToAppsScript('saveAll', false);
-      });
-
-      document.getElementById('btnScriptDownload')?.addEventListener('click', () => {
-        scriptSyncCfg.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
-        scriptSyncCfg.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
-        if (scriptSyncCfg.pendingPush) {
-          const ok = window.confirm('Existem alterações locais ainda não enviadas para o Drive. Pretende mesmo substituí-las pelos dados da nuvem?');
-          if (!ok) return;
-          scriptSyncCfg.pendingPush = false;
-        }
-        saveScriptSyncCfg();
-        pullFromAppsScript(false);
-      });
-
-      if (scriptSyncCfg.execUrl && scriptSyncCfg.secret) {
-        if (scriptSyncCfg.pendingPush && scriptSyncCfg.autoSync) {
-          pushToAppsScript('saveAll', true).then(() => {
-            pullFromAppsScript(true);
-          });
-        } else {
-          pullFromAppsScript(false);
-        }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', safeInitAppsScriptSyncUI);
       } else {
-        showSyncToast('Sync Drive: configure a APP_SECRET no menu lateral quando pretender sincronizar.');
+        safeInitAppsScriptSyncUI();
       }
-    }
-
-    function safeInitAppsScriptSyncUI() {
-      try {
-        initAppsScriptSyncUI();
-      } catch (err) {
-        console.error('[Turnos EP] Erro em initAppsScriptSyncUI:', err);
-        showSyncToast('Aviso Sync Drive: ' + (err && err.message ? err.message : err));
-      }
-    }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', safeInitAppsScriptSyncUI);
-    } else {
-      safeInitAppsScriptSyncUI();
-    }
+    })();
   </script>
 </body>
 </html>
