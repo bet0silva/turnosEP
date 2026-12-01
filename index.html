@@ -996,7 +996,15 @@
         schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
         swapRules: Array.isArray(parsed.swapRules) ? parsed.swapRules : [],
         manualOverrides: (parsed.manualOverrides && typeof parsed.manualOverrides === 'object') ? parsed.manualOverrides : {},
-        notes: (parsed.notes && typeof parsed.notes === 'object') ? parsed.notes : {}
+        notes: (parsed.notes && typeof parsed.notes === 'object') ? parsed.notes : {},
+        entryMeta: (parsed.entryMeta && typeof parsed.entryMeta === 'object') ? parsed.entryMeta : {
+          manualOverrides: {},
+          notes: {},
+          schedules: {},
+          swaps: {},
+          deletedSchedules: {},
+          deletedSwaps: {}
+        }
       };
     }
 
@@ -3125,6 +3133,11 @@
             `Deseja remover "${el.name}" e as respetivas escalas atribuídas?`,
             () => {
               appState.elements = appState.elements.filter((item) => Number(item.id) !== Number(el.id));
+              appState.schedules.forEach((s) => {
+                if (Number(s.elementId) === Number(el.id) && typeof window.recordDeletedEntity === 'function') {
+                  window.recordDeletedEntity('schedule', s.id);
+                }
+              });
               appState.schedules = appState.schedules.filter((s) => Number(s.elementId) !== Number(el.id));
               if (Number(appState.preferredElementId) === Number(el.id)) {
                 appState.preferredElementId = null;
@@ -3547,6 +3560,9 @@
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           const id = Number(btn.dataset.id);
+          if (typeof window.recordDeletedEntity === 'function') {
+            window.recordDeletedEntity('schedule', id);
+          }
           appState.schedules = appState.schedules.filter((s) => Number(s.id) !== id);
           if (document.getElementById('editScheduleId') && Number(document.getElementById('editScheduleId').value) === id) {
             resetScheduleForm();
@@ -3582,6 +3598,9 @@
               }
               if (sch.endDate > finalEnd) {
                 finalEnd = sch.endDate;
+              }
+              if (typeof window.recordDeletedEntity === 'function') {
+                window.recordDeletedEntity('schedule', sch.id);
               }
               appState.schedules.splice(i, 1);
               changed = true;
@@ -3652,11 +3671,17 @@
                 const updated = [];
                 appState.schedules.forEach((sch) => {
                   if (Number(sch.id) === Number(editScheduleId)) {
+                    if (typeof window.recordDeletedEntity === 'function') {
+                      window.recordDeletedEntity('schedule', sch.id);
+                    }
                     return;
                   }
                   if (Number(sch.elementId) !== elementId || !rangesOverlap(startDate, endDate, sch.startDate, sch.endDate)) {
                     updated.push(sch);
                     return;
+                  }
+                  if (typeof window.recordDeletedEntity === 'function') {
+                    window.recordDeletedEntity('schedule', sch.id);
                   }
                   if (sch.startDate < startDate) {
                     updated.push({
@@ -3706,6 +3731,9 @@
       }
 
       if (isEditing) {
+        if (typeof window.recordDeletedEntity === 'function') {
+          window.recordDeletedEntity('schedule', Number(editScheduleId));
+        }
         appState.schedules = appState.schedules.filter((s) => Number(s.id) !== Number(editScheduleId));
       }
       finalizeScheduleInsert(elementId, startDate, endDate, startCycleIndex, false, isEditing);
@@ -4943,6 +4971,9 @@
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           const id = Number(btn.dataset.id);
+          if (typeof window.recordDeletedEntity === 'function') {
+            window.recordDeletedEntity('swap', id);
+          }
           appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
           saveState();
           renderActiveSwapsList();
@@ -5073,6 +5104,11 @@
       const commitCertas = (removeConflictingNormals = false) => {
         if (removeConflictingNormals) {
           const conflictIds = new Set(normalConflicts.map((c) => Number(c.id)));
+          conflictIds.forEach((cid) => {
+            if (typeof window.recordDeletedEntity === 'function') {
+              window.recordDeletedEntity('swap', cid);
+            }
+          });
           appState.swapRules = appState.swapRules.filter((r) => !conflictIds.has(Number(r.id)));
         }
 
@@ -5149,6 +5185,11 @@
 
       if (Array.isArray(appState.swapRules)) {
         const beforeSwaps = appState.swapRules.length;
+        appState.swapRules.forEach((r) => {
+          if (r.category === 'normal' && r.shiftCode === key && typeof window.recordDeletedEntity === 'function') {
+            window.recordDeletedEntity('swap', r.id);
+          }
+        });
         appState.swapRules = appState.swapRules.filter(
           (r) => !(r.category === 'normal' && r.shiftCode === key)
         );
@@ -6434,6 +6475,11 @@
           `Remover ${categoryLabel}`,
           `Deseja remover todas as ${categoryLabel} aplicadas?`,
           () => {
+            appState.swapRules.forEach((r) => {
+              if (r.category === activeSwapCategory && typeof window.recordDeletedEntity === 'function') {
+                window.recordDeletedEntity('swap', r.id);
+              }
+            });
             appState.swapRules = appState.swapRules.filter((r) => r.category !== activeSwapCategory);
             saveState();
             renderActiveSwapsList();
@@ -6861,18 +6907,47 @@
         return { merged, mergedTs };
       }
 
-      function mergeItemsByIdWithMeta(localArr, remoteArr, localTsMap, remoteTsMap, fallbackLocalTs, fallbackRemoteTs) {
+      function mergeDeletedRecords(localDeleted, remoteDeleted) {
+        const out = {};
+        const lDel = (localDeleted && typeof localDeleted === 'object') ? localDeleted : {};
+        const rDel = (remoteDeleted && typeof remoteDeleted === 'object') ? remoteDeleted : {};
+        const allKeys = new Set([...Object.keys(lDel), ...Object.keys(rDel)]);
+        allKeys.forEach((k) => {
+          const ts = Math.max(Number(lDel[k] || 0) || 0, Number(rDel[k] || 0) || 0);
+          if (ts > 0) out[k] = ts;
+        });
+        return out;
+      }
+
+      function mergeItemsByIdWithMeta(
+        localArr,
+        remoteArr,
+        localTsMap,
+        remoteTsMap,
+        fallbackLocalTs,
+        fallbackRemoteTs,
+        localDeletedMap = {},
+        remoteDeletedMap = {}
+      ) {
         const byId = new Map();
         const tsOut = {};
+        const deletedMerged = mergeDeletedRecords(localDeletedMap, remoteDeletedMap);
 
         const putEntry = (item, tsVal) => {
           if (!item || item.id === undefined || item.id === null) return;
           const idKey = String(item.id);
           const ts = Number(tsVal || 0) || 0;
+          const delTs = Number(deletedMerged[idKey] || 0) || 0;
+          if (delTs >= ts && delTs > 0) {
+            return;
+          }
           const prev = byId.get(idKey);
           if (!prev || ts >= prev.ts) {
             byId.set(idKey, { item, ts });
             tsOut[idKey] = ts;
+            if (delTs > 0 && ts > delTs) {
+              delete deletedMerged[idKey];
+            }
           }
         };
 
@@ -6886,7 +6961,8 @@
 
         return {
           merged: Array.from(byId.values()).map((entry) => entry.item),
-          mergedTs: tsOut
+          mergedTs: tsOut,
+          mergedDeleted: deletedMerged
         };
       }
 
@@ -6928,7 +7004,9 @@
           lMeta.schedules,
           rMeta.schedules,
           localFallbackTs,
-          remoteFallbackTs
+          remoteFallbackTs,
+          lMeta.deletedSchedules,
+          rMeta.deletedSchedules
         );
 
         const swapsMerged = mergeItemsByIdWithMeta(
@@ -6937,7 +7015,9 @@
           lMeta.swaps,
           rMeta.swaps,
           localFallbackTs,
-          remoteFallbackTs
+          remoteFallbackTs,
+          lMeta.deletedSwaps,
+          rMeta.deletedSwaps
         );
 
         const allTs = [
@@ -6946,7 +7026,9 @@
           ...Object.values(manualMerged.mergedTs),
           ...Object.values(notesMerged.mergedTs),
           ...Object.values(schedulesMerged.mergedTs),
-          ...Object.values(swapsMerged.mergedTs)
+          ...Object.values(swapsMerged.mergedTs),
+          ...Object.values(schedulesMerged.mergedDeleted),
+          ...Object.values(swapsMerged.mergedDeleted)
         ].map((n) => Number(n) || 0);
 
         const effectiveUpdatedAt = Math.max(0, ...allTs);
@@ -6974,7 +7056,9 @@
             manualOverrides: manualMerged.mergedTs,
             notes: notesMerged.mergedTs,
             schedules: schedulesMerged.mergedTs,
-            swaps: swapsMerged.mergedTs
+            swaps: swapsMerged.mergedTs,
+            deletedSchedules: schedulesMerged.mergedDeleted,
+            deletedSwaps: swapsMerged.mergedDeleted
           },
           _updatedAt: effectiveUpdatedAt
         };
