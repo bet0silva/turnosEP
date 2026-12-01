@@ -900,6 +900,18 @@
 
   <!-- ==================== LÓGICA DA APLICAÇÃO ==================== -->
   <script>
+    window.addEventListener('error', function (event) {
+      try {
+        var msg = (event && event.message) ? event.message : 'Erro desconhecido no script';
+        var line = (event && event.lineno) ? ' (linha ' + event.lineno + ')' : '';
+        var box = document.getElementById('syncToast') || document.getElementById('toastMessage');
+        if (box) {
+          box.textContent = 'Erro JS: ' + msg + line;
+          box.classList.remove('hidden');
+        }
+      } catch (e) {}
+    });
+
     const STORAGE_KEY = 'turnos_ep_v5_data';
 
     const CYCLE_SEQUENCE = ['T1', 'F', 'T2', 'T3', 'T4', 'F'];
@@ -5790,17 +5802,20 @@
     /* ==================== INICIALIZAÇÃO DE EVENTOS ==================== */
 
     document.addEventListener('DOMContentLoaded', () => {
-      const sortedOnStartup = getHeaderOrderedElements();
-      if (sortedOnStartup.length > 0) {
-        appState.selectedElement = Number(sortedOnStartup[0].id);
-        appState.displayMode = 'individual';
+      try {
+        const sortedOnStartup = getHeaderOrderedElements();
+        if (sortedOnStartup.length > 0) {
+          appState.selectedElement = Number(sortedOnStartup[0].id);
+          appState.displayMode = 'individual';
+        }
+        appState.viewMode = 'month';
+        appState.focusedDate = formatDateISO(new Date());
+      } catch (err) {
+        console.error('[Turnos EP] Erro ao preparar estado inicial:', err);
       }
-      appState.viewMode = 'month';
-      appState.focusedDate = formatDateISO(new Date());
-      saveState(true);
-
-      syncControlsUI();
-      renderActiveView();
+      try { saveState(true); } catch (err) { console.warn('[Turnos EP] saveState startup:', err); }
+      try { syncControlsUI(); } catch (err) { console.error('[Turnos EP] syncControlsUI startup:', err); }
+      try { renderActiveView(); } catch (err) { console.error('[Turnos EP] renderActiveView startup:', err); }
 
       const scrollContainer = document.getElementById('calendarScrollContainer');
 
@@ -6766,15 +6781,23 @@
           pullFromAppsScript(false);
         }
       } else {
-        showSyncToast('Sync Drive: introduza a APP_SECRET para carregar os dados.');
-        openScriptSyncModal();
+        showSyncToast('Sync Drive: configure a APP_SECRET no menu lateral quando pretender sincronizar.');
+      }
+    }
+
+    function safeInitAppsScriptSyncUI() {
+      try {
+        initAppsScriptSyncUI();
+      } catch (err) {
+        console.error('[Turnos EP] Erro em initAppsScriptSyncUI:', err);
+        showSyncToast('Aviso Sync Drive: ' + (err && err.message ? err.message : err));
       }
     }
 
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initAppsScriptSyncUI);
+      document.addEventListener('DOMContentLoaded', safeInitAppsScriptSyncUI);
     } else {
-      initAppsScriptSyncUI();
+      safeInitAppsScriptSyncUI();
     }
   </script>
 </body>
