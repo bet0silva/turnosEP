@@ -1692,7 +1692,133 @@
       return appState.notes[`${dateISO}|${elementId}|${shiftKey}`] || '';
     }
 
+    function snapshotCalendarDiffState(state = appState) {
+      return {
+        manualOverrides: JSON.parse(JSON.stringify((state && state.manualOverrides) || {})),
+        notes: JSON.parse(JSON.stringify((state && state.notes) || {})),
+        swapRules: JSON.parse(JSON.stringify((state && state.swapRules) || [])),
+        schedules: JSON.parse(JSON.stringify((state && state.schedules) || [])),
+        t1Minus1: Boolean(state && state.t1Minus1)
+      };
+    }
+
+    function collectChangedDates(prevState, nextState) {
+      if (!prevState || !nextState) return null;
+
+      const prevRules = JSON.stringify(prevState.swapRules || []);
+      const nextRules = JSON.stringify(nextState.swapRules || []);
+      const prevSch = JSON.stringify(prevState.schedules || []);
+      const nextSch = JSON.stringify(nextState.schedules || []);
+
+      if (
+        prevRules !== nextRules ||
+        prevSch !== nextSch ||
+        Boolean(prevState.t1Minus1) !== Boolean(nextState.t1Minus1)
+      ) {
+        return null;
+      }
+
+      const changed = new Set();
+
+      const diffMaps = (a = {}, b = {}) => {
+        const mapA = a && typeof a === 'object' ? a : {};
+        const mapB = b && typeof b === 'object' ? b : {};
+        const keys = new Set([...Object.keys(mapA), ...Object.keys(mapB)]);
+
+        keys.forEach((k) => {
+          if (JSON.stringify(mapA[k]) !== JSON.stringify(mapB[k])) {
+            const dateISO = String(k).split('|')[0];
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) {
+              changed.add(dateISO);
+            }
+          }
+        });
+      };
+
+      diffMaps(prevState.manualOverrides, nextState.manualOverrides);
+      diffMaps(prevState.notes, nextState.notes);
+
+      return changed;
+    }
+
+    function applyIncrementalCalendarUpdate(changedDates) {
+      if (!(changedDates instanceof Set) || changedDates.size === 0) return false;
+
+      const scrollContainer = document.getElementById('calendarScrollContainer');
+      const prevScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
+
+      if (appState.viewMode === 'month') {
+        const container = document.getElementById('monthContinuousView');
+        if (!container) return false;
+
+        const monthCache = new Map();
+        let updatedAny = false;
+
+        changedDates.forEach((dateISO) => {
+          const [yStr, mStr] = dateISO.split('-');
+          const year = Number(yStr);
+          const monthIndex = Number(mStr) - 1;
+          const monthKey = `${year}-${monthIndex}`;
+
+          const monthBlock = container.querySelector(
+            `.month-block[data-year="${year}"][data-month="${monthIndex}"]`
+          );
+          if (!monthBlock) return;
+
+          const oldBtn = monthBlock.querySelector(`button[data-date="${CSS.escape(dateISO)}"]`);
+          if (!oldBtn) return;
+
+          if (!monthCache.has(monthKey)) {
+            monthCache.set(monthKey, buildMonthBlock(year, monthIndex));
+          }
+          const freshMonth = monthCache.get(monthKey);
+          const newBtn = freshMonth.querySelector(`button[data-date="${CSS.escape(dateISO)}"]`);
+
+          if (newBtn) {
+            oldBtn.replaceWith(newBtn);
+            updatedAny = true;
+          }
+        });
+
+        if (scrollContainer) scrollContainer.scrollTop = prevScrollTop;
+        return updatedAny;
+      }
+
+      if (appState.viewMode === 'day') {
+        const container = document.getElementById('dayViewContainer');
+        if (!container) return false;
+
+        const activeEl = document.activeElement;
+        let updatedAny = false;
+
+        changedDates.forEach((dateISO) => {
+          const oldBlock = container.querySelector(`.day-block[data-date="${CSS.escape(dateISO)}"]`);
+          if (!oldBlock) return;
+
+          if (activeEl && oldBlock.contains(activeEl) && activeEl.tagName === 'INPUT') {
+            return;
+          }
+
+          oldBlock.replaceWith(buildDayBlock(dateISO));
+          updatedAny = true;
+        });
+
+        if (scrollContainer) scrollContainer.scrollTop = prevScrollTop;
+        return updatedAny;
+      }
+
+      return false;
+    }
+
+    function applyCalendarUpdateAfterDiff(prevSnap) {
+      const changed = collectChangedDates(prevSnap, appState);
+      if (changed === null || !applyIncrementalCalendarUpdate(changed)) {
+        renderActiveView();
+      }
+    }
+
     function setNote(dateISO, elementId, text, shiftKey = '') {
+      const prevSnap = snapshotCalendarDiffState(appState);
       const key = shiftKey ? `${dateISO}|${elementId}|${shiftKey}` : `${dateISO}|${elementId}`;
       const clean = (text || '').trim();
       if (clean) {
@@ -1700,7 +1826,11 @@
       } else {
         delete appState.notes[key];
       }
+      if (shiftKey && appState.notes[`${dateISO}|${elementId}`]) {
+        delete appState.notes[`${dateISO}|${elementId}`];
+      }
       saveState();
+      applyCalendarUpdateAfterDiff(prevSnap);
     }
 
     function hasAnyNoteForElementOnDate(dateISO, elementId) {
@@ -1925,9 +2055,10 @@
               showToast(`Turno ${getShiftConfig(code).code} acrescentado no dia ${formatDatePT(dateISO)}.`);
             }
 
+            const prevSnap = snapshotCalendarDiffState(appState);
             appState.manualOverrides[manualKey] = updatedList;
             saveState();
-            renderActiveView();
+            applyCalendarUpdateAfterDiff(prevSnap);
             renderForm(elId);
           });
         });
@@ -1948,9 +2079,10 @@
               note: 'Turno adicional no dia',
               isManual: true
             });
+            const prevSnap = snapshotCalendarDiffState(appState);
             appState.manualOverrides[manualKey] = filtered;
             saveState();
-            renderActiveView();
+            applyCalendarUpdateAfterDiff(prevSnap);
             renderForm(elId);
             showToast(`Turno ${getShiftConfig(code).code} acrescentado ao dia ${formatDatePT(dateISO)}.`);
           });
@@ -1959,9 +2091,10 @@
         const resetBtn = document.getElementById('btnResetManualDay');
         if (resetBtn) {
           resetBtn.addEventListener('click', () => {
+            const prevSnap = snapshotCalendarDiffState(appState);
             delete appState.manualOverrides[manualKey];
             saveState();
-            renderActiveView();
+            applyCalendarUpdateAfterDiff(prevSnap);
             renderForm(elId);
             showToast('Turno original reposto.');
           });
@@ -2566,10 +2699,6 @@
             const inp = row.querySelector(`.day-note-input[data-el="${el.id}"][data-shift-key="${shiftKey}"]`);
             if (inp) {
               setNote(dISO, el.id, inp.value, shiftKey);
-              if (shiftKey && appState.notes[`${dISO}|${el.id}`]) {
-                delete appState.notes[`${dISO}|${el.id}`];
-                saveState();
-              }
               showToast('Nota guardada.');
             }
           });
@@ -2742,11 +2871,6 @@
             const inp = body.querySelector(`.modal-note-input[data-el="${elId}"][data-shift-key="${shiftKey}"]`);
             if (inp) {
               setNote(dateISO, elId, inp.value, shiftKey);
-              if (shiftKey && appState.notes[`${dateISO}|${elId}`]) {
-                delete appState.notes[`${dateISO}|${elId}`];
-                saveState();
-              }
-              renderActiveView();
               showToast('Nota atualizada.');
             }
           });
@@ -5288,6 +5412,7 @@
             showToast('Ficheiro de backup completo inválido.');
             return;
           }
+          const prevSnap = snapshotCalendarDiffState(appState);
           appState = {
             ...createInitialState(),
             ...parsed,
@@ -5297,7 +5422,7 @@
           };
           saveState();
           syncControlsUI();
-          renderActiveView();
+          applyCalendarUpdateAfterDiff(prevSnap);
           showToast('Backup completo restaurado com sucesso!');
         } catch (err) {
           showToast('Erro ao ler ficheiro JSON.');
@@ -6573,6 +6698,9 @@
               ? normalizeAppState(extractedState)
               : extractedState;
             if (typeof appState === 'object' && appState !== null) {
+              const prevSnap = typeof snapshotCalendarDiffState === 'function'
+                ? snapshotCalendarDiffState(appState)
+                : null;
               Object.keys(appState).forEach((k) => { delete appState[k]; });
               Object.assign(appState, normalized);
               if (typeof applyAppBackgroundColor === 'function') {
@@ -6584,7 +6712,11 @@
                 localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState));
               }
               if (typeof syncControlsUI === 'function') syncControlsUI();
-              if (typeof renderActiveView === 'function') renderActiveView();
+              if (typeof applyCalendarUpdateAfterDiff === 'function' && prevSnap) {
+                applyCalendarUpdateAfterDiff(prevSnap);
+              } else if (typeof renderActiveView === 'function') {
+                renderActiveView();
+              }
             } else {
               localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(normalized));
             }
