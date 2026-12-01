@@ -6630,7 +6630,14 @@
 
       function ensureEntryMetaObj(stateObj) {
         if (!stateObj || typeof stateObj !== 'object') {
-          return { manualOverrides: {}, notes: {}, schedules: {}, swaps: {} };
+          return {
+            manualOverrides: {},
+            notes: {},
+            schedules: {},
+            swaps: {},
+            deletedSchedules: {},
+            deletedSwaps: {}
+          };
         }
         if (!stateObj.entryMeta || typeof stateObj.entryMeta !== 'object') {
           stateObj.entryMeta = {};
@@ -6640,8 +6647,25 @@
         m.notes = (m.notes && typeof m.notes === 'object') ? m.notes : {};
         m.schedules = (m.schedules && typeof m.schedules === 'object') ? m.schedules : {};
         m.swaps = (m.swaps && typeof m.swaps === 'object') ? m.swaps : {};
+        m.deletedSchedules = (m.deletedSchedules && typeof m.deletedSchedules === 'object') ? m.deletedSchedules : {};
+        m.deletedSwaps = (m.deletedSwaps && typeof m.deletedSwaps === 'object') ? m.deletedSwaps : {};
         return m;
       }
+
+      function recordDeletedEntity(kind, id, ts = Date.now()) {
+        if (typeof appState !== 'object' || !appState) return;
+        const meta = ensureEntryMetaObj(appState);
+        const key = String(id);
+        const stamp = Number(ts) || Date.now();
+        if (kind === 'swap') {
+          meta.deletedSwaps[key] = stamp;
+          delete meta.swaps[key];
+        } else if (kind === 'schedule') {
+          meta.deletedSchedules[key] = stamp;
+          delete meta.schedules[key];
+        }
+      }
+      window.recordDeletedEntity = recordDeletedEntity;
 
       function captureSimpleStateSnapshot(stateObj) {
         if (!stateObj || typeof stateObj !== 'object') {
@@ -6677,25 +6701,28 @@
         const curSnap = captureSimpleStateSnapshot(stateObj);
         const prevSnap = lastStampedSnapshot || { manualOverrides: {}, notes: {}, schedules: {}, swaps: {} };
 
-        const stampMap = (curMap, prevMap, tsMap) => {
+        const stampMap = (curMap, prevMap, tsMap, deletedMap = null) => {
           const keys = new Set([...Object.keys(curMap), ...Object.keys(prevMap)]);
           keys.forEach((k) => {
             if (curMap[k] !== prevMap[k]) {
               if (curMap[k] !== undefined) {
                 tsMap[k] = nowTs;
+                if (deletedMap) delete deletedMap[k];
               } else {
                 delete tsMap[k];
+                if (deletedMap) deletedMap[k] = nowTs;
               }
-            } else if (curMap[k] !== undefined && !tsMap[k]) {
-              tsMap[k] = nowTs;
+            } else if (curMap[k] !== undefined) {
+              if (!tsMap[k]) tsMap[k] = nowTs;
+              if (deletedMap) delete deletedMap[k];
             }
           });
         };
 
         stampMap(curSnap.manualOverrides, prevSnap.manualOverrides, meta.manualOverrides);
         stampMap(curSnap.notes, prevSnap.notes, meta.notes);
-        stampMap(curSnap.schedules, prevSnap.schedules, meta.schedules);
-        stampMap(curSnap.swaps, prevSnap.swaps, meta.swaps);
+        stampMap(curSnap.schedules, prevSnap.schedules, meta.schedules, meta.deletedSchedules);
+        stampMap(curSnap.swaps, prevSnap.swaps, meta.swaps, meta.deletedSwaps);
 
         lastStampedSnapshot = curSnap;
       }
