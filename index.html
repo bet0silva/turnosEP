@@ -2122,10 +2122,12 @@
         const resetBtn = document.getElementById('btnResetManualDay');
         if (resetBtn) {
           resetBtn.addEventListener('click', () => {
-            const prevSnap = snapshotCalendarDiffState(appState);
+            const scrollContainer = document.getElementById('calendarScrollContainer');
+            const prevScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
             delete appState.manualOverrides[manualKey];
             saveState();
-            applyCalendarUpdateAfterDiff(prevSnap);
+            renderActiveView();
+            if (scrollContainer) scrollContainer.scrollTop = prevScrollTop;
             renderForm(elId);
             showToast('Turno original reposto.');
           });
@@ -6684,9 +6686,10 @@
               if (curMap[k] !== undefined) {
                 tsMap[k] = nowTs;
               } else {
-                delete tsMap[k];
+                // Regista tombstone com timestamp negativo para propagar remoções (ex.: Repor Turno Original)
+                tsMap[k] = -nowTs;
               }
-            } else if (curMap[k] !== undefined && !tsMap[k]) {
+            } else if (curMap[k] !== undefined && (!tsMap[k] || Number(tsMap[k]) < 0)) {
               tsMap[k] = nowTs;
             }
           });
@@ -6802,28 +6805,57 @@
         const lTs = (localTsMap && typeof localTsMap === 'object') ? localTsMap : {};
         const rTs = (remoteTsMap && typeof remoteTsMap === 'object') ? remoteTsMap : {};
 
-        const allKeys = new Set([...Object.keys(lMap), ...Object.keys(rMap)]);
+        const allKeys = new Set([
+          ...Object.keys(lMap),
+          ...Object.keys(rMap),
+          ...Object.keys(lTs),
+          ...Object.keys(rTs)
+        ]);
 
         allKeys.forEach((key) => {
           const hasLocal = Object.prototype.hasOwnProperty.call(lMap, key);
           const hasRemote = Object.prototype.hasOwnProperty.call(rMap, key);
-          const tLocal = Number(lTs[key] || fallbackLocalTs || 0) || 0;
-          const tRemote = Number(rTs[key] || fallbackRemoteTs || 0) || 0;
+
+          const rawL = Number(lTs[key] || 0) || 0;
+          const rawR = Number(rTs[key] || 0) || 0;
+
+          const lDeleted = !hasLocal && rawL < 0;
+          const rDeleted = !hasRemote && rawR < 0;
+
+          const absL = lDeleted ? Math.abs(rawL) : (hasLocal ? (rawL > 0 ? rawL : (fallbackLocalTs || 0)) : 0);
+          const absR = rDeleted ? Math.abs(rawR) : (hasRemote ? (rawR > 0 ? rawR : (fallbackRemoteTs || 0)) : 0);
+
+          if (lDeleted && absL >= absR) {
+            mergedTs[key] = -absL;
+            return;
+          }
+          if (rDeleted && absR >= absL) {
+            mergedTs[key] = -absR;
+            return;
+          }
 
           if (hasLocal && hasRemote) {
-            if (tLocal > tRemote) {
+            if (absL > absR) {
               merged[key] = lMap[key];
-              mergedTs[key] = tLocal;
+              mergedTs[key] = absL;
             } else {
               merged[key] = rMap[key];
-              mergedTs[key] = tRemote || fallbackRemoteTs;
+              mergedTs[key] = absR || fallbackRemoteTs;
             }
           } else if (hasLocal) {
-            merged[key] = lMap[key];
-            mergedTs[key] = tLocal || fallbackLocalTs;
+            if (absR > absL && !hasRemote && fallbackRemoteTs > absL) {
+              mergedTs[key] = -absR;
+            } else {
+              merged[key] = lMap[key];
+              mergedTs[key] = absL || fallbackLocalTs;
+            }
           } else if (hasRemote) {
-            merged[key] = rMap[key];
-            mergedTs[key] = tRemote || fallbackRemoteTs;
+            if (absL > absR && !hasLocal && fallbackLocalTs > absR) {
+              mergedTs[key] = -absL;
+            } else {
+              merged[key] = rMap[key];
+              mergedTs[key] = absR || fallbackRemoteTs;
+            }
           }
         });
 
@@ -6916,7 +6948,7 @@
           ...Object.values(notesMerged.mergedTs),
           ...Object.values(schedulesMerged.mergedTs),
           ...Object.values(swapsMerged.mergedTs)
-        ].map((n) => Number(n) || 0);
+        ].map((n) => Math.abs(Number(n) || 0));
 
         const effectiveUpdatedAt = Math.max(0, ...allTs);
 
