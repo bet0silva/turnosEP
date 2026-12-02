@@ -1185,8 +1185,33 @@
       return c === 'FER' || c === 'FLT';
     }
 
+    function getManualAbsenceOrFolgaOnDate(elementId, dateISO) {
+      const manual = getManualItemsForElement(elementId, dateISO);
+      if (manual === null) return null;
+
+      const flt = manual.find((it) => String(it.code || '').toUpperCase() === 'FLT');
+      if (flt) {
+        return { code: 'FLT', label: 'Falta', startDate: dateISO, endDate: dateISO, isManual: true };
+      }
+      const fer = manual.find((it) => String(it.code || '').toUpperCase() === 'FER');
+      if (fer) {
+        return { code: 'FER', label: 'Férias', startDate: dateISO, endDate: dateISO, isManual: true };
+      }
+      const hasWork = manual.some((it) => WORK_SHIFT_CODES.includes(it.code));
+      const folga = manual.find((it) => String(it.code || '').toUpperCase() === 'F');
+      if (!hasWork && (folga || manual.length === 0)) {
+        return { code: 'F', label: 'Folga', startDate: dateISO, endDate: dateISO, isManual: true };
+      }
+      return null;
+    }
+
     function getAbsenceScheduleOnDate(elementId, dateISO) {
       const elId = Number(elementId);
+      const manual = getManualItemsForElement(elId, dateISO);
+      if (manual !== null) {
+        return getManualAbsenceOrFolgaOnDate(elId, dateISO);
+      }
+
       for (let i = appState.schedules.length - 1; i >= 0; i--) {
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
@@ -1197,7 +1222,8 @@
               code,
               label: code === 'FLT' ? 'Falta' : 'Férias',
               startDate: sch.startDate,
-              endDate: sch.endDate
+              endDate: sch.endDate,
+              isManual: false
             };
           }
           return null;
@@ -1208,18 +1234,11 @@
 
     function findAbsenceScheduleInRange(elementId, startDate, endDate) {
       const elId = Number(elementId);
-      for (let i = appState.schedules.length - 1; i >= 0; i--) {
-        const sch = appState.schedules[i];
-        if (Number(sch.elementId) !== elId) continue;
-        const code = String(sch.startCycleIndex || '').toUpperCase();
-        if ((code === 'FER' || code === 'FLT') && rangesOverlap(startDate, endDate, sch.startDate, sch.endDate)) {
-          return {
-            code,
-            label: code === 'FLT' ? 'Falta' : 'Férias',
-            startDate: sch.startDate,
-            endDate: sch.endDate
-          };
-        }
+      const totalDays = diffDays(startDate, endDate);
+      for (let d = 0; d <= totalDays; d++) {
+        const curISO = addDaysISO(startDate, d);
+        const abs = getAbsenceScheduleOnDate(elId, curISO);
+        if (abs) return abs;
       }
       return null;
     }
@@ -1461,6 +1480,11 @@
 
     function getItemsBeforeNormalSwaps(elementId, dateISO) {
       const elId = Number(elementId);
+      const manual = getManualItemsForElement(elId, dateISO);
+      if (manual !== null) {
+        return manual.map((it) => ({ ...it }));
+      }
+
       const baseCode = getEffectiveBaseShift(elId, dateISO);
       let items = baseCode ? [{ code: baseCode, swapped: false, note: '' }] : [];
 
@@ -1495,7 +1519,12 @@
 
     function getWorkShiftsForElementOnDate(elementId, dateISO) {
       const manual = getManualItemsForElement(elementId, dateISO);
-      const items = manual !== null ? manual : getComputedDayItemsForElement(elementId, dateISO);
+      if (manual !== null) {
+        const hasAbsence = manual.some((it) => isAbsenceScheduleCode(it.code));
+        if (hasAbsence) return [];
+        return manual.filter((it) => WORK_SHIFT_CODES.includes(it.code));
+      }
+      const items = getComputedDayItemsForElement(elementId, dateISO);
       const currentWork = items.filter((it) => WORK_SHIFT_CODES.includes(it.code));
       if (currentWork.length > 0) return currentWork;
       return getBaseOrCertaWorkShiftsForElementOnDate(elementId, dateISO);
@@ -1504,6 +1533,7 @@
     function ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, excludeCode = null) {
       const hasWork = items.some((it) => WORK_SHIFT_CODES.includes(it.code));
       if (hasWork) return items;
+      if (getManualItemsForElement(elId, dateISO) !== null) return items;
 
       for (let i = appState.schedules.length - 1; i >= 0; i--) {
         const sch = appState.schedules[i];
@@ -1647,18 +1677,28 @@
       return getComputedDayItemsForElement(elementId, dateISO);
     }
 
+    function hasNormalSwapOnDate(elementId, dateISO) {
+      const elId = Number(elementId);
+      return appState.swapRules.some((rule) => {
+        if (rule.category !== 'normal') return false;
+        if (dateISO !== rule.startDate && dateISO !== rule.endDate) return false;
+        return Number(rule.el1) === elId || Number(rule.el2) === elId;
+      });
+    }
+
     function getDayItemsForElement(elementId, dateISO) {
       const manualToday = getManualItemsForElement(elementId, dateISO);
       const computedToday = getComputedDayItemsForElement(elementId, dateISO);
+      const useComputedToday = manualToday === null || hasNormalSwapOnDate(elementId, dateISO);
 
       if (!appState.t1Minus1) {
-        return manualToday !== null ? manualToday : computedToday;
+        return useComputedToday ? computedToday : manualToday;
       }
 
       let items = [];
       let hadAutoT1RemovedToday = false;
 
-      if (manualToday !== null) {
+      if (!useComputedToday) {
         items = manualToday.map((it) => ({ ...it }));
       } else {
         items = computedToday.filter((it) => it.code !== 'T1').map((it) => ({ ...it }));
@@ -1669,12 +1709,13 @@
 
       const nextDateISO = addDaysISO(dateISO, 1);
       const manualNext = getManualItemsForElement(elementId, nextDateISO);
-      const nextAutoT1Items = manualNext !== null
+      const nextUseComputed = manualNext === null || hasNormalSwapOnDate(elementId, nextDateISO);
+      const nextAutoT1Items = !nextUseComputed
         ? []
         : getComputedDayItemsForElement(elementId, nextDateISO).filter((it) => it.code === 'T1');
 
       if (nextAutoT1Items.length > 0) {
-        if (manualToday === null) {
+        if (useComputedToday) {
           items = items.filter((it) => it.code !== 'F');
         }
         nextAutoT1Items.forEach((t1It) => {
@@ -3795,6 +3836,10 @@
     function hasLaunchedScheduleCoveringDate(elementId, dateISO) {
       const elId = Number(elementId);
       if (!elId || !dateISO) return false;
+      const manual = getManualItemsForElement(elId, dateISO);
+      if (manual !== null) {
+        return manual.some((it) => WORK_SHIFT_CODES.includes(it.code));
+      }
       return appState.schedules.some((sch) =>
         Number(sch.elementId) === elId &&
         dateISO >= sch.startDate &&
@@ -3805,6 +3850,14 @@
     function getLaunchedShiftCodeOnDate(elementId, dateISO) {
       const elId = Number(elementId);
       if (!elId || !dateISO) return null;
+      const manual = getManualItemsForElement(elId, dateISO);
+      if (manual !== null) {
+        const abs = manual.find((it) => isAbsenceScheduleCode(it.code));
+        if (abs) return String(abs.code).toUpperCase();
+        const work = manual.find((it) => WORK_SHIFT_CODES.includes(it.code));
+        if (work) return work.code;
+        return 'F';
+      }
       for (let i = appState.schedules.length - 1; i >= 0; i--) {
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
@@ -5040,16 +5093,19 @@
 
     function showSwapAbsenceConflictDialog(conflicts) {
       const lines = conflicts.map((c) => {
-        const estadoTexto = c.code === 'FLT' ? 'de Falta (FLT)' : 'em Férias (FER)';
+        const estadoTexto = c.code === 'FLT'
+          ? 'de Falta (FLT)'
+          : (c.code === 'FER' ? 'em Férias (FER)' : 'de Folga (F)');
+        const origemTexto = c.isManual ? ' (alteração manual no calendário)' : '';
         const periodoTexto = c.startDate === c.endDate
           ? `no dia ${formatDatePT(c.startDate)}`
           : `de ${formatDatePT(c.startDate)} a ${formatDatePT(c.endDate)}`;
-        return `• O Elemento ${c.elementName} encontra-se ${estadoTexto} ${periodoTexto} (coincide com ${c.context}).`;
+        return `• O Elemento ${c.elementName} encontra-se ${estadoTexto}${origemTexto} ${periodoTexto} (coincide com ${c.context}).`;
       }).join('\n');
 
       openChoiceDialog({
-        title: 'Datas Coincidentes com Férias ou Falta',
-        text: `Não é possível aplicar a troca porque existem datas coincidentes na Escala:\n\n${lines}\n\nA troca terá de adequar as datas, uma vez que o Elemento encontra-se de Falta ou em Férias.`,
+        title: 'Datas Coincidentes com Férias, Falta ou Folga',
+        text: `Não é possível aplicar a troca porque existem datas coincidentes:\n\n${lines}\n\nA troca terá de adequar as datas, uma vez que o Elemento encontra-se de Falta, em Férias ou de Folga.`,
         buttons: [
           {
             label: 'Entendido, Adequar Datas',
