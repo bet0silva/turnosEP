@@ -549,6 +549,7 @@
                 <option value="4">5.º Dia: T4 — 16:00 - 00:00</option>
                 <option value="5">6.º Dia: Folga (F)</option>
                 <option value="FER">Férias (FER) — 00:00-23:59</option>
+                <option value="FLT">Falta (FLT) — 00:00-23:59</option>
               </select>
               <button id="btnElevatorDown" type="button" aria-label="Próximo turno no ciclo" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-extrabold text-white active:scale-95">
                 ▼
@@ -812,7 +813,7 @@
   <div id="choiceDialog" class="fixed inset-0 bg-black/80 z-[75] hidden flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl">
       <h4 id="choiceTitle" class="font-extrabold text-base text-white">Atenção</h4>
-      <p id="choiceText" class="text-xs sm:text-sm text-slate-300 leading-relaxed"></p>
+      <p id="choiceText" class="text-xs sm:text-sm text-slate-300 leading-relaxed whitespace-pre-line"></p>
       <div id="choiceExtraField" class="hidden space-y-1.5 bg-slate-800/80 border border-slate-700 p-3 rounded-2xl">
         <label id="choiceInputLabel" class="block text-[11px] font-semibold text-amber-300"></label>
         <input id="choiceInput" type="text" class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-xs sm:text-sm text-white font-semibold" />
@@ -922,7 +923,8 @@
       T3: { code: 'T3', label: '3.º Turno', hours: '08:00 - 19:00', bg: '#1d4ed8', text: '#ffffff' },
       T4: { code: 'T4', label: '4.º Turno', hours: '16:00 - 00:00', bg: '#1e293b', text: '#facc15' },
       F: { code: 'F', label: 'Folga', hours: 'Folga', bg: '#22c55e', text: '#052e16' },
-      FER: { code: 'FER', label: 'Férias', hours: '00:00-23:59', bg: '#d97706', text: '#ffffff' }
+      FER: { code: 'FER', label: 'Férias', hours: '00:00-23:59', bg: '#d97706', text: '#ffffff' },
+      FLT: { code: 'FLT', label: 'Falta', hours: '00:00-23:59', bg: '#991b1b', text: '#ffffff' }
     };
 
     const MONTH_NAMES = [
@@ -963,7 +965,7 @@
     let swapsFilterMode = 'individual'; // 'individual' | 'all'
     let swapsFilterElementId = null;
 
-    const CORE_SHIFT_KEYS = ['T1', 'T2', 'T3', 'T4', 'F', 'FER'];
+    const CORE_SHIFT_KEYS = ['T1', 'T2', 'T3', 'T4', 'F', 'FER', 'FLT'];
 
     function getAllShiftKeys() {
       const extraKeys = Object.keys(appState.shifts || {}).filter((k) => !CORE_SHIFT_KEYS.includes(k));
@@ -1178,20 +1180,57 @@
       });
     }
 
-    function isOnFeriasSchedule(elementId, dateISO) {
+    function isAbsenceScheduleCode(code) {
+      const c = String(code || '').toUpperCase();
+      return c === 'FER' || c === 'FLT';
+    }
+
+    function getAbsenceScheduleOnDate(elementId, dateISO) {
       const elId = Number(elementId);
       for (let i = appState.schedules.length - 1; i >= 0; i--) {
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
         if (dateISO >= sch.startDate && dateISO <= sch.endDate) {
-          return String(sch.startCycleIndex) === 'FER';
+          const code = String(sch.startCycleIndex || '').toUpperCase();
+          if (code === 'FER' || code === 'FLT') {
+            return {
+              code,
+              label: code === 'FLT' ? 'Falta' : 'Férias',
+              startDate: sch.startDate,
+              endDate: sch.endDate
+            };
+          }
+          return null;
         }
       }
-      return false;
+      return null;
+    }
+
+    function findAbsenceScheduleInRange(elementId, startDate, endDate) {
+      const elId = Number(elementId);
+      for (let i = appState.schedules.length - 1; i >= 0; i--) {
+        const sch = appState.schedules[i];
+        if (Number(sch.elementId) !== elId) continue;
+        const code = String(sch.startCycleIndex || '').toUpperCase();
+        if ((code === 'FER' || code === 'FLT') && rangesOverlap(startDate, endDate, sch.startDate, sch.endDate)) {
+          return {
+            code,
+            label: code === 'FLT' ? 'Falta' : 'Férias',
+            startDate: sch.startDate,
+            endDate: sch.endDate
+          };
+        }
+      }
+      return null;
+    }
+
+    function isOnFeriasSchedule(elementId, dateISO) {
+      return getAbsenceScheduleOnDate(elementId, dateISO) !== null;
     }
 
     function getExplicitBaseShift(elementId, dateISO) {
-      if (isOnFeriasSchedule(elementId, dateISO)) return 'FER';
+      const absence = getAbsenceScheduleOnDate(elementId, dateISO);
+      if (absence) return absence.code;
       if (hasSwapOverrideOnDate(elementId, dateISO)) return null;
 
       const elId = Number(elementId);
@@ -1199,8 +1238,8 @@
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
         if (dateISO >= sch.startDate && dateISO <= sch.endDate) {
-          if (String(sch.startCycleIndex) === 'FER') {
-            return 'FER';
+          if (isAbsenceScheduleCode(sch.startCycleIndex)) {
+            return String(sch.startCycleIndex).toUpperCase();
           }
           const d = diffDays(sch.startDate, dateISO);
           const idx = mod(Number(sch.startCycleIndex) + d, 6);
@@ -1441,7 +1480,7 @@
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
         if (dateISO >= sch.startDate && dateISO <= sch.endDate) {
-          if (String(sch.startCycleIndex) === 'FER') continue;
+          if (isAbsenceScheduleCode(sch.startCycleIndex)) continue;
           const d = diffDays(sch.startDate, dateISO);
           const idx = mod(Number(sch.startCycleIndex) + d, 6);
           const code = CYCLE_SEQUENCE[idx];
@@ -1470,7 +1509,7 @@
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
         if (dateISO >= sch.startDate && dateISO <= sch.endDate) {
-          if (String(sch.startCycleIndex) === 'FER') continue;
+          if (isAbsenceScheduleCode(sch.startCycleIndex)) continue;
           const d = diffDays(sch.startDate, dateISO);
           const idx = mod(Number(sch.startCycleIndex) + d, 6);
           const baseCode = CYCLE_SEQUENCE[idx];
@@ -1535,9 +1574,6 @@
             }
           }
         } else {
-          // 1. Data da Troca (ex.: Dia 6):
-          // - El. 1 cede o seu turno (ex.: T4)
-          // - El. 2 MANTÉM o seu turno desse dia (ex.: T2) e ACUMULA o turno do El. 1 (T2 + T4)
           if (dateISO === dataTroca && turnoEl1 && turnoEl1 !== 'F') {
             if (elId === el1) {
               const idx = items.findIndex((it) => it.code === turnoEl1);
@@ -1563,9 +1599,6 @@
             }
           }
 
-          // 2. Data da Destroca (ex.: Dia 7):
-          // - El. 1 MANTÉM o turno que já tinha nesse dia (ex.: T1) e ACUMULA o turno escolhido na destroca (ex.: T3) -> T1 + T3
-          // - El. 2 cede o turno escolhido na destroca
           if (dateISO === dataDestroca && turnoEl2Clean && turnoEl2Clean !== 'F') {
             if (elId === el1) {
               items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, turnoEl2Clean);
@@ -2173,6 +2206,9 @@
       const c = String(code || '').trim().toUpperCase();
       if (c === 'FER' || c === 'FÉRIAS' || c === 'FERIAS') {
         return includeFolga ? 5 : 4;
+      }
+      if (c === 'FLT' || c === 'FALTA') {
+        return includeFolga ? 6 : 5;
       }
       if (c === 'F' || c === 'FOLGA') {
         return includeFolga ? 4 : -1;
@@ -3398,6 +3434,8 @@
       if (!cycleSel) return;
       const ferCfg = getShiftConfig('FER');
       const ferHours = ferCfg.hours ? ` — ${ferCfg.hours}` : '';
+      const fltCfg = getShiftConfig('FLT');
+      const fltHours = fltCfg.hours ? ` — ${fltCfg.hours}` : '';
       cycleSel.innerHTML = `
         <option value="">-- Selecione o Turno Inicial --</option>
         <option value="0">1.º Dia: ${getShiftConfig('T1').code} — ${getShiftConfig('T1').hours || '00:00 - 08:00'}</option>
@@ -3407,6 +3445,7 @@
         <option value="4">5.º Dia: ${getShiftConfig('T4').code} — ${getShiftConfig('T4').hours || '16:00 - 00:00'}</option>
         <option value="5">6.º Dia: ${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})</option>
         <option value="FER">${ferCfg.label || 'Férias'} (${ferCfg.code})${ferHours}</option>
+        <option value="FLT">${fltCfg.label || 'Falta'} (${fltCfg.code})${fltHours}</option>
       `;
       cycleSel.value = Array.from(cycleSel.options).some((o) => o.value === String(defaultVal)) ? String(defaultVal) : '';
     }
@@ -3514,6 +3553,7 @@
       }
 
       const ferCfg = getShiftConfig('FER');
+      const fltCfg = getShiftConfig('FLT');
       const cycleLabels = {
         0: `${getShiftConfig('T1').code} (${getShiftConfig('T1').hours || '00:00-08:00'})`,
         1: `${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})`,
@@ -3521,7 +3561,8 @@
         3: `${getShiftConfig('T3').code} (${getShiftConfig('T3').hours || '08:00-19:00'})`,
         4: `${getShiftConfig('T4').code} (${getShiftConfig('T4').hours || '16:00-00:00'})`,
         5: `${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})`,
-        FER: `${ferCfg.label || 'Férias'} (${ferCfg.code}${ferCfg.hours ? ` • ${ferCfg.hours}` : ''})`
+        FER: `${ferCfg.label || 'Férias'} (${ferCfg.code}${ferCfg.hours ? ` • ${ferCfg.hours}` : ''})`,
+        FLT: `${fltCfg.label || 'Falta'} (${fltCfg.code}${fltCfg.hours ? ` • ${fltCfg.hours}` : ''})`
       };
 
       const sortedSchedules = [...filteredSchedules].sort((a, b) => {
@@ -3534,9 +3575,11 @@
       container.innerHTML = sortedSchedules.map((sch) => {
         const el = getElementById(sch.elementId);
         const elLabel = el ? `${getFirstAndLastName(el.name)}${el.scaleNum ? ` [${el.scaleNum}]` : ''}` : 'Elemento';
-        const isFer = String(sch.startCycleIndex) === 'FER';
+        const codeStr = String(sch.startCycleIndex).toUpperCase();
+        const isAbs = isAbsenceScheduleCode(codeStr);
         const startLabel = cycleLabels[sch.startCycleIndex] || cycleLabels[0];
         const isBeingEdited = editingId && Number(editingId) === Number(sch.id);
+        const badgeColorClass = codeStr === 'FLT' ? 'text-rose-300' : (codeStr === 'FER' ? 'text-amber-300' : 'text-indigo-300');
         return `
           <div data-id="${sch.id}" class="schedule-item-card cursor-pointer bg-slate-800/80 hover:bg-slate-700/80 border ${isBeingEdited ? 'border-emerald-400 ring-1 ring-emerald-400/50' : 'border-slate-700 hover:border-indigo-400/60'} rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs transition">
             <div class="min-w-0 flex-1">
@@ -3545,7 +3588,7 @@
                 <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${isBeingEdited ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'}">${isBeingEdited ? 'Em edição' : 'Editar'}</span>
               </div>
               <div class="text-[11px] text-slate-300">
-                ${formatDatePT(sch.startDate)} → ${formatDatePT(sch.endDate)} • ${isFer ? 'Período:' : 'Início:'} <span class="${isFer ? 'text-amber-300' : 'text-indigo-300'} font-semibold">${startLabel}</span>
+                ${formatDatePT(sch.startDate)} → ${formatDatePT(sch.endDate)} • ${isAbs ? 'Período:' : 'Início:'} <span class="${badgeColorClass} font-semibold">${startLabel}</span>
               </div>
             </div>
             <button type="button" data-id="${sch.id}" class="btn-del-schedule px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold shrink-0">✕</button>
@@ -3595,7 +3638,10 @@
               addDaysISO(sch.endDate, 1) >= finalStart &&
               addDaysISO(finalEnd, 1) >= sch.startDate;
 
-            if (isTouchingOrOverlapping && (String(sch.startCycleIndex) === 'FER') === (String(finalCycleIdx) === 'FER')) {
+            const existingAbs = isAbsenceScheduleCode(sch.startCycleIndex) ? String(sch.startCycleIndex).toUpperCase() : 'CYCLE';
+            const newAbs = isAbsenceScheduleCode(finalCycleIdx) ? String(finalCycleIdx).toUpperCase() : 'CYCLE';
+
+            if (isTouchingOrOverlapping && existingAbs === newAbs) {
               if (sch.startDate < finalStart) {
                 finalStart = sch.startDate;
                 finalCycleIdx = sch.startCycleIndex;
@@ -3642,7 +3688,7 @@
       const startDate = document.getElementById('scheduleStartDate').value;
       const endDate = document.getElementById('scheduleEndDate').value;
       const rawCycleVal = document.getElementById('scheduleStartCycleSelect').value;
-      const startCycleIndex = rawCycleVal === 'FER' ? 'FER' : Number(rawCycleVal);
+      const startCycleIndex = isAbsenceScheduleCode(rawCycleVal) ? String(rawCycleVal).toUpperCase() : Number(rawCycleVal);
 
       if (!elementId || !startDate || !endDate || rawCycleVal === '') {
         showToast('Preencha o Elemento, Data Inicial, Data Final e Turno na Data Inicial.');
@@ -3701,7 +3747,7 @@
                       ...sch,
                       id: sch.id + 2,
                       startDate: newStart,
-                      startCycleIndex: String(sch.startCycleIndex) === 'FER' ? 'FER' : mod(Number(sch.startCycleIndex) + shiftOffset, 6)
+                      startCycleIndex: isAbsenceScheduleCode(sch.startCycleIndex) ? String(sch.startCycleIndex).toUpperCase() : mod(Number(sch.startCycleIndex) + shiftOffset, 6)
                     });
                   }
                 });
@@ -3763,7 +3809,7 @@
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
         if (dateISO >= sch.startDate && dateISO <= sch.endDate) {
-          if (String(sch.startCycleIndex) === 'FER') return 'FER';
+          if (isAbsenceScheduleCode(sch.startCycleIndex)) return String(sch.startCycleIndex).toUpperCase();
           const d = diffDays(sch.startDate, dateISO);
           const idx = mod(Number(sch.startCycleIndex) + d, 6);
           return CYCLE_SEQUENCE[idx];
@@ -3802,7 +3848,7 @@
       return ordered.filter((el) => {
         if (!hasLaunchedScheduleCoveringDate(el.id, startDate)) return false;
         const shiftCode = getLaunchedShiftCodeOnDate(el.id, startDate);
-        if (!shiftCode || shiftCode === 'FER' || shiftCode === 'F') return false;
+        if (!shiftCode || isAbsenceScheduleCode(shiftCode) || shiftCode === 'F') return false;
         if (reqShift) return shiftCode === reqShift;
         return WORK_SHIFT_CODES.includes(shiftCode);
       });
@@ -4992,6 +5038,27 @@
       });
     }
 
+    function showSwapAbsenceConflictDialog(conflicts) {
+      const lines = conflicts.map((c) => {
+        const estadoTexto = c.code === 'FLT' ? 'de Falta (FLT)' : 'em Férias (FER)';
+        const periodoTexto = c.startDate === c.endDate
+          ? `no dia ${formatDatePT(c.startDate)}`
+          : `de ${formatDatePT(c.startDate)} a ${formatDatePT(c.endDate)}`;
+        return `• O Elemento ${c.elementName} encontra-se ${estadoTexto} ${periodoTexto} (coincide com ${c.context}).`;
+      }).join('\n');
+
+      openChoiceDialog({
+        title: 'Datas Coincidentes com Férias ou Falta',
+        text: `Não é possível aplicar a troca porque existem datas coincidentes na Escala:\n\n${lines}\n\nA troca terá de adequar as datas, uma vez que o Elemento encontra-se de Falta ou em Férias.`,
+        buttons: [
+          {
+            label: 'Entendido, Adequar Datas',
+            className: 'flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs'
+          }
+        ]
+      });
+    }
+
     function applyNormalSwapRule() {
       const startDate = document.getElementById('swapStartDate').value;
       const endDate = document.getElementById('swapEndDate').value;
@@ -5014,6 +5081,36 @@
       }
       if (el1 === el2) {
         showToast('Escolha dois elementos diferentes.');
+        return;
+      }
+
+      const absenceConflicts = [];
+      const checkDates = startDate === endDate
+        ? [{ date: startDate, label: `Data da Troca (${formatDatePT(startDate)})` }]
+        : [
+            { date: startDate, label: `Data da Troca (${formatDatePT(startDate)})` },
+            { date: endDate, label: `Data da Destroca (${formatDatePT(endDate)})` }
+          ];
+
+      for (const elId of [el1, el2]) {
+        const elObj = getElementById(elId);
+        const elName = elObj ? formatElementShortLabel(elObj) : 'Elemento';
+        for (const item of checkDates) {
+          const abs = getAbsenceScheduleOnDate(elId, item.date);
+          if (abs) {
+            absenceConflicts.push({
+              elementName: elName,
+              code: abs.code,
+              startDate: abs.startDate,
+              endDate: abs.endDate,
+              context: item.label
+            });
+          }
+        }
+      }
+
+      if (absenceConflicts.length > 0) {
+        showSwapAbsenceConflictDialog(absenceConflicts);
         return;
       }
 
@@ -5071,6 +5168,28 @@
         { slot: 'B', elId: elB, label: 'Elemento B' },
         { slot: 'C', elId: elC, label: 'Elemento C' }
       ];
+
+      const absenceConflicts = [];
+      for (const chk of slotChecks) {
+        const elObj = getElementById(chk.elId);
+        const elName = elObj ? formatElementShortLabel(elObj) : chk.label;
+        const absInRange = findAbsenceScheduleInRange(chk.elId, startDate, endDate);
+        if (absInRange) {
+          absenceConflicts.push({
+            elementName: `${chk.label} (${elName})`,
+            code: absInRange.code,
+            startDate: absInRange.startDate,
+            endDate: absInRange.endDate,
+            context: `período ${formatDatePT(startDate)} a ${formatDatePT(endDate)}`
+          });
+        }
+      }
+
+      if (absenceConflicts.length > 0) {
+        showSwapAbsenceConflictDialog(absenceConflicts);
+        return;
+      }
+
       for (const chk of slotChecks) {
         const elObj = getElementById(chk.elId);
         const elName = elObj ? getFirstAndLastName(elObj.name) : chk.label;
@@ -7200,8 +7319,6 @@
               Number(cfg.lastKnownUpdatedAt) || 0
             );
             const remoteUpdatedAt = getStateUpdatedAt(extractedState);
-
-            // Não abortar quando remoteUpdatedAt <= localUpdatedAt para permitir aplicar eliminações (deletedSwaps / deletedSchedules) recebidas.
 
             const finalStateToApply = forceApply
               ? extractedState
