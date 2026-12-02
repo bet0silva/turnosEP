@@ -1110,7 +1110,7 @@
           <input
             id="scriptExecUrlInput"
             type="url"
-            value="https://script.google.com/macros/s/AKfycbynRoj-fv8WqtBGpFGKgeU6KpiNB8inqt0RJT33ACMuj3BE9mqqbZm3iiUHQgqXIDM57w/exec"
+            value="https://script.google.com/macros/s/AKfycbwOWzlwDZ60imV9S7G1ikkAt3qPInTrr6LW4SifBEV9gWI4OKgPQvwJeQ2kLeM-3n5XJw/exec"
             placeholder="https://script.google.com/macros/s/ID_IMPLEMENTACAO/exec"
             class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
           />
@@ -1295,7 +1295,6 @@
     }
 
     function loadSession() {
-      // Sessão apenas em memória: qualquer refresh no browser exige novamente o Login
       try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
       return null;
     }
@@ -3223,7 +3222,6 @@
         if (isElementHiddenFromOthers(el)) continue;
         const items = getDayItemsForElement(el.id, dateISO);
         if (!items || items.length === 0) continue;
-        // Não mostrar elementos de folga
         const nonRestItems = items.filter((it) => {
           const c = String(it.code || '').toUpperCase();
           return c !== 'F' && c !== 'FOLGA';
@@ -4346,9 +4344,10 @@
 
           openConfirmDialog(
             'Remover Elemento',
-            `Deseja remover "${el.name}"?\n\nSerão apagados automaticamente todos os dados deste elemento (Escalas, Trocas Normais/Certas, Turnos avulsos e Notas) e revertidas nos restantes elementos todas as trocas em que participava.`,
+            `Deseja remover "${el.name}"?
+
+Serão apagados automaticamente todos os dados deste elemento (Escalas, Trocas Normais/Certas, Turnos avulsos e Notas) e revertidas nos restantes elementos todas as trocas em que participava.`,
             () => {
-              // 1. Remover o elemento e limpar referências em Convidados (Nível 3)
               appState.elements = appState.elements.filter((item) => Number(item.id) !== delId);
               appState.elements.forEach((item) => {
                 if (Number(item.guestPreferredElementId) === delId) {
@@ -4356,7 +4355,6 @@
                 }
               });
 
-              // 2. Apagar todas as Escalas do elemento
               appState.schedules.forEach((s) => {
                 if (Number(s.elementId) === delId && typeof window.recordDeletedEntity === 'function') {
                   window.recordDeletedEntity('schedule', s.id);
@@ -4364,7 +4362,6 @@
               });
               appState.schedules = appState.schedules.filter((s) => Number(s.elementId) !== delId);
 
-              // 3. Apagar todas as Trocas (Normais e Certas) onde participe — reverte automaticamente os outros elementos
               appState.swapRules.forEach((r) => {
                 const participants = getSwapParticipants(r);
                 if ((participants.includes(delId) || Number(r.requestedBy) === delId) && typeof window.recordDeletedEntity === 'function') {
@@ -4376,7 +4373,6 @@
                 return !participants.includes(delId) && Number(r.requestedBy) !== delId;
               });
 
-              // 4. Apagar Turnos avulsos (manualOverrides: "YYYY-MM-DD|elementId")
               if (appState.manualOverrides && typeof appState.manualOverrides === 'object') {
                 Object.keys(appState.manualOverrides).forEach((key) => {
                   const parts = key.split('|');
@@ -4386,7 +4382,6 @@
                 });
               }
 
-              // 5. Apagar Notas / Observações do elemento (criadas por ele ou associadas a ele)
               if (appState.notes && typeof appState.notes === 'object') {
                 const userPrefix = `u${delId}|`;
                 Object.keys(appState.notes).forEach((key) => {
@@ -4399,7 +4394,6 @@
                 });
               }
 
-              // 6. Atualizar seleção atual e interface
               if (Number(appState.preferredElementId) === delId) {
                 appState.preferredElementId = null;
               }
@@ -4586,7 +4580,6 @@
       };
       const sortLabel = sortLabels[sortMode] || sortLabels.scaleNum;
 
-      // Listagem operacional exclui convidados (Nível 3)
       const list = getSortedElements(sortMode).filter((el) => !isElementGuest(el));
       if (list.length === 0) {
         showToast('Não existem elementos para exportar em PDF.');
@@ -4624,7 +4617,6 @@
         doc.setFontSize(8);
         doc.text(`Emitido em: ${nowStr}`, pageW - marginR, 26, { align: 'right' });
 
-        // Cabeçalho da tabela
         let cx = marginL;
         const yHdr = 29;
         const hHdr = 7.5;
@@ -5102,10 +5094,15 @@
           const startLabel = cycleLabels[sch.startCycleIndex] || cycleLabels[0];
 
           const confirmMsg =
-            `Tem a certeza que pretende eliminar esta Escala?\n\n` +
-            `• Elemento: ${elLabel}\n` +
-            `• Data Início: ${formatDatePT(sch.startDate)}\n` +
-            `• Data Fim: ${sch.endDate ? formatDatePT(sch.endDate) : 'Sem data fim (+3 anos)'}\n` +
+            `Tem a certeza que pretende eliminar esta Escala?
+
+` +
+            `• Elemento: ${elLabel}
+` +
+            `• Data Início: ${formatDatePT(sch.startDate)}
+` +
+            `• Data Fim: ${sch.endDate ? formatDatePT(sch.endDate) : 'Sem data fim (+3 anos)'}
+` +
             `• ${isAbs ? 'Período' : 'Turno Inicial'}: ${startLabel}`;
 
           openConfirmDialog('Eliminar Escala', confirmMsg, () => {
@@ -5308,7 +5305,6 @@
     }
 
     /* ==================== MENU 3: TROCAS (ORDEM DECRESCENTE & PRIMEIRO/ÚLTIMO NOME) ==================== */
-
 
     function hasLaunchedScheduleCoveringDate(elementId, dateISO) {
       const elId = Number(elementId);
@@ -5750,7 +5746,6 @@
       document.getElementById('swapsModal').classList.remove('hidden');
     }
 
-
     /* ==================== GERAÇÃO DE FOLHAS DE TROCAS (FORMATO EXCEL VBA -> PDF) ==================== */
 
     let currentPdfSwapRuleId = null;
@@ -5840,7 +5835,6 @@
               const dPlus4 = addDaysISO(startDate, d + 4);
               if (phase === 0) {
                 if (d === 0) {
-                  // Na data inicial (d = 0), Elemento C tem T1 (00-08) e quem faz é o Elemento A
                   pushEntry(2, 'trocar', curISO, '00-08', elA);
                 }
                 pushEntry(0, 'trocar', curISO, '16-00', elB);
@@ -6629,7 +6623,8 @@
             tipoLabel = isSameDay ? 'Troca Normal (6/7)' : 'Troca Normal';
             elementosTexto = `${lbl1} ↔ ${lbl2}`;
             datasTexto =
-              `• Data Início (Troca): ${formatDatePT(rule.startDate)}\n` +
+              `• Data Início (Troca): ${formatDatePT(rule.startDate)}
+` +
               `• Data Fim (Destroca): ${formatDatePT(rule.endDate)}`;
           } else {
             const eA = getElementById(rule.elA);
@@ -6641,22 +6636,30 @@
             tipoLabel = rule.subType === '1_2'
               ? 'Troca Certa 1/2'
               : `Troca Certa 2/4 (${rule.elevador || '16-00'})`;
-            elementosTexto = `A: ${lblA}\n  B: ${lblB}\n  C: ${lblC}`;
+            elementosTexto = `A: ${lblA}
+  B: ${lblB}
+  C: ${lblC}`;
             datasTexto =
-              `• Data Início: ${formatDatePT(rule.startDate)}\n` +
+              `• Data Início: ${formatDatePT(rule.startDate)}
+` +
               `• Data Fim: ${formatDatePT(rule.endDate)}`;
           }
 
           const confirmMsg =
-            `Tem a certeza que pretende eliminar esta Troca (${tipoLabel})?\n\n` +
-            `${datasTexto}\n` +
+            `Tem a certeza que pretende eliminar esta Troca (${tipoLabel})?
+
+` +
+            `${datasTexto}
+` +
             `• Elementos: ${elementosTexto}`;
 
           openConfirmDialog(
             isSwapRulePending(rule) ? 'Eliminar Pedido de Troca' : 'Pedir Eliminação de Troca',
             isSwapRulePending(rule)
               ? confirmMsg
-              : `${confirmMsg}\n\nEsta troca já está autorizada. Será enviada uma notificação aos restantes elementos envolvidos; a troca só será eliminada e a escala reposta após todas as autorizações.`,
+              : `${confirmMsg}
+
+Esta troca já está autorizada. Será enviada uma notificação aos restantes elementos envolvidos; a troca só será eliminada e a escala reposta após todas as autorizações.`,
             () => {
               const uid = getCurrentUserId();
               if (isSwapRulePending(rule)) {
@@ -6707,11 +6710,16 @@
           ? `no dia ${formatDatePT(c.startDate)}`
           : `de ${formatDatePT(c.startDate)} a ${formatDatePT(c.endDate)}`;
         return `• O Elemento ${c.elementName} encontra-se ${estadoTexto}${origemTexto} ${periodoTexto} (coincide com ${c.context}).`;
-      }).join('\n');
+      }).join('
+');
 
       openChoiceDialog({
         title: 'Datas Coincidentes com Férias, Falta ou Folga',
-        text: `Não é possível aplicar a troca porque existem datas coincidentes:\n\n${lines}\n\nA troca terá de adequar as datas, uma vez que o Elemento encontra-se de Falta, em Férias ou de Folga.`,
+        text: `Não é possível aplicar a troca porque existem datas coincidentes:
+
+${lines}
+
+A troca terá de adequar as datas, uma vez que o Elemento encontra-se de Falta, em Férias ou de Folga.`,
         buttons: [
           {
             label: 'Entendido, Adequar Datas',
@@ -8242,49 +8250,41 @@
         updateNormalEl2ShiftsDropdown('');
         updateSwapButtonsDisabledState();
       });
-      document.getElementById('normalShiftCode2').addEventListener('change', () => {
-        updateSwapButtonsDisabledState();
-      });
-      document.getElementById('swapElA').addEventListener('change', updateSwapButtonsDisabledState);
-      document.getElementById('swapElB').addEventListener('change', updateSwapButtonsDisabledState);
-      document.getElementById('swapElC').addEventListener('change', updateSwapButtonsDisabledState);
+      document.getElementById('normalShiftCode2').addEventListener('change', updateSwapButtonsDisabledState);
       document.getElementById('swap24Elevador').addEventListener('change', () => {
         refreshCertasElementSelectors();
         updateSwapButtonsDisabledState();
       });
+      ['swapElA', 'swapElB', 'swapElC'].forEach((id) => {
+        document.getElementById(id).addEventListener('change', updateSwapButtonsDisabledState);
+      });
 
       document.getElementById('btnApplyNormalSwap').addEventListener('click', applyNormalSwapRule);
       document.getElementById('btnApplyCertasSwap').addEventListener('click', applyCertasSwapRule);
-
       document.getElementById('btnClearAllSwaps').addEventListener('click', () => {
-        const categoryLabel = activeSwapCategory === 'normal' ? 'Trocas Normais' : 'Trocas Certas';
-        const hasAny = appState.swapRules.some((r) => r.category === activeSwapCategory);
-        if (!hasAny) {
-          showToast(`Não existem ${categoryLabel} aplicadas para remover.`);
+        if (!isAdmin()) {
+          showToast('Apenas o Administrador pode remover todas as trocas.');
           return;
         }
         openConfirmDialog(
-          `Remover ${categoryLabel}`,
-          `Deseja remover todas as ${categoryLabel} aplicadas?`,
+          'Remover Todas as Trocas',
+          'Deseja remover todas as regras de Trocas Normais e Trocas Certas aplicadas?',
           () => {
-            appState.swapRules.forEach((r) => {
-              if (r.category === activeSwapCategory && typeof window.recordDeletedEntity === 'function') {
-                window.recordDeletedEntity('swap', r.id);
-              }
-            });
-            appState.swapRules = appState.swapRules.filter((r) => r.category !== activeSwapCategory);
+            if (typeof window.recordDeletedEntity === 'function') {
+              appState.swapRules.forEach((r) => window.recordDeletedEntity('swap', r.id));
+            }
+            appState.swapRules = [];
             saveState();
+            updateNotificationsBadge(false);
             renderActiveSwapsList();
             renderActiveView();
             if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();
-            showToast(`Todas as ${categoryLabel} foram removidas.`);
+            showToast('Todas as trocas foram removidas.');
           }
         );
       });
 
       document.getElementById('btnCloseDayModal').addEventListener('click', closeDayModal);
-      document.getElementById('btnCloseQuickEditModal').addEventListener('click', closeQuickShiftEditModal);
-
       document.getElementById('btnCloseCustomizeModal').addEventListener('click', closeCustomizeModal);
       document.getElementById('btnSaveShiftColors').addEventListener('click', saveShiftColors);
       document.getElementById('btnResetShiftColors').addEventListener('click', () => {
@@ -8292,249 +8292,99 @@
         appState.appBgColor = '#020617';
         applyAppBackgroundColor('#020617');
         saveCurrentUserAppearance();
-        openCustomizeModal();
+        syncControlsUI();
         renderActiveView();
-        showToast('Cores, turnos e fundo preto padrão repostos.');
+        openCustomizeModal();
+        showToast('Cores, siglas e fundo repostos para o padrão.');
       });
+
+      document.getElementById('btnCloseQuickEditModal').addEventListener('click', closeQuickShiftEditModal);
 
       document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirmDialog);
       document.getElementById('btnConfirmOk').addEventListener('click', () => {
-        if (typeof confirmCallback === 'function') confirmCallback();
+        if (confirmCallback) confirmCallback();
         closeConfirmDialog();
       });
-
-      // Pesquisa rápida por Nr. Escala ou Nome ao digitar com qualquer elevador de elementos selecionado
-      const ELEMENT_SELECT_IDS = new Set([
-        'elementSelect',
-        'scheduleFilterElementSelect',
-        'scheduleElementSelect',
-        'swapsFilterElementSelect',
-        'normalEl1',
-        'normalEl2',
-        'swapElA',
-        'swapElB',
-        'swapElC',
-        'quickEditElSelect',
-        'adminElementElevatorSelect'
-      ]);
-      let typeaheadBuffer = '';
-      let typeaheadTimer = null;
-
-      document.addEventListener('keydown', (e) => {
-        const active = document.activeElement;
-        if (!active || active.tagName !== 'SELECT' || !ELEMENT_SELECT_IDS.has(active.id)) return;
-        if (e.ctrlKey || e.metaKey || e.altKey) return;
-
-        if (e.key === 'Backspace') {
-          typeaheadBuffer = typeaheadBuffer.slice(0, -1);
-          if (typeaheadBuffer) showToast(`🔎 Pesquisa: ${typeaheadBuffer}`);
-          return;
-        }
-        if (e.key.length !== 1 || !/[0-9a-zA-ZÀ-ÿ\s-]/.test(e.key)) return;
-
-        e.preventDefault();
-        typeaheadBuffer += e.key;
-        clearTimeout(typeaheadTimer);
-        typeaheadTimer = setTimeout(() => { typeaheadBuffer = ''; }, 1300);
-
-        const q = typeaheadBuffer.trim().toLowerCase();
-        if (!q) return;
-
-        const opts = Array.from(active.options).filter((o) => o.value !== '');
-        const isNumeric = /^\d+$/.test(q);
-
-        let match = null;
-        if (isNumeric) {
-          match = opts.find((o) => {
-            const el = getElementById(o.value);
-            return el && String(el.scaleNum || '').trim() === q;
-          }) || opts.find((o) => {
-            const el = getElementById(o.value);
-            return el && String(el.scaleNum || '').trim().startsWith(q);
-          });
-        }
-        if (!match) {
-          match = opts.find((o) => {
-            const el = getElementById(o.value);
-            if (!el) return o.textContent.toLowerCase().includes(q);
-            const full = `${el.scaleNum || ''} ${el.name || ''} ${el.scaleName || ''}`.toLowerCase();
-            return full.includes(q);
-          });
-        }
-
-        if (match && active.value !== match.value) {
-          active.value = match.value;
-          active.dispatchEvent(new Event('change', { bubbles: true }));
-          showToast(`🔎 ${match.textContent.trim()}`);
-        } else if (match) {
-          showToast(`🔎 ${match.textContent.trim()}`);
-        }
-      });
-
-      // ==================== EVENTOS LOGIN, LOGOUT, NOTIFICAÇÕES E FILTRO TROCAS ====================
-      document.getElementById('loginForm')?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        handleLoginSubmit();
-      });
-      document.getElementById('btnToggleChangePassword')?.addEventListener('click', () => toggleChangePasswordMode(true));
-      document.getElementById('btnCancelChangePassword')?.addEventListener('click', () => toggleChangePasswordMode(false));
-      document.getElementById('changePasswordBox')?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        handleChangePasswordSubmit();
-      });
-      document.getElementById('btnSaveFirstAdmin')?.addEventListener('click', handleFirstAdminSetup);
-      const performLogoutOrSwitch = (isSwitch = false) => {
-        if (typeof flushPendingAppsScriptSync === 'function') {
-          try { flushPendingAppsScriptSync(); } catch (e) {}
-        }
-        userManuallySelectedElement = false;
-        appState.selectedElement = null;
-        appState.preferredElementId = null;
-        saveSession(null);
-        closeDrawer();
-        syncControlsUI();
-        renderActiveView();
-        const emailInp = document.getElementById('loginEmailInput');
-        if (emailInp) emailInp.value = '';
-        const passInp = document.getElementById('loginPasswordInput');
-        if (passInp) passInp.value = '';
-        const confInp = document.getElementById('loginConfirmPasswordInput');
-        if (confInp) confInp.value = '';
-        resetLoginFormUI();
-        refreshFirstAdminSetupUI();
-        const overlay = document.getElementById('loginOverlay');
-        if (overlay) overlay.classList.remove('hidden');
-        if (isSwitch) {
-          const sub = document.getElementById('loginSubtitle');
-          if (sub) sub.textContent = 'Mudar de utilizador — introduza o novo email e palavra-passe';
-          if (emailInp) setTimeout(() => emailInp.focus(), 50);
-        }
-      };
-
-      document.getElementById('btnLogout')?.addEventListener('click', () => performLogoutOrSwitch(false));
-      document.getElementById('btnSwitchUser')?.addEventListener('click', () => performLogoutOrSwitch(true));
-
-      document.getElementById('btnOpenNotifications')?.addEventListener('click', openNotificationsModal);
-      document.getElementById('btnCloseNotificationsModal')?.addEventListener('click', () => {
-        document.getElementById('notificationsModal').classList.add('hidden');
-      });
-
-      document.getElementById('btnSwapFilterApproved')?.addEventListener('click', () => {
-        swapVisibilityMode = 'approved';
-        syncSwapVisibilityFilterUI();
-        renderActiveView();
-        showToast('A mostrar apenas trocas autorizadas por todos.');
-      });
-      document.getElementById('btnSwapFilterPending')?.addEventListener('click', () => {
-        swapVisibilityMode = 'all_with_pending';
-        syncSwapVisibilityFilterUI();
-        renderActiveView();
-        showToast('A mostrar trocas autorizadas e trocas por autorizar (⏳).');
-      });
-
-      checkLoginOnStartup();
-      syncControlsUI();
-      renderActiveView();
     });
   </script>
 
-  <!-- ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT ==================== -->
+  <!-- ==================== INTEGRAÇÃO COM GOOGLE APPS SCRIPT (/exec) ==================== -->
   <script>
     (function () {
-      const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
-      const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
-      const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbynRoj-fv8WqtBGpFGKgeU6KpiNB8inqt0RJT33ACMuj3BE9mqqbZm3iiUHQgqXIDM57w/exec';
-      const POLL_INTERVAL_MS = 3000;
+      const SCRIPT_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
+      const DEFAULT_SCRIPT_EXEC_URL = 'https://script.google.com/macros/s/AKfycbwOWzlwDZ60imV9S7G1ikkAt3qPInTrr6LW4SifBEV9gWI4OKgPQvwJeQ2kLeM-3n5XJw/exec';
+      const MAX_HISTORY_ENTRIES = 100;
+      let autoSyncTimer = null;
+      let isSyncingNow = false;
+      let lastRemoteSyncAt = 0;
 
-      function loadScriptSyncCfg() {
+      function isLocalStorageUsable() {
         try {
-          const raw = localStorage.getItem(SCRIPT_SYNC_CFG_KEY);
-          if (!raw) {
-            return {
-              execUrl: DEFAULT_APPS_SCRIPT_URL,
-              secret: '',
-              autoSync: true,
-              lastSyncAt: '',
-              pendingPush: false,
-              lastKnownUpdatedAt: 0
-            };
-          }
-          const p = JSON.parse(raw);
-          return {
-            execUrl: String(p.execUrl || DEFAULT_APPS_SCRIPT_URL).trim(),
-            secret: String(p.secret || '').trim(),
-            autoSync: p.autoSync !== undefined ? Boolean(p.autoSync) : true,
-            lastSyncAt: String(p.lastSyncAt || ''),
-            pendingPush: Boolean(p.pendingPush),
-            lastKnownUpdatedAt: Number(p.lastKnownUpdatedAt) || 0
-          };
+          const testKey = '__turnos_ep_ls_probe__';
+          localStorage.setItem(testKey, '1');
+          localStorage.removeItem(testKey);
+          return true;
         } catch (e) {
-          return {
-            execUrl: DEFAULT_APPS_SCRIPT_URL,
-            secret: '',
-            autoSync: true,
-            lastSyncAt: '',
-            pendingPush: false,
-            lastKnownUpdatedAt: 0
-          };
+          return false;
         }
       }
 
-      var scriptSyncCfg = loadScriptSyncCfg();
-      window.scriptSyncCfg = scriptSyncCfg;
-
-      function getCfg() {
-        if (!scriptSyncCfg) {
-          scriptSyncCfg = loadScriptSyncCfg();
-          window.scriptSyncCfg = scriptSyncCfg;
+      function updateLocalStorageDiagUI() {
+        const diagEl = document.getElementById('localStorageDiagText');
+        if (!diagEl) return;
+        const usable = isLocalStorageUsable();
+        if (!usable || lastLocalStorageError) {
+          diagEl.textContent = `Aviso armazenamento local: ${lastLocalStorageError || 'localStorage indisponível neste contexto (ex.: ficheiro local/privado). Use o Sync Drive ou exporte .json.'}`;
+          diagEl.classList.remove('hidden');
+        } else {
+          diagEl.textContent = '';
+          diagEl.classList.add('hidden');
         }
-        return scriptSyncCfg;
       }
 
-      let scriptAutoSyncTimer = null;
-      let scriptPollTimer = null;
-      let isScriptSyncing = false;
-      let queuedScriptPush = null;
-      let lastStampedSnapshot = null;
+      let memoryScriptConfig = {
+        execUrl: DEFAULT_SCRIPT_EXEC_URL,
+        secret: '',
+        autoSync: true,
+        lastSyncAt: ''
+      };
 
-      function saveScriptSyncCfg() {
+      function loadScriptConfig() {
+        let parsed = null;
         try {
-          localStorage.setItem(SCRIPT_SYNC_CFG_KEY, JSON.stringify(getCfg()));
+          const raw = localStorage.getItem(SCRIPT_CFG_KEY);
+          if (raw) parsed = JSON.parse(raw);
         } catch (e) {}
+
+        const src = parsed || memoryScriptConfig || {};
+        const storedUrl = String(src.execUrl || '').trim();
+        const resolvedUrl = (!storedUrl || storedUrl === DEFAULT_SCRIPT_EXEC_URL)
+          ? DEFAULT_SCRIPT_EXEC_URL
+          : storedUrl;
+
+        const cfg = {
+          execUrl: resolvedUrl,
+          secret: String(src.secret || '').trim(),
+          autoSync: src.autoSync !== undefined ? Boolean(src.autoSync) : true,
+          lastSyncAt: String(src.lastSyncAt || '')
+        };
+        memoryScriptConfig = { ...cfg };
+        return cfg;
       }
 
-      function showSyncToast(msg) {
-        const el = document.getElementById('syncToast') || document.getElementById('toastMessage');
-        if (!el) return;
-        el.textContent = msg;
-        el.classList.remove('hidden');
-        clearTimeout(showSyncToast._t);
-        showSyncToast._t = setTimeout(() => el.classList.add('hidden'), 3500);
-      }
-
-      function getStateUpdatedAt(stateObj) {
-        if (!stateObj || typeof stateObj !== 'object') return 0;
-        const ts = Number(stateObj._updatedAt || 0);
-        return Number.isFinite(ts) ? ts : 0;
-      }
-
-      function touchStateUpdatedAt(stateObj) {
-        const nowTs = Date.now();
-        if (stateObj && typeof stateObj === 'object') {
-          const curTs = getStateUpdatedAt(stateObj);
-          stateObj._updatedAt = nowTs > curTs ? nowTs : curTs + 1;
-          const cfg = getCfg();
-          if (stateObj._updatedAt > (Number(cfg.lastKnownUpdatedAt) || 0)) {
-            cfg.lastKnownUpdatedAt = stateObj._updatedAt;
-          }
-          return stateObj._updatedAt;
+      function saveScriptConfig(cfg) {
+        memoryScriptConfig = { ...cfg };
+        try {
+          localStorage.setItem(SCRIPT_CFG_KEY, JSON.stringify(cfg));
+          lastLocalStorageError = '';
+        } catch (e) {
+          console.warn('[Turnos EP] Falha ao guardar config do script no localStorage:', e);
         }
-        return nowTs;
       }
 
-      function ensureEntryMetaObj(stateObj) {
-        if (!stateObj || typeof stateObj !== 'object') {
-          return {
+      function ensureEntryMeta(stateObj) {
+        if (!stateObj.entryMeta || typeof stateObj.entryMeta !== 'object') {
+          stateObj.entryMeta = {
             manualOverrides: {},
             notes: {},
             schedules: {},
@@ -8543,952 +8393,296 @@
             deletedSwaps: {}
           };
         }
-        if (!stateObj.entryMeta || typeof stateObj.entryMeta !== 'object') {
-          stateObj.entryMeta = {};
-        }
-        const m = stateObj.entryMeta;
-        m.manualOverrides = (m.manualOverrides && typeof m.manualOverrides === 'object') ? m.manualOverrides : {};
-        m.notes = (m.notes && typeof m.notes === 'object') ? m.notes : {};
-        m.schedules = (m.schedules && typeof m.schedules === 'object') ? m.schedules : {};
-        m.swaps = (m.swaps && typeof m.swaps === 'object') ? m.swaps : {};
-        m.deletedSchedules = (m.deletedSchedules && typeof m.deletedSchedules === 'object') ? m.deletedSchedules : {};
-        m.deletedSwaps = (m.deletedSwaps && typeof m.deletedSwaps === 'object') ? m.deletedSwaps : {};
-        return m;
+        stateObj.entryMeta.manualOverrides = stateObj.entryMeta.manualOverrides || {};
+        stateObj.entryMeta.notes = stateObj.entryMeta.notes || {};
+        stateObj.entryMeta.schedules = stateObj.entryMeta.schedules || {};
+        stateObj.entryMeta.swaps = stateObj.entryMeta.swaps || {};
+        stateObj.entryMeta.deletedSchedules = stateObj.entryMeta.deletedSchedules || {};
+        stateObj.entryMeta.deletedSwaps = stateObj.entryMeta.deletedSwaps || {};
+        return stateObj.entryMeta;
       }
 
-      function recordDeletedEntity(kind, id, ts = Date.now()) {
-        if (typeof appState !== 'object' || !appState) return;
-        const meta = ensureEntryMetaObj(appState);
-        const key = String(id);
-        const stamp = Math.max(Number(ts) || Date.now(), touchStateUpdatedAt(appState));
-        if (kind === 'swap') {
-          meta.deletedSwaps[key] = stamp;
-          delete meta.swaps[key];
-        } else if (kind === 'schedule') {
-          meta.deletedSchedules[key] = stamp;
-          delete meta.schedules[key];
-        }
-      }
-      window.recordDeletedEntity = recordDeletedEntity;
-
-      function captureSimpleStateSnapshot(stateObj) {
-        if (!stateObj || typeof stateObj !== 'object') {
-          return { manualOverrides: {}, notes: {}, schedules: {}, swaps: {} };
-        }
-        const manual = {};
-        Object.entries(stateObj.manualOverrides || {}).forEach(([k, v]) => {
-          manual[k] = JSON.stringify(v);
-        });
-        const notes = {};
-        Object.entries(stateObj.notes || {}).forEach(([k, v]) => {
-          notes[k] = JSON.stringify(v);
-        });
-        const schedules = {};
-        (Array.isArray(stateObj.schedules) ? stateObj.schedules : []).forEach((s) => {
-          if (s && s.id !== undefined && s.id !== null) {
-            schedules[String(s.id)] = JSON.stringify(s);
-          }
-        });
-        const swaps = {};
-        (Array.isArray(stateObj.swapRules) ? stateObj.swapRules : []).forEach((r) => {
-          if (r && r.id !== undefined && r.id !== null) {
-            swaps[String(r.id)] = JSON.stringify(r);
-          }
-        });
-        return { manualOverrides: manual, notes, schedules, swaps };
-      }
-
-      function stampChangedEntriesMeta(stateObj) {
-        if (!stateObj || typeof stateObj !== 'object') return;
-        const nowTs = touchStateUpdatedAt(stateObj);
-        const meta = ensureEntryMetaObj(stateObj);
-        const curSnap = captureSimpleStateSnapshot(stateObj);
-        const prevSnap = lastStampedSnapshot || { manualOverrides: {}, notes: {}, schedules: {}, swaps: {} };
-
-        const stampMap = (curMap, prevMap, tsMap, deletedMap = null) => {
-          const keys = new Set([...Object.keys(curMap), ...Object.keys(prevMap)]);
-          keys.forEach((k) => {
-            if (curMap[k] !== prevMap[k]) {
-              if (curMap[k] !== undefined) {
-                tsMap[k] = nowTs;
-                if (deletedMap) delete deletedMap[k];
-              } else {
-                delete tsMap[k];
-                if (deletedMap) {
-                  deletedMap[k] = Math.max(Number(deletedMap[k] || 0) || 0, nowTs);
-                }
-              }
-            } else if (curMap[k] !== undefined) {
-              if (!tsMap[k]) tsMap[k] = nowTs;
-              if (deletedMap) delete deletedMap[k];
-            }
-          });
-        };
-
-        stampMap(curSnap.manualOverrides, prevSnap.manualOverrides, meta.manualOverrides);
-        stampMap(curSnap.notes, prevSnap.notes, meta.notes);
-        stampMap(curSnap.schedules, prevSnap.schedules, meta.schedules, meta.deletedSchedules);
-        stampMap(curSnap.swaps, prevSnap.swaps, meta.swaps, meta.deletedSwaps);
-
-        lastStampedSnapshot = curSnap;
-      }
-
-      function isUserTypingInField() {
-        const active = document.activeElement;
-        return Boolean(active && (
-          active.tagName === 'INPUT' ||
-          active.tagName === 'TEXTAREA' ||
-          active.tagName === 'SELECT' ||
-          active.isContentEditable
-        ));
-      }
-
-      function isAnyModalOrDrawerOpen() {
-        const drawer = document.getElementById('sideDrawer');
-        if (drawer && !drawer.classList.contains('-translate-x-full')) return true;
-        const openModalIds = [
-          'dayModal',
-          'quickShiftEditModal',
-          'elementsModal',
-          'scheduleModal',
-          'swapsModal',
-          'customizeModal',
-          'backupModal',
-          'swapPdfModal',
-          'scriptSyncModal',
-          'confirmDialog',
-          'choiceDialog'
-        ];
-        return openModalIds.some((id) => {
-          const el = document.getElementById(id);
-          return el && !el.classList.contains('hidden');
-        });
-      }
-
-      function getCurrentAppStateForSync() {
-        if (typeof appState === 'object' && appState !== null && Array.isArray(appState.elements)) {
-          return appState;
-        }
-        try {
-          const raw = localStorage.getItem(LOCAL_STATE_KEY);
-          return raw ? JSON.parse(raw) : { elements: [], schedules: [], swapRules: [], _updatedAt: 0 };
-        } catch (e) {
-          return { elements: [], schedules: [], swapRules: [], _updatedAt: 0 };
-        }
-      }
-
-      function buildAppsScriptPayload(stateObj) {
-        stampChangedEntriesMeta(stateObj);
-        const updatedAt = getStateUpdatedAt(stateObj) || touchStateUpdatedAt(stateObj);
-        return {
-          team: Array.isArray(stateObj.elements) ? stateObj.elements : [],
-          schedules: Array.isArray(stateObj.schedules) ? stateObj.schedules : [],
-          swaps: Array.isArray(stateObj.swapRules) ? stateObj.swapRules : [],
-          _updatedAt: updatedAt,
-          extra: {
-            _updatedAt: updatedAt,
-            entryMeta: stateObj.entryMeta || {},
-            turnosEpState: {
-              ...stateObj,
-              _updatedAt: updatedAt
-            }
-          }
-        };
-      }
-
-      function extractAppStateFromScriptResponse(json) {
-        const rootPayload = json && json.payload ? json.payload : json;
-        const data = rootPayload && rootPayload.data ? rootPayload.data : (json && json.data ? json.data : null);
-        if (!data || typeof data !== 'object') return null;
-
-        const topUpdatedAt = Number(data._updatedAt || (rootPayload && rootPayload._updatedAt) || (json && json._updatedAt) || 0) || 0;
-
-        if (data.extra && data.extra.turnosEpState && typeof data.extra.turnosEpState === 'object') {
-          const inner = data.extra.turnosEpState;
-          const extraTs = Number(data.extra._updatedAt || 0) || 0;
-          const innerTs = Number(inner._updatedAt || 0) || 0;
-          const innerMeta = (inner.entryMeta && typeof inner.entryMeta === 'object') ? inner.entryMeta : {};
-          const extraMeta = (data.extra.entryMeta && typeof data.extra.entryMeta === 'object') ? data.extra.entryMeta : {};
-          return {
-            ...inner,
-            entryMeta: {
-              ...extraMeta,
-              ...innerMeta,
-              deletedSchedules: {
-                ...(extraMeta.deletedSchedules || {}),
-                ...(innerMeta.deletedSchedules || {})
-              },
-              deletedSwaps: {
-                ...(extraMeta.deletedSwaps || {}),
-                ...(innerMeta.deletedSwaps || {})
-              }
-            },
-            _updatedAt: Math.max(topUpdatedAt, extraTs, innerTs)
-          };
-        }
-
-        if (Array.isArray(data.elements)) {
-          return {
-            ...data,
-            _updatedAt: Math.max(topUpdatedAt, Number(data._updatedAt || 0) || 0)
-          };
-        }
-
-        return {
-          elements: Array.isArray(data.team) ? data.team : [],
-          schedules: Array.isArray(data.schedules) ? data.schedules : [],
-          swapRules: Array.isArray(data.swaps) ? data.swaps : [],
-          _updatedAt: topUpdatedAt
-        };
-      }
-
-      function mergeKeyMapsWithMeta(localMap, remoteMap, localTsMap, remoteTsMap, fallbackLocalTs, fallbackRemoteTs) {
-        const merged = {};
-        const mergedTs = {};
-
-        const lMap = (localMap && typeof localMap === 'object') ? localMap : {};
-        const rMap = (remoteMap && typeof remoteMap === 'object') ? remoteMap : {};
-        const lTs = (localTsMap && typeof localTsMap === 'object') ? localTsMap : {};
-        const rTs = (remoteTsMap && typeof remoteTsMap === 'object') ? remoteTsMap : {};
-
-        const allKeys = new Set([...Object.keys(lMap), ...Object.keys(rMap)]);
-
-        allKeys.forEach((key) => {
-          const hasLocal = Object.prototype.hasOwnProperty.call(lMap, key);
-          const hasRemote = Object.prototype.hasOwnProperty.call(rMap, key);
-          const tLocal = Number(lTs[key] || fallbackLocalTs || 0) || 0;
-          const tRemote = Number(rTs[key] || fallbackRemoteTs || 0) || 0;
-
-          if (hasLocal && hasRemote) {
-            if (tLocal > tRemote) {
-              merged[key] = lMap[key];
-              mergedTs[key] = tLocal;
-            } else {
-              merged[key] = rMap[key];
-              mergedTs[key] = tRemote || fallbackRemoteTs;
-            }
-          } else if (hasLocal) {
-            if (tLocal >= fallbackRemoteTs || fallbackRemoteTs === 0) {
-              merged[key] = lMap[key];
-              mergedTs[key] = tLocal || fallbackLocalTs;
-            }
-          } else if (hasRemote) {
-            if (tRemote >= fallbackLocalTs || fallbackLocalTs === 0) {
-              merged[key] = rMap[key];
-              mergedTs[key] = tRemote || fallbackRemoteTs;
-            }
-          }
-        });
-
-        return { merged, mergedTs };
-      }
-
-      function mergeDeletedRecords(localDeleted, remoteDeleted) {
+      function pruneMetaMap(mapObj, maxItems = MAX_HISTORY_ENTRIES) {
+        const entries = Object.entries(mapObj || {});
+        if (entries.length <= maxItems) return mapObj || {};
+        entries.sort((a, b) => Number(a[1] || 0) - Number(b[1] || 0));
+        const kept = entries.slice(entries.length - maxItems);
         const out = {};
-        const lDel = (localDeleted && typeof localDeleted === 'object') ? localDeleted : {};
-        const rDel = (remoteDeleted && typeof remoteDeleted === 'object') ? remoteDeleted : {};
-        const allKeys = new Set([...Object.keys(lDel), ...Object.keys(rDel)]);
-        allKeys.forEach((k) => {
-          const ts = Math.max(Number(lDel[k] || 0) || 0, Number(rDel[k] || 0) || 0);
-          if (ts > 0) out[k] = ts;
-        });
+        for (const [k, v] of kept) out[k] = v;
         return out;
       }
 
-      function mergeItemsByIdWithMeta(
-        localArr,
-        remoteArr,
-        localTsMap,
-        remoteTsMap,
-        fallbackLocalTs,
-        fallbackRemoteTs,
-        localDeletedMap = {},
-        remoteDeletedMap = {}
-      ) {
-        const byId = new Map();
-        const tsOut = {};
-        const deletedMerged = mergeDeletedRecords(localDeletedMap, remoteDeletedMap);
+      function pruneDeletedMap(mapObj, maxAgeMs = 14 * 86400000) {
+        const now = Date.now();
+        const out = {};
+        for (const [k, ts] of Object.entries(mapObj || {})) {
+          const t = Number(ts) || 0;
+          if (now - t <= maxAgeMs) out[k] = t;
+        }
+        return pruneMetaMap(out, MAX_HISTORY_ENTRIES);
+      }
 
-        const putEntry = (item, tsVal) => {
-          if (!item || item.id === undefined || item.id === null) return;
-          const idKey = String(item.id);
-          const ts = Number(tsVal || 0) || 0;
-          const delTs = Number(deletedMerged[idKey] || 0) || 0;
-          if (delTs >= ts && delTs > 0) {
-            return;
+      function stampCurrentStateMeta(stateObj, nowTs = Date.now()) {
+        const meta = ensureEntryMeta(stateObj);
+        for (const k of Object.keys(stateObj.manualOverrides || {})) {
+          if (!meta.manualOverrides[k]) meta.manualOverrides[k] = nowTs;
+        }
+        for (const k of Object.keys(stateObj.notes || {})) {
+          if (!meta.notes[k]) meta.notes[k] = nowTs;
+        }
+        for (const s of (stateObj.schedules || [])) {
+          if (s && s.id !== undefined && !meta.schedules[String(s.id)]) {
+            meta.schedules[String(s.id)] = nowTs;
           }
-          const prev = byId.get(idKey);
-          if (!prev || ts >= prev.ts) {
-            byId.set(idKey, { item, ts });
-            tsOut[idKey] = ts;
-            if (delTs > 0 && ts > delTs) {
-              delete deletedMerged[idKey];
+        }
+        for (const r of (stateObj.swapRules || [])) {
+          if (r && r.id !== undefined && !meta.swaps[String(r.id)]) {
+            meta.swaps[String(r.id)] = nowTs;
+          }
+        }
+        meta.manualOverrides = pruneMetaMap(meta.manualOverrides);
+        meta.notes = pruneMetaMap(meta.notes);
+        meta.schedules = pruneMetaMap(meta.schedules);
+        meta.swaps = pruneMetaMap(meta.swaps);
+        meta.deletedSchedules = pruneDeletedMap(meta.deletedSchedules);
+        meta.deletedSwaps = pruneDeletedMap(meta.deletedSwaps);
+      }
+
+      window.recordDeletedEntity = function (kind, id) {
+        if (id === undefined || id === null || id === '') return;
+        const meta = ensureEntryMeta(appState);
+        const nowTs = Date.now();
+        if (kind === 'schedule') {
+          meta.deletedSchedules[String(id)] = nowTs;
+          delete meta.schedules[String(id)];
+        } else if (kind === 'swap') {
+          meta.deletedSwaps[String(id)] = nowTs;
+          delete meta.swaps[String(id)];
+        }
+      };
+
+      function mergeStatesChronologically(localRaw, remoteRaw) {
+        const local = normalizeAppState(localRaw);
+        const remote = normalizeAppState(remoteRaw);
+        const nowTs = Date.now();
+
+        const localMeta = ensureEntryMeta(local);
+        const remoteMeta = ensureEntryMeta(remote);
+        stampCurrentStateMeta(local, nowTs);
+        stampCurrentStateMeta(remote, nowTs);
+
+        const mergedElements = [];
+        const byId = new Map();
+        const byEmail = new Map();
+
+        const addOrMergeElement = (el) => {
+          if (!el) return;
+          const idNum = Number(el.id);
+          const emailKey = String(el.email || '').trim().toLowerCase();
+          const existing = (!Number.isNaN(idNum) && byId.get(idNum)) || (emailKey && byEmail.get(emailKey));
+
+          if (!existing) {
+            const clone = { ...el };
+            mergedElements.push(clone);
+            if (!Number.isNaN(idNum)) byId.set(idNum, clone);
+            if (emailKey) byEmail.set(emailKey, clone);
+          } else {
+            const locAppTs = Number(existing._appearanceUpdatedAt || 0);
+            const remAppTs = Number(el._appearanceUpdatedAt || 0);
+            const keepRemoteAppearance = remAppTs > locAppTs;
+
+            existing.name = el.name || existing.name;
+            existing.category = el.category || existing.category;
+            existing.scaleNum = el.scaleNum !== undefined && el.scaleNum !== '' ? el.scaleNum : existing.scaleNum;
+            existing.scaleName = el.scaleName !== undefined && el.scaleName !== '' ? el.scaleName : existing.scaleName;
+            existing.srh = el.srh !== undefined && el.srh !== '' ? el.srh : existing.srh;
+            existing.email = el.email || existing.email;
+            existing.observations = el.observations !== undefined ? el.observations : existing.observations;
+            existing.level = el.level !== undefined ? Number(el.level) : existing.level;
+            if (el.guestPreferredElementId !== undefined) {
+              existing.guestPreferredElementId = el.guestPreferredElementId;
+            }
+            if (el.password) {
+              existing.password = el.password;
+            }
+
+            if (keepRemoteAppearance) {
+              if (el.customShifts) existing.customShifts = JSON.parse(JSON.stringify(el.customShifts));
+              if (el.customAppBgColor) existing.customAppBgColor = el.customAppBgColor;
+              existing._appearanceUpdatedAt = remAppTs;
             }
           }
         };
 
-        (Array.isArray(localArr) ? localArr : []).forEach((it) => {
-          putEntry(it, localTsMap[String(it && it.id)] || fallbackLocalTs || 0);
+        for (const el of local.elements) addOrMergeElement(el);
+        for (const el of remote.elements) addOrMergeElement(el);
+
+        const maxId = mergedElements.reduce((m, e) => Math.max(m, Number(e.id) || 0), 0);
+        const nextElementId = Math.max(Number(local.nextElementId) || 1, Number(remote.nextElementId) || 1, maxId + 1);
+
+        const mergedDeletedSchedules = pruneDeletedMap({
+          ...remoteMeta.deletedSchedules,
+          ...localMeta.deletedSchedules
+        });
+        const mergedDeletedSwaps = pruneDeletedMap({
+          ...remoteMeta.deletedSwaps,
+          ...localMeta.deletedSwaps
         });
 
-        (Array.isArray(remoteArr) ? remoteArr : []).forEach((it) => {
-          putEntry(it, remoteTsMap[String(it && it.id)] || fallbackRemoteTs || 0);
-        });
-
-        return {
-          merged: Array.from(byId.values()).map((entry) => entry.item),
-          mergedTs: tsOut,
-          mergedDeleted: deletedMerged
-        };
-      }
-
-      function mergeLocalAndRemoteAppState(localState, remoteState) {
-        const normLocal = typeof normalizeAppState === 'function'
-          ? normalizeAppState(localState || {})
-          : (localState || {});
-        const normRemote = typeof normalizeAppState === 'function'
-          ? normalizeAppState(remoteState || {})
-          : (remoteState || {});
-
-        const localFallbackTs = getStateUpdatedAt(normLocal);
-        const remoteFallbackTs = getStateUpdatedAt(normRemote);
-
-        const lMeta = ensureEntryMetaObj(normLocal);
-        const rMeta = ensureEntryMetaObj(normRemote);
-
-        const manualMerged = mergeKeyMapsWithMeta(
-          normLocal.manualOverrides,
-          normRemote.manualOverrides,
-          lMeta.manualOverrides,
-          rMeta.manualOverrides,
-          localFallbackTs,
-          remoteFallbackTs
-        );
-
-        const notesMerged = mergeKeyMapsWithMeta(
-          normLocal.notes,
-          normRemote.notes,
-          lMeta.notes,
-          rMeta.notes,
-          localFallbackTs,
-          remoteFallbackTs
-        );
-
-        const schedulesMerged = mergeItemsByIdWithMeta(
-          normLocal.schedules,
-          normRemote.schedules,
-          lMeta.schedules,
-          rMeta.schedules,
-          localFallbackTs,
-          remoteFallbackTs,
-          lMeta.deletedSchedules,
-          rMeta.deletedSchedules
-        );
-
-        const swapsMerged = mergeItemsByIdWithMeta(
-          normLocal.swapRules,
-          normRemote.swapRules,
-          lMeta.swaps,
-          rMeta.swaps,
-          localFallbackTs,
-          remoteFallbackTs,
-          lMeta.deletedSwaps,
-          rMeta.deletedSwaps
-        );
-
-        const allTs = [
-          localFallbackTs,
-          remoteFallbackTs,
-          ...Object.values(manualMerged.mergedTs),
-          ...Object.values(notesMerged.mergedTs),
-          ...Object.values(schedulesMerged.mergedTs),
-          ...Object.values(swapsMerged.mergedTs),
-          ...Object.values(schedulesMerged.mergedDeleted),
-          ...Object.values(swapsMerged.mergedDeleted)
-        ].map((n) => Number(n) || 0);
-
-        const effectiveUpdatedAt = Math.max(0, ...allTs);
-
-        const preferRemoteMeta = remoteFallbackTs >= localFallbackTs;
-        const basePick = preferRemoteMeta ? normRemote : normLocal;
-
-        return {
-          ...basePick,
-          focusedDate: normLocal.focusedDate || formatDateISO(new Date()),
-          viewMode: normLocal.viewMode || 'month',
-          displayMode: normLocal.displayMode || 'individual',
-          selectedElement: normLocal.selectedElement ?? null,
-          preferredElementId: normLocal.preferredElementId ?? null,
-          t1Minus1: Boolean(normLocal.t1Minus1),
-          appBgColor: normLocal.appBgColor || basePick.appBgColor,
-          elements: (() => {
-            const baseEls = Array.isArray(normRemote.elements) && normRemote.elements.length > 0
-              ? normRemote.elements
-              : normLocal.elements;
-            const localById = new Map((normLocal.elements || []).map((e) => [String(e.id), e]));
-            return (baseEls || []).map((el) => {
-              const lEl = localById.get(String(el.id));
-              if (!lEl) return el;
-              const lAppTs = Number(lEl._appearanceUpdatedAt || 0);
-              const rAppTs = Number(el._appearanceUpdatedAt || 0);
-              if (lAppTs > rAppTs) {
-                return {
-                  ...el,
-                  customShifts: lEl.customShifts !== undefined ? lEl.customShifts : el.customShifts,
-                  customAppBgColor: lEl.customAppBgColor !== undefined ? lEl.customAppBgColor : el.customAppBgColor,
-                  _appearanceUpdatedAt: lAppTs
-                };
-              }
-              return el;
-            });
-          })(),
-          manualOverrides: manualMerged.merged,
-          notes: notesMerged.merged,
-          schedules: schedulesMerged.merged,
-          swapRules: swapsMerged.merged,
-          entryMeta: {
-            manualOverrides: manualMerged.mergedTs,
-            notes: notesMerged.mergedTs,
-            schedules: schedulesMerged.mergedTs,
-            swaps: swapsMerged.mergedTs,
-            deletedSchedules: schedulesMerged.mergedDeleted,
-            deletedSwaps: swapsMerged.mergedDeleted
-          },
-          _updatedAt: effectiveUpdatedAt
-        };
-      }
-
-      async function parseAppsScriptResponse(res) {
-        const rawText = await res.text();
-        let json = null;
-        try {
-          json = rawText ? JSON.parse(rawText) : null;
-        } catch (parseErr) {
-          const snippet = (rawText || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-          throw new Error(`Resposta inválida do Apps Script (HTTP ${res.status})${snippet ? ': ' + snippet : ''}`);
-        }
-        if (!res.ok || !json || json.ok === false) {
-          throw new Error((json && json.error) || `Erro HTTP ${res.status}`);
-        }
-        return json;
-      }
-
-      function updateScriptSyncUI() {
-        const cfg = getCfg();
-        const badge = document.getElementById('appsScriptBadge');
-        const statusTxt = document.getElementById('appsScriptStatusText');
-        const lastSyncEl = document.getElementById('appsScriptLastSync');
-        const urlInp = document.getElementById('scriptExecUrlInput');
-        const secInp = document.getElementById('scriptSecretInput');
-        const chkAuto = document.getElementById('chkScriptAutoSync');
-
-        if (urlInp && document.activeElement !== urlInp) urlInp.value = cfg.execUrl || '';
-        if (secInp && document.activeElement !== secInp) secInp.value = cfg.secret || '';
-        if (chkAuto) chkAuto.checked = Boolean(cfg.autoSync);
-
-        if (lastSyncEl) {
-          const pendingNote = cfg.pendingPush ? ' • Alterações locais pendentes de envio' : '';
-          lastSyncEl.textContent = cfg.lastSyncAt
-            ? `Última sincronização: ${cfg.lastSyncAt}${pendingNote}`
-            : (cfg.pendingPush ? 'Alterações locais pendentes de envio' : '');
+        const mergedSchedulesMap = new Map();
+        const mergedScheduleMeta = { ...remoteMeta.schedules, ...localMeta.schedules };
+        for (const s of [...remote.schedules, ...local.schedules]) {
+          if (!s || s.id === undefined) continue;
+          const sid = String(s.id);
+          const delTs = Number(mergedDeletedSchedules[sid] || 0);
+          const itemTs = Number(mergedScheduleMeta[sid] || nowTs);
+          if (delTs > 0 && delTs >= itemTs) continue;
+          mergedSchedulesMap.set(sid, { ...s });
         }
 
-        const configured = Boolean(cfg.execUrl && cfg.secret);
-
-        if (badge) {
-          if (configured) {
-            badge.textContent = 'Configurado';
-            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+        const mergedSwapsMap = new Map();
+        const mergedSwapMeta = { ...remoteMeta.swaps, ...localMeta.swaps };
+        for (const r of [...remote.swapRules, ...local.swapRules]) {
+          if (!r || r.id === undefined) continue;
+          const rid = String(r.id);
+          const delTs = Number(mergedDeletedSwaps[rid] || 0);
+          const itemTs = Number(mergedSwapMeta[rid] || nowTs);
+          if (delTs > 0 && delTs >= itemTs) continue;
+          const prev = mergedSwapsMap.get(rid);
+          if (!prev) {
+            mergedSwapsMap.set(rid, { ...r });
           } else {
+            const mergedApprovals = { ...(prev.approvals || {}), ...(r.approvals || {}) };
+            const parts = getSwapParticipants(r);
+            const allOk = parts.length > 0 && parts.every((pid) => mergedApprovals[pid] === true);
+            const status = (prev.status === 'approved' || r.status === 'approved' || allOk) ? 'approved' : 'pending';
+            mergedSwapsMap.set(rid, {
+              ...prev,
+              ...r,
+              approvals: mergedApprovals,
+              status
+            });
+          }
+        }
+
+        const mergeDictByTs = (locDict, remDict, locTsDict, remTsDict) => {
+          const out = {};
+          const outTs = {};
+          const keys = new Set([...Object.keys(locDict || {}), ...Object.keys(remDict || {})]);
+          for (const k of keys) {
+            const hasLoc = Object.prototype.hasOwnProperty.call(locDict || {}, k);
+            const hasRem = Object.prototype.hasOwnProperty.call(remDict || {}, k);
+            const tLoc = Number((locTsDict && locTsDict[k]) || 0);
+            const tRem = Number((remTsDict && remTsDict[k]) || 0);
+
+            if (hasLoc && hasRem) {
+              if (tRem > tLoc) {
+                out[k] = remDict[k];
+                outTs[k] = tRem || nowTs;
+              } else {
+                out[k] = locDict[k];
+                outTs[k] = tLoc || nowTs;
+              }
+            } else if (hasLoc) {
+              out[k] = locDict[k];
+              outTs[k] = tLoc || nowTs;
+            } else if (hasRem) {
+              out[k] = remDict[k];
+              outTs[k] = tRem || nowTs;
+            }
+          }
+          return { out, outTs: pruneMetaMap(outTs) };
+        };
+
+        const moMerged = mergeDictByTs(
+          local.manualOverrides,
+          remote.manualOverrides,
+          localMeta.manualOverrides,
+          remoteMeta.manualOverrides
+        );
+        const notesMerged = mergeDictByTs(
+          local.notes,
+          remote.notes,
+          localMeta.notes,
+          remoteMeta.notes
+        );
+
+        const baseSource = remote;
+
+        const merged = {
+          ...createInitialState(),
+          ...baseSource,
+          elements: mergedElements,
+          nextElementId,
+          schedules: Array.from(mergedSchedulesMap.values()),
+          swapRules: Array.from(mergedSwapsMap.values()),
+          manualOverrides: moMerged.out,
+          notes: notesMerged.out,
+          appBgColor: baseSource.appBgColor || local.appBgColor || '#020617',
+          t1Minus1: baseSource.t1Minus1 !== undefined ? Boolean(baseSource.t1Minus1) : Boolean(local.t1Minus1),
+          shifts: enforceCoreShiftDefaults(baseSource.shifts || local.shifts || {}),
+          entryMeta: pruneMetaMap({
+            manualOverrides: moMerged.outTs,
+            notes: notesMerged.outTs,
+            schedules: pruneMetaMap(mergedScheduleMeta),
+            swaps: pruneMetaMap(mergedSwapMeta),
+            deletedSchedules: mergedDeletedSchedules,
+            deletedSwaps: mergedDeletedSwaps
+          })
+        };
+
+        if (currentUser && currentUser.id) {
+          const meMerged = mergedElements.find((e) => Number(e.id) === Number(currentUser.id));
+          if (meMerged && meMerged.customShifts) {
+            merged.shifts = enforceCoreShiftDefaults(meMerged.customShifts);
+          }
+          if (meMerged && meMerged.customAppBgColor) {
+            merged.appBgColor = meMerged.customAppBgColor;
+          }
+        }
+
+        return merged;
+      }
+
+      function setSyncStatus(text, isError = false, lastSyncStr = '') {
+        const st = document.getElementById('appsScriptStatusText');
+        const ls = document.getElementById('appsScriptLastSync');
+        const badge = document.getElementById('appsScriptBadge');
+        if (st) {
+          st.textContent = text;
+          st.className = isError ? 'text-[11px] text-rose-400 font-semibold' : 'text-[11px] text-emerald-300';
+        }
+        if (lastSyncStr && ls) {
+          ls.textContent = `Última sincronização: ${lastSyncStr}`;
+        }
+        if (badge) {
+          const cfg = loadScriptConfig();
+          if (!cfg.execUrl || !cfg.secret) {
             badge.textContent = 'Por configurar';
             badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
-          }
-        }
-
-        if (statusTxt) {
-          if (isScriptSyncing) {
-            statusTxt.textContent = 'A comunicar com o Google Apps Script...';
-          } else if (configured) {
-            statusTxt.textContent = cfg.pendingPush
-              ? 'Existem alterações locais por enviar para escalas_drive_data.json.'
-              : 'Sincronização ativa (3 s) com escalas_drive_data.json.';
+          } else if (isError) {
+            badge.textContent = 'Erro sync';
+            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-700';
           } else {
-            statusTxt.textContent = 'Configure o URL /exec do Apps Script e a APP_SECRET no botão "Sync Drive".';
+            badge.textContent = 'Ligado';
+            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700';
           }
         }
       }
-
-      async function pullFromAppsScript(silent = false, options = {}) {
-        const forceApply = Boolean(options && options.forceApply);
-        const isBackgroundPoll = Boolean(options && options.isBackgroundPoll);
-        const cfg = getCfg();
-
-        if (!cfg.execUrl || !cfg.secret) {
-          if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
-          return null;
-        }
-
-        if (isBackgroundPoll) {
-          if (document.visibilityState !== 'visible') return null;
-          if (isScriptSyncing || cfg.pendingPush || scriptAutoSyncTimer !== null) return null;
-          if (isUserTypingInField()) return null;
-        }
-
-        if (isScriptSyncing) {
-          if (!silent) showSyncToast('Aguarde: sincronização já em curso.');
-          return null;
-        }
-
-        isScriptSyncing = true;
-        updateScriptSyncUI();
-
-        try {
-          const sep = cfg.execUrl.includes('?') ? '&' : '?';
-          const url = `${cfg.execUrl}${sep}key=${encodeURIComponent(cfg.secret)}&secret=${encodeURIComponent(cfg.secret)}&_t=${Date.now()}`;
-          const res = await fetch(url, { method: 'GET' });
-          const json = await parseAppsScriptResponse(res);
-
-          if (!forceApply && (cfg.pendingPush || scriptAutoSyncTimer !== null || isUserTypingInField())) {
-            return null;
-          }
-
-          const extractedState = extractAppStateFromScriptResponse(json);
-          if (extractedState) {
-            const currentLocal = getCurrentAppStateForSync();
-            const localUpdatedAt = Math.max(
-              getStateUpdatedAt(currentLocal),
-              Number(cfg.lastKnownUpdatedAt) || 0
-            );
-            const remoteUpdatedAt = getStateUpdatedAt(extractedState);
-
-            const finalStateToApply = forceApply
-              ? extractedState
-              : mergeLocalAndRemoteAppState(currentLocal, extractedState);
-
-            const normalized = typeof normalizeAppState === 'function'
-              ? normalizeAppState(finalStateToApply)
-              : finalStateToApply;
-
-            const appliedTs = Math.max(remoteUpdatedAt, getStateUpdatedAt(normalized));
-            if (appliedTs > 0) {
-              normalized._updatedAt = appliedTs;
-              cfg.lastKnownUpdatedAt = Math.max(Number(cfg.lastKnownUpdatedAt) || 0, appliedTs);
-            }
-
-            if (typeof appState === 'object' && appState !== null) {
-              const prevDataSig = JSON.stringify({
-                elements: appState.elements || [],
-                schedules: appState.schedules || [],
-                swapRules: appState.swapRules || [],
-                manualOverrides: appState.manualOverrides || {},
-                notes: appState.notes || {},
-                deletedSchedules: (appState.entryMeta && appState.entryMeta.deletedSchedules) || {},
-                deletedSwaps: (appState.entryMeta && appState.entryMeta.deletedSwaps) || {}
-              });
-              const nextDataSig = JSON.stringify({
-                elements: normalized.elements || [],
-                schedules: normalized.schedules || [],
-                swapRules: normalized.swapRules || [],
-                manualOverrides: normalized.manualOverrides || {},
-                notes: normalized.notes || {},
-                deletedSchedules: (normalized.entryMeta && normalized.entryMeta.deletedSchedules) || {},
-                deletedSwaps: (normalized.entryMeta && normalized.entryMeta.deletedSwaps) || {}
-              });
-
-              const prevSnap = typeof snapshotCalendarDiffState === 'function'
-                ? snapshotCalendarDiffState(appState)
-                : null;
-
-              Object.keys(appState).forEach((k) => { delete appState[k]; });
-              Object.assign(appState, normalized);
-              lastStampedSnapshot = captureSimpleStateSnapshot(appState);
-
-              if (typeof saveState === 'function') {
-                saveState(true, true);
-              } else {
-                localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState));
-              }
-
-              if (prevDataSig !== nextDataSig || forceApply) {
-                const scrollContainer = document.getElementById('calendarScrollContainer');
-                const savedScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
-
-                if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup();
-                if (typeof refreshFirstAdminSetupUI === 'function' && !currentUser) refreshFirstAdminSetupUI();
-                if (typeof applyRoleRestrictionsUI === 'function' && currentUser) applyRoleRestrictionsUI();
-                if (typeof updateNotificationsBadge === 'function') updateNotificationsBadge(true);
-                if (typeof syncControlsUI === 'function') syncControlsUI();
-                if (typeof applyCalendarUpdateAfterDiff === 'function' && prevSnap) {
-                  applyCalendarUpdateAfterDiff(prevSnap);
-                } else if (typeof renderActiveView === 'function') {
-                  renderActiveView();
-                }
-
-                const swapsModalEl = document.getElementById('swapsModal');
-                if (swapsModalEl && !swapsModalEl.classList.contains('hidden')) {
-                  if (typeof syncSwapsFilterBarUI === 'function') syncSwapsFilterBarUI();
-                  if (typeof renderActiveSwapsList === 'function') renderActiveSwapsList();
-                }
-
-                const scheduleModalEl = document.getElementById('scheduleModal');
-                if (scheduleModalEl && !scheduleModalEl.classList.contains('hidden')) {
-                  if (typeof syncScheduleFilterBarUI === 'function') syncScheduleFilterBarUI();
-                  if (typeof renderAssignedSchedulesList === 'function') renderAssignedSchedulesList();
-                }
-
-                const elementsModalEl = document.getElementById('elementsModal');
-                if (elementsModalEl && !elementsModalEl.classList.contains('hidden')) {
-                  if (typeof renderElementsManagementList === 'function') renderElementsManagementList();
-                }
-
-                if (!currentUser) {
-                  appState.focusedDate = formatDateISO(new Date());
-                  if (typeof renderActiveView === 'function') renderActiveView();
-                } else if (scrollContainer && savedScrollTop > 0) {
-                  scrollContainer.scrollTop = savedScrollTop;
-                }
-              }
-            } else {
-              localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(normalized));
-            }
-          }
-
-          const now = new Date();
-          cfg.lastSyncAt = now.toLocaleString('pt-PT');
-          saveScriptSyncCfg();
-
-          if (!silent) showSyncToast('Dados lidos de escalas_drive_data.json com sucesso!');
-          return extractedState;
-        } catch (err) {
-          if (!silent) showSyncToast(`Erro ao ler do Drive: ${err.message || err}`);
-          return null;
-        } finally {
-          isScriptSyncing = false;
-          updateScriptSyncUI();
-          if (queuedScriptPush) {
-            const nextPush = queuedScriptPush;
-            queuedScriptPush = null;
-            pushToAppsScript(nextPush.action, nextPush.silent);
-          }
-        }
-      }
-
-      function buildScopedStateForNonAdminPush(localState, remoteState, uid, levelNum, action) {
-        const normLocal = typeof normalizeAppState === 'function' ? normalizeAppState(localState || {}) : (localState || {});
-        const normRemote = typeof normalizeAppState === 'function' ? normalizeAppState(remoteState || {}) : (remoteState || {});
-        const lMeta = ensureEntryMetaObj(normLocal);
-        const rMeta = ensureEntryMetaObj(normRemote);
-        const nowTs = Math.max(Date.now(), getStateUpdatedAt(normRemote) + 1, getStateUpdatedAt(normLocal) + 1);
-
-        // Começar SEMPRE a partir do estado remoto (Drive) para nunca apagar dados de outros elementos!
-        const result = JSON.parse(JSON.stringify(normRemote));
-        const resMeta = ensureEntryMetaObj(result);
-
-        // 1. Elements: apenas atualizar a palavra-passe e personalização visual do próprio elemento (nunca apagar nem alterar outros)
-        const localSelf = (normLocal.elements || []).find((e) => Number(e.id) === Number(uid));
-        const remoteSelf = (result.elements || []).find((e) => Number(e.id) === Number(uid));
-        if (localSelf && remoteSelf) {
-          if (String(localSelf.password || '').trim()) {
-            remoteSelf.password = String(localSelf.password).trim();
-          }
-          const lAppTs = Number(localSelf._appearanceUpdatedAt || 0);
-          const rAppTs = Number(remoteSelf._appearanceUpdatedAt || 0);
-          if (lAppTs >= rAppTs && (localSelf.customShifts || localSelf.customAppBgColor)) {
-            if (localSelf.customShifts) remoteSelf.customShifts = JSON.parse(JSON.stringify(localSelf.customShifts));
-            if (localSelf.customAppBgColor) remoteSelf.customAppBgColor = localSelf.customAppBgColor;
-            remoteSelf._appearanceUpdatedAt = lAppTs || nowTs;
-          }
-        }
-
-        // Convidado (Nível 3) ou ação só de palavra-passe / aparência: não toca em escalas, trocas, turnos nem notas
-        if (levelNum === 3 || action === 'savePasswordOnly' || action === 'saveAppearanceOnly') {
-          result._updatedAt = nowTs;
-          return result;
-        }
-
-        // 2. Schedules: manter TODAS as escalas dos outros elementos intactas; substituir apenas as do próprio uid
-        const otherSchedules = (normRemote.schedules || []).filter((s) => Number(s.elementId) !== Number(uid));
-        const ownLocalSchedules = (normLocal.schedules || []).filter((s) => Number(s.elementId) === Number(uid));
-        result.schedules = [...otherSchedules, ...ownLocalSchedules];
-
-        const ownLocalSchIds = new Set(ownLocalSchedules.map((s) => String(s.id)));
-        const ownRemoteSchIds = new Set((normRemote.schedules || []).filter((s) => Number(s.elementId) === Number(uid)).map((s) => String(s.id)));
-        ownRemoteSchIds.forEach((idKey) => {
-          if (!ownLocalSchIds.has(idKey)) {
-            resMeta.deletedSchedules[idKey] = Math.max(Number(lMeta.deletedSchedules[idKey] || 0), nowTs);
-            delete resMeta.schedules[idKey];
-          }
-        });
-        ownLocalSchIds.forEach((idKey) => {
-          resMeta.schedules[idKey] = Math.max(Number(lMeta.schedules[idKey] || 0), nowTs);
-          delete resMeta.deletedSchedules[idKey];
-        });
-
-        // 3. SwapRules: manter TODAS as trocas onde uid NÃO participa intactas; atualizar apenas as que envolvem uid
-        const involvesUid = (r) => {
-          if (!r) return false;
-          if (r.category === 'certas') {
-            return Number(r.elA) === Number(uid) || Number(r.elB) === Number(uid) || Number(r.elC) === Number(uid);
-          }
-          return Number(r.el1) === Number(uid) || Number(r.el2) === Number(uid);
-        };
-
-        const otherSwaps = (normRemote.swapRules || []).filter((r) => !involvesUid(r));
-        const remoteOwnSwaps = (normRemote.swapRules || []).filter((r) => involvesUid(r));
-        const localOwnSwaps = (normLocal.swapRules || []).filter((r) => involvesUid(r));
-
-        const ownSwapsMerged = mergeItemsByIdWithMeta(
-          localOwnSwaps,
-          remoteOwnSwaps,
-          lMeta.swaps,
-          rMeta.swaps,
-          getStateUpdatedAt(normLocal),
-          getStateUpdatedAt(normRemote),
-          lMeta.deletedSwaps,
-          rMeta.deletedSwaps
-        );
-        result.swapRules = [...otherSwaps, ...ownSwapsMerged.merged];
-        Object.assign(resMeta.swaps, ownSwapsMerged.mergedTs);
-        Object.assign(resMeta.deletedSwaps, ownSwapsMerged.mergedDeleted);
-
-        // 4. ManualOverrides: manter todos os turnos manuais dos outros elementos; atualizar apenas `|${uid}`
-        const ownManualSuffix = `|${uid}`;
-        const nextManual = {};
-        Object.entries(normRemote.manualOverrides || {}).forEach(([k, v]) => {
-          if (!k.endsWith(ownManualSuffix)) nextManual[k] = v;
-        });
-        Object.entries(normLocal.manualOverrides || {}).forEach(([k, v]) => {
-          if (k.endsWith(ownManualSuffix)) {
-            nextManual[k] = v;
-            resMeta.manualOverrides[k] = Math.max(Number(lMeta.manualOverrides[k] || 0), nowTs);
-          }
-        });
-        result.manualOverrides = nextManual;
-
-        // 5. Notes: manter todas as notas privadas dos outros utilizadores; atualizar apenas `u${uid}|`
-        const ownNotePrefix = `u${uid}|`;
-        const nextNotes = {};
-        Object.entries(normRemote.notes || {}).forEach(([k, v]) => {
-          if (!k.startsWith(ownNotePrefix)) nextNotes[k] = v;
-        });
-        Object.entries(normLocal.notes || {}).forEach(([k, v]) => {
-          if (k.startsWith(ownNotePrefix)) {
-            nextNotes[k] = v;
-            resMeta.notes[k] = Math.max(Number(lMeta.notes[k] || 0), nowTs);
-          }
-        });
-        result.notes = nextNotes;
-
-        result._updatedAt = nowTs;
-        return result;
-      }
-
-      async function fetchRemoteStateRaw(cfg) {
-        const sep = cfg.execUrl.includes('?') ? '&' : '?';
-        const url = `${cfg.execUrl}${sep}key=${encodeURIComponent(cfg.secret)}&secret=${encodeURIComponent(cfg.secret)}&_t=${Date.now()}`;
-        const res = await fetch(url, { method: 'GET' });
-        const json = await parseAppsScriptResponse(res);
-        return extractAppStateFromScriptResponse(json);
-      }
-
-      async function pushToAppsScript(action = 'saveAll', silent = false) {
-        const cfg = getCfg();
-        if (!cfg.execUrl || !cfg.secret) {
-          if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
-          return false;
-        }
-
-        // Bloquear envios sem utilizador autenticado
-        const loggedUser = typeof currentUser === 'object' ? currentUser : null;
-        if (!loggedUser) {
-          cfg.pendingPush = false;
-          saveScriptSyncCfg();
-          return false;
-        }
-
-        const userLevel = Number(loggedUser.level || 2);
-        const userUid = Number(loggedUser.id || 0);
-
-        // Convidado (Nível 3): só pode guardar a sua palavra-passe e a sua personalização visual (cores/siglas/fundo)
-        if (userLevel === 3 && action !== 'savePasswordOnly' && action !== 'saveAppearanceOnly') {
-          cfg.pendingPush = false;
-          saveScriptSyncCfg();
-          if (!silent) showSyncToast('Modo só de leitura (Convidado — Nível 3).');
-          return false;
-        }
-
-        if (isScriptSyncing) {
-          queuedScriptPush = {
-            action,
-            silent: queuedScriptPush ? (queuedScriptPush.silent && silent) : silent
-          };
-          if (!silent) showSyncToast('A guardar assim que terminar o pedido atual...');
-          return false;
-        }
-
-        clearTimeout(scriptAutoSyncTimer);
-        scriptAutoSyncTimer = null;
-
-        isScriptSyncing = true;
-        updateScriptSyncUI();
-
-        try {
-          const currentState = getCurrentAppStateForSync();
-          let stateToPush = currentState;
-
-          // PROTEÇÃO ANTI-APAGAMENTO:
-          // Para Nível 2 (e Nível 3 na 1.ª pass): ler SEMPRE primeiro o Drive e fundir APENAS os dados autorizados do utilizador!
-          if (userLevel !== 1) {
-            const remoteState = await fetchRemoteStateRaw(cfg);
-            if (!remoteState || !Array.isArray(remoteState.elements) || remoteState.elements.length === 0) {
-              throw new Error('Não foi possível validar os dados atuais no Drive. Envio cancelado por segurança.');
-            }
-            stateToPush = buildScopedStateForNonAdminPush(currentState, remoteState, userUid, userLevel, action);
-
-            // Atualizar estado local em memória com os dados completos dos colegas + alterações do próprio
-            if (typeof appState === 'object' && appState !== null) {
-              const preservedPref = appState.preferredElementId;
-              const preservedSel = appState.selectedElement;
-              const preservedMode = appState.displayMode;
-              const preservedView = appState.viewMode;
-              const preservedDate = appState.focusedDate;
-              const preservedT1 = appState.t1Minus1;
-              const preservedBg = appState.appBgColor;
-
-              const normMerged = typeof normalizeAppState === 'function' ? normalizeAppState(stateToPush) : stateToPush;
-              Object.keys(appState).forEach((k) => { delete appState[k]; });
-              Object.assign(appState, normMerged, {
-                preferredElementId: preservedPref,
-                selectedElement: preservedSel,
-                displayMode: preservedMode,
-                viewMode: preservedView,
-                focusedDate: preservedDate,
-                t1Minus1: preservedT1,
-                appBgColor: preservedBg
-              });
-              lastStampedSnapshot = captureSimpleStateSnapshot(appState);
-              try { localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState)); } catch (e) {}
-            }
-          } else {
-            // Segurança adicional para Nível 1: impedir auto-sync de sobrescrever Drive com lista vazia de elementos
-            if (silent && (!Array.isArray(currentState.elements) || currentState.elements.length === 0)) {
-              cfg.pendingPush = false;
-              saveScriptSyncCfg();
-              return false;
-            }
-          }
-
-          const bodyObj = {
-            key: cfg.secret,
-            secret: cfg.secret,
-            action: (action === 'savePasswordOnly' || action === 'saveAppearanceOnly') ? 'saveAll' : action,
-            data: buildAppsScriptPayload(stateToPush)
-          };
-
-          const res = await fetch(cfg.execUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(bodyObj)
-          });
-          await parseAppsScriptResponse(res);
-
-          const now = new Date();
-          cfg.lastSyncAt = now.toLocaleString('pt-PT');
-          cfg.pendingPush = false;
-          saveScriptSyncCfg();
-
-          if (!silent) showSyncToast('Dados guardados em escalas_drive_data.json!');
-          return true;
-        } catch (err) {
-          cfg.pendingPush = true;
-          saveScriptSyncCfg();
-          if (!silent) showSyncToast(`Erro ao guardar no Drive: ${err.message || err}`);
-          return false;
-        } finally {
-          isScriptSyncing = false;
-          updateScriptSyncUI();
-          if (queuedScriptPush) {
-            const nextPush = queuedScriptPush;
-            queuedScriptPush = null;
-            pushToAppsScript(nextPush.action, nextPush.silent);
-          }
-        }
-      }
-
-      function scheduleAppsScriptAutoSync() {
-        const cfg = getCfg();
-        const loggedUser = typeof currentUser === 'object' ? currentUser : null;
-        // Não agendar envio automático sem sessão ativa, Convidado (Nível 3) ou sem escala lançada
-        if (!loggedUser || Number(loggedUser.level) === 3) return;
-        if (typeof canCurrentUserAutoSave === 'function' && !canCurrentUserAutoSave()) return;
-
-        const currentState = getCurrentAppStateForSync();
-        stampChangedEntriesMeta(currentState);
-        if (!cfg.execUrl || !cfg.secret) return;
-        cfg.pendingPush = true;
-        saveScriptSyncCfg();
-        updateScriptSyncUI();
-
-        if (!cfg.autoSync) return;
-        clearTimeout(scriptAutoSyncTimer);
-        scriptAutoSyncTimer = setTimeout(() => {
-          scriptAutoSyncTimer = null;
-          pushToAppsScript('saveAll', true);
-        }, 1200);
-      }
-
-      function flushPendingAppsScriptSync() {
-        const cfg = getCfg();
-        if (!cfg.pendingPush) return;
-        if (!cfg.autoSync || !cfg.execUrl || !cfg.secret) return;
-        clearTimeout(scriptAutoSyncTimer);
-        scriptAutoSyncTimer = null;
-        pushToAppsScript('saveAll', true);
-      }
-
-      function startScriptPolling() {
-        if (scriptPollTimer !== null) return;
-        scriptPollTimer = setInterval(() => {
-          const cfg = getCfg();
-          if (!cfg.execUrl || !cfg.secret) return;
-          pullFromAppsScript(true, { isBackgroundPoll: true });
-        }, POLL_INTERVAL_MS);
-      }
-
-      window.scheduleAppsScriptAutoSync = scheduleAppsScriptAutoSync;
-      window.flushPendingAppsScriptSync = flushPendingAppsScriptSync;
-      window.pullFromAppsScript = pullFromAppsScript;
-      window.pushToAppsScript = pushToAppsScript;
-      window.updateScriptSyncUI = updateScriptSyncUI;
-
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') {
-          flushPendingAppsScriptSync();
-        } else if (document.visibilityState === 'visible') {
-          const cfg = getCfg();
-          if (cfg.execUrl && cfg.secret && !cfg.pendingPush && !isUserTypingInField()) {
-            pullFromAppsScript(true, { isBackgroundPoll: true });
-          }
-        }
-      });
-
-      window.addEventListener('pagehide', () => {
-        flushPendingAppsScriptSync();
-      });
 
       function openScriptSyncModal() {
-        if (typeof closeDrawer === 'function') closeDrawer();
-        updateScriptSyncUI();
-        const diagEl = document.getElementById('localStorageDiagText');
-        if (diagEl) {
-          if (typeof lastLocalStorageError === 'string' && lastLocalStorageError) {
-            diagEl.textContent = `Diagnóstico local: ${lastLocalStorageError}`;
-            diagEl.classList.remove('hidden');
-          } else {
-            diagEl.textContent = '';
-            diagEl.classList.add('hidden');
-          }
+        const cfg = loadScriptConfig();
+        const urlInp = document.getElementById('scriptExecUrlInput');
+        const secInp = document.getElementById('scriptSecretInput');
+        const autoChk = document.getElementById('chkScriptAutoSync');
+        if (urlInp) urlInp.value = cfg.execUrl;
+        if (secInp) secInp.value = cfg.secret;
+        if (autoChk) autoChk.checked = cfg.autoSync;
+        if (cfg.lastSyncAt) {
+          const ls = document.getElementById('appsScriptLastSync');
+          if (ls) ls.textContent = `Última sincronização: ${cfg.lastSyncAt}`;
         }
+        updateLocalStorageDiagUI();
         const modal = document.getElementById('scriptSyncModal');
         if (modal) {
           modal.classList.remove('hidden');
@@ -9507,95 +8701,815 @@
       window.openScriptSyncModal = openScriptSyncModal;
       window.closeScriptSyncModal = closeScriptSyncModal;
 
-      function initAppsScriptSyncUI() {
-        const cfg = getCfg();
-        lastStampedSnapshot = captureSimpleStateSnapshot(getCurrentAppStateForSync());
-        updateScriptSyncUI();
-        startScriptPolling();
+      function readConfigFromInputs() {
+        const rawUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
+        const execUrl = rawUrl || DEFAULT_SCRIPT_EXEC_URL;
+        const secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
+        const autoSync = Boolean(document.getElementById('chkScriptAutoSync')?.checked);
+        return { execUrl, secret, autoSync };
+      }
 
-        const modal = document.getElementById('scriptSyncModal');
-        modal?.addEventListener('click', (e) => {
-          if (e.target === modal) closeScriptSyncModal();
-        });
+      async function pushToAppsScript(mode = 'saveAll', silent = false) {
+        const cfg = loadScriptConfig();
+        if (!cfg.execUrl || !cfg.secret) {
+          if (!silent) setSyncStatus('Preencha o URL /exec e a APP_SECRET antes de guardar.', true);
+          return false;
+        }
+        if (isSyncingNow) return false;
+        isSyncingNow = true;
 
-        document.getElementById('btnSaveScriptConfig')?.addEventListener('click', () => {
-          const current = getCfg();
-          current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
-          current.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
-          saveScriptSyncCfg();
-          updateScriptSyncUI();
-          if (current.execUrl && current.secret) {
-            showSyncToast('Configuração guardada! A sincronizar...');
-            if (current.pendingPush) {
-              pushToAppsScript('saveAll', false);
-            } else {
-              pullFromAppsScript(false);
-            }
+        try {
+          if (!silent) setSyncStatus('A enviar dados para o Google Drive...', false);
+          const nowStamp = Date.now();
+          stampCurrentStateMeta(appState, nowStamp);
+
+          const uid = getCurrentUserId();
+          const meEl = uid ? getElementById(uid) : null;
+          const appearancePayload = {
+            userId: uid || null,
+            userEmail: (currentUser && currentUser.email) || (meEl && meEl.email) || '',
+            level: currentUser ? Number(currentUser.level) : null,
+            shifts: enforceCoreShiftDefaults(appState.shifts),
+            appBgColor: appState.appBgColor || '#020617',
+            updatedAt: nowStamp
+          };
+
+          let payloadData = appState;
+          if (mode === 'saveAppearanceOnly' && meEl) {
+            payloadData = {
+              elements: [
+                {
+                  id: meEl.id,
+                  email: meEl.email || appearancePayload.userEmail,
+                  level: meEl.level || appearancePayload.level || 3,
+                  customShifts: appearancePayload.shifts,
+                  customAppBgColor: appearancePayload.appBgColor,
+                  _appearanceUpdatedAt: nowStamp
+                }
+              ],
+              _appearanceOnly: true,
+              _appearanceUpdate: appearancePayload
+            };
           } else {
-            showSyncToast('Preencha o URL e a APP_SECRET.');
+            payloadData = {
+              ...appState,
+              _appearanceUpdate: appearancePayload
+            };
           }
-        });
 
-        document.getElementById('chkScriptAutoSync')?.addEventListener('change', (e) => {
-          const current = getCfg();
-          current.autoSync = Boolean(e.target.checked);
-          saveScriptSyncCfg();
-          updateScriptSyncUI();
-          if (current.autoSync && current.pendingPush) {
-            flushPendingAppsScriptSync();
+          const bodyPayload = {
+            secret: cfg.secret,
+            action: mode === 'saveAppearanceOnly' ? 'saveAppearance' : 'save',
+            data: payloadData
+          };
+
+          const res = await fetch(cfg.execUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(bodyPayload)
+          });
+
+          const rawText = await res.text();
+          let parsed = null;
+          try { parsed = JSON.parse(rawText); } catch (e) {}
+
+          if (!res.ok || (parsed && parsed.ok === false)) {
+            const errMsg = (parsed && (parsed.error || parsed.message)) || `HTTP ${res.status}`;
+            throw new Error(errMsg);
           }
-          showSyncToast(current.autoSync ? 'Sincronização automática ativa.' : 'Sincronização automática desativada.');
-        });
 
-        document.getElementById('btnScriptUpload')?.addEventListener('click', () => {
-          const current = getCfg();
-          current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
-          current.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
-          saveScriptSyncCfg();
-          pushToAppsScript('saveAll', false);
-        });
-
-        document.getElementById('btnScriptDownload')?.addEventListener('click', () => {
-          const current = getCfg();
-          current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
-          current.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
-          if (current.pendingPush) {
-            const ok = window.confirm('Existem alterações locais ainda não enviadas para o Drive. Pretende mesmo substituí-las pelos dados da nuvem?');
-            if (!ok) return;
-            current.pendingPush = false;
+          const nowStr = new Date().toLocaleString('pt-PT');
+          const updatedCfg = { ...cfg, lastSyncAt: nowStr };
+          saveScriptConfig(updatedCfg);
+          lastRemoteSyncAt = Date.now();
+          if (!silent) {
+            setSyncStatus('Guardado no Google Drive com sucesso!', false, nowStr);
+            showToast('Sincronizado com o Google Drive!');
+          } else {
+            setSyncStatus('Sincronização automática concluída.', false, nowStr);
           }
-          saveScriptSyncCfg();
-          pullFromAppsScript(false, { forceApply: true });
-        });
+          return true;
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err);
+          setSyncStatus(`Erro ao guardar no Drive: ${msg}`, true);
+          if (!silent) showToast(`Erro Sync Drive: ${msg}`);
+          return false;
+        } finally {
+          isSyncingNow = false;
+        }
+      }
+
+      async function pullFromAppsScript(silent = false) {
+        const cfg = loadScriptConfig();
+        if (!cfg.execUrl || !cfg.secret) {
+          if (!silent) setSyncStatus('Preencha o URL /exec e a APP_SECRET antes de ler.', true);
+          return false;
+        }
+        if (isSyncingNow) return false;
+        isSyncingNow = true;
+
+        try {
+          if (!silent) setSyncStatus('A ler dados do Google Drive...', false);
+          const sep = cfg.execUrl.includes('?') ? '&' : '?';
+          const url = `${cfg.execUrl}${sep}secret=${encodeURIComponent(cfg.secret)}&_t=${Date.now()}`;
+
+          const res = await fetch(url, { method: 'GET' });
+          const rawText = await res.text();
+          let parsed = null;
+          try { parsed = JSON.parse(rawText); } catch (e) {}
+
+          if (!res.ok || (parsed && parsed.ok === false)) {
+            const errMsg = (parsed && (parsed.error || parsed.message)) || `HTTP ${res.status}`;
+            throw new Error(errMsg);
+          }
+
+          const remoteData = (parsed && parsed.data && typeof parsed.data === 'object')
+            ? parsed.data
+            : (parsed && Array.isArray(parsed.elements) ? parsed : null);
+
+          if (remoteData) {
+            const prevSnap = snapshotCalendarDiffState(appState);
+            const prevNotifCount = getPendingSwapsAwaitingMe().length;
+            const merged = mergeStatesChronologically(appState, remoteData);
+
+            const hasElements = Array.isArray(merged.elements) && merged.elements.length > 0;
+            const hasSchedules = Array.isArray(merged.schedules) && merged.schedules.length > 0;
+            const hasSwaps = Array.isArray(merged.swapRules) && merged.swapRules.length > 0;
+            const hasManual = merged.manualOverrides && Object.keys(merged.manualOverrides).length > 0;
+            const hasNotes = merged.notes && Object.keys(merged.notes).length > 0;
+            const hasAnyData = hasElements || hasSchedules || hasSwaps || hasManual || hasNotes;
+
+            if (!hasAnyData) {
+              if (!silent) {
+                setSyncStatus('Drive sem dados guardados ainda (escalas_drive_data.json vazio).', false);
+                showToast('O ficheiro no Drive ainda não tem dados guardados.');
+              }
+              return true;
+            }
+
+            appState = merged;
+            if (currentUser && currentUser.id) {
+              const refreshedMe = getElementById(currentUser.id);
+              if (refreshedMe) {
+                currentUser.level = Number(refreshedMe.level || currentUser.level || 2);
+                currentUser.email = refreshedMe.email || currentUser.email;
+                saveSession(currentUser);
+                if (typeof refreshLoggedInUserUI === 'function') refreshLoggedInUserUI();
+              }
+            }
+            if (!appState.selectedElement && getHeaderOrderedElements().length > 0) {
+              appState.selectedElement = getHeaderOrderedElements()[0].id;
+            }
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+              lastLocalStorageError = '';
+            } catch (e) {}
+            syncControlsUI();
+            applyCalendarUpdateAfterDiff(prevSnap);
+            if (typeof renderElementsManagementList === 'function') renderElementsManagementList();
+            if (typeof renderAssignedSchedulesList === 'function') renderAssignedSchedulesList();
+            if (typeof renderActiveSwapsList === 'function') renderActiveSwapsList();
+            if (typeof updateNotificationsBadge === 'function') {
+              lastNotifCount = prevNotifCount;
+              updateNotificationsBadge(true);
+            }
+            if (typeof refreshLoginUI === 'function') refreshLoginUI();
+          }
+
+          const nowStr = new Date().toLocaleString('pt-PT');
+          const updatedCfg = { ...cfg, lastSyncAt: nowStr };
+          saveScriptConfig(updatedCfg);
+          lastRemoteSyncAt = Date.now();
+          if (!silent) {
+            setSyncStatus('Dados carregados do Google Drive com sucesso!', false, nowStr);
+            showToast('Dados atualizados a partir do Google Drive!');
+          } else {
+            setSyncStatus('Sincronizado automaticamente com o Drive.', false, nowStr);
+          }
+          return true;
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err);
+          setSyncStatus(`Erro ao ler do Drive: ${msg}`, true);
+          if (!silent) showToast(`Erro Sync Drive: ${msg}`);
+          return false;
+        } finally {
+          isSyncingNow = false;
+        }
+      }
+
+      function scheduleAppsScriptAutoSync() {
+        const cfg = loadScriptConfig();
+        if (!cfg.autoSync || !cfg.execUrl || !cfg.secret) return;
+        if (autoSyncTimer) clearTimeout(autoSyncTimer);
+        autoSyncTimer = setTimeout(() => {
+          pushToAppsScript('saveAll', true);
+        }, 800);
+      }
+
+      window.scheduleAppsScriptAutoSync = scheduleAppsScriptAutoSync;
+      window.pushToAppsScript = pushToAppsScript;
+      window.pullFromAppsScript = pullFromAppsScript;
+
+      document.addEventListener('DOMContentLoaded', () => {
+        const cfg = loadScriptConfig();
+        setSyncStatus(
+          cfg.execUrl && cfg.secret
+            ? 'Configuração carregada. Pronto a sincronizar.'
+            : 'Configure o URL /exec e a APP_SECRET.',
+          false,
+          cfg.lastSyncAt || ''
+        );
 
         if (cfg.execUrl && cfg.secret) {
-          // Ler sempre primeiro do Drive ao iniciar; se não houver acesso, abrir logo o Sync Drive
-          pullFromAppsScript(true).then((resData) => {
-            if (!resData) {
-              openScriptSyncModal();
-              showSyncToast('Sem acesso ao Drive. Verifique o URL e a APP_SECRET no Sync Drive.');
+          pullFromAppsScript(true);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            const curCfg = loadScriptConfig();
+            if (curCfg.autoSync && curCfg.execUrl && curCfg.secret && Date.now() - lastRemoteSyncAt > 4000) {
+              pullFromAppsScript(true);
             }
+          }
+        });
+
+        setInterval(() => {
+          if (document.visibilityState !== 'visible') return;
+          const curCfg = loadScriptConfig();
+          if (curCfg.autoSync && curCfg.execUrl && curCfg.secret && !isSyncingNow) {
+            pullFromAppsScript(true);
+          }
+        }, 15000);
+
+        document.getElementById('btnSaveScriptConfig')?.addEventListener('click', () => {
+          const { execUrl, secret, autoSync } = readConfigFromInputs();
+          if (!execUrl || !secret) {
+            setSyncStatus('Indique o URL /exec e a APP_SECRET.', true);
+            return;
+          }
+          const prev = loadScriptConfig();
+          saveScriptConfig({ execUrl, secret, autoSync, lastSyncAt: prev.lastSyncAt || '' });
+          setSyncStatus('URL e chave guardados com sucesso.', false, prev.lastSyncAt || '');
+          showToast('Configuração do Apps Script guardada!');
+          pullFromAppsScript(true);
+        });
+
+        document.getElementById('chkScriptAutoSync')?.addEventListener('change', () => {
+          const { execUrl, secret, autoSync } = readConfigFromInputs();
+          const prev = loadScriptConfig();
+          saveScriptConfig({
+            execUrl: execUrl || prev.execUrl,
+            secret: secret || prev.secret,
+            autoSync,
+            lastSyncAt: prev.lastSyncAt || ''
           });
+          showToast(autoSync ? 'Sincronização automática ativada.' : 'Sincronização automática desativada.');
+        });
+
+        document.getElementById('btnScriptUpload')?.addEventListener('click', async () => {
+          const { execUrl, secret, autoSync } = readConfigFromInputs();
+          if (execUrl && secret) {
+            const prev = loadScriptConfig();
+            saveScriptConfig({ execUrl, secret, autoSync, lastSyncAt: prev.lastSyncAt || '' });
+          }
+          await pushToAppsScript('saveAll', false);
+        });
+
+        document.getElementById('btnScriptDownload')?.addEventListener('click', async () => {
+          const { execUrl, secret, autoSync } = readConfigFromInputs();
+          if (execUrl && secret) {
+            const prev = loadScriptConfig();
+            saveScriptConfig({ execUrl, secret, autoSync, lastSyncAt: prev.lastSyncAt || '' });
+          }
+          await pullFromAppsScript(false);
+        });
+      });
+    })();
+  </script>
+
+  <!-- ==================== CONTROLO DE ACESSO (LOGIN + NÍVEIS 1, 2 E 3 + NOTIFICAÇÕES) ==================== -->
+  <script>
+    (function () {
+      let isChangePasswordMode = false;
+
+      function getConfiguredAdmins() {
+        return (appState.elements || []).filter(
+          (el) => Number(el.level) === 1 && String(el.email || '').trim().length > 0
+        );
+      }
+
+      function showLoginError(msg) {
+        const el = document.getElementById('loginErrorText');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+
+      function clearLoginError() {
+        const el = document.getElementById('loginErrorText');
+        if (!el) return;
+        el.textContent = '';
+        el.classList.add('hidden');
+      }
+
+      function showChgPassError(msg, isSuccess = false) {
+        const el = document.getElementById('chgPassErrorText');
+        if (!el) return;
+        el.textContent = msg;
+        el.className = isSuccess
+          ? 'text-xs text-emerald-300 bg-emerald-950/50 border border-emerald-700/60 rounded-xl px-3 py-2'
+          : 'text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-xl px-3 py-2';
+        el.classList.remove('hidden');
+      }
+
+      function clearChgPassError() {
+        const el = document.getElementById('chgPassErrorText');
+        if (!el) return;
+        el.textContent = '';
+        el.classList.add('hidden');
+      }
+
+      function setChangePasswordMode(active) {
+        isChangePasswordMode = Boolean(active);
+        const loginForm = document.getElementById('loginForm');
+        const chgBox = document.getElementById('changePasswordBox');
+        const subtitle = document.getElementById('loginSubtitle');
+        clearLoginError();
+        clearChgPassError();
+        if (isChangePasswordMode) {
+          if (loginForm) loginForm.classList.add('hidden');
+          if (chgBox) {
+            chgBox.classList.remove('hidden');
+            const loginEmail = document.getElementById('loginEmailInput')?.value || '';
+            const chgEmail = document.getElementById('chgPassEmailInput');
+            if (chgEmail && loginEmail) chgEmail.value = loginEmail;
+            if (document.getElementById('chgPassCurrentInput')) document.getElementById('chgPassCurrentInput').value = '';
+            if (document.getElementById('chgPassNewInput')) document.getElementById('chgPassNewInput').value = '';
+            if (document.getElementById('chgPassConfirmInput')) document.getElementById('chgPassConfirmInput').value = '';
+          }
+          if (subtitle) subtitle.textContent = 'Alterar a sua palavra-passe de acesso';
         } else {
-          openScriptSyncModal();
-          showSyncToast('Configure o URL e a APP_SECRET no Sync Drive para aceder aos dados.');
+          if (chgBox) chgBox.classList.add('hidden');
+          if (loginForm) loginForm.classList.remove('hidden');
+          if (subtitle) subtitle.textContent = 'Introduza o seu email registado pelo Administrador';
+          resetFirstLoginPrompt();
         }
       }
 
-      function safeInitAppsScriptSyncUI() {
-        try {
-          initAppsScriptSyncUI();
-        } catch (err) {
-          console.error('[Turnos EP] Erro em initAppsScriptSyncUI:', err);
-          showSyncToast('Aviso Sync Drive: ' + (err && err.message ? err.message : err));
+      function resetFirstLoginPrompt() {
+        pendingFirstLoginElId = null;
+        const lbl = document.getElementById('loginPasswordLabel');
+        const confWrap = document.getElementById('loginConfirmPasswordWrap');
+        const confInp = document.getElementById('loginConfirmPasswordInput');
+        const btn = document.getElementById('btnDoLogin');
+        if (lbl) lbl.textContent = 'Palavra-passe';
+        if (confWrap) confWrap.classList.add('hidden');
+        if (confInp) confInp.value = '';
+        if (btn) btn.textContent = 'Entrar';
+      }
+
+      function populateFirstAdminSetupBox() {
+        const box = document.getElementById('firstAdminSetupBox');
+        const selWrap = document.getElementById('firstAdminElementSelectWrap');
+        const sel = document.getElementById('firstAdminElementSelect');
+        const nameWrap = document.getElementById('firstAdminNameWrap');
+        if (!box || !sel) return;
+
+        const candidates = (appState.elements || []).filter((el) => !isElementGuest(el));
+        if (candidates.length > 0) {
+          if (selWrap) selWrap.classList.remove('hidden');
+          if (nameWrap) nameWrap.classList.add('hidden');
+          sel.innerHTML = candidates.map((el) =>
+            `<option value="${el.id}">${el.scaleNum ? `[${el.scaleNum}] ` : ''}${el.name} (${el.category || 'Elemento'})</option>`
+          ).join('');
+          const firstCand = candidates[0];
+          const emailInp = document.getElementById('firstAdminEmailInput');
+          if (emailInp && firstCand && firstCand.email && !emailInp.value) {
+            emailInp.value = firstCand.email;
+          }
+        } else {
+          if (selWrap) selWrap.classList.add('hidden');
+          if (nameWrap) nameWrap.classList.remove('hidden');
+        }
+        box.classList.remove('hidden');
+      }
+
+      function refreshLoginUI() {
+        const overlay = document.getElementById('loginOverlay');
+        const admins = getConfiguredAdmins();
+        const hasAnyAdminInElements = (appState.elements || []).some((el) => Number(el.level) === 1);
+
+        if (!currentUser) {
+          if (overlay) overlay.classList.remove('hidden');
+          if (!isChangePasswordMode && (admins.length === 0 || !hasAnyAdminInElements)) {
+            populateFirstAdminSetupBox();
+          } else {
+            document.getElementById('firstAdminSetupBox')?.classList.add('hidden');
+          }
+        } else {
+          if (overlay) overlay.classList.add('hidden');
+        }
+        refreshLoggedInUserUI();
+      }
+
+      function applyUserAppearanceIfAvailable(el) {
+        if (!el) return;
+        if (el.customShifts && typeof el.customShifts === 'object') {
+          appState.shifts = enforceCoreShiftDefaults(el.customShifts);
+        }
+        if (el.customAppBgColor) {
+          appState.appBgColor = el.customAppBgColor;
+          applyAppBackgroundColor(appState.appBgColor);
         }
       }
 
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', safeInitAppsScriptSyncUI);
-      } else {
-        safeInitAppsScriptSyncUI();
+      function refreshLoggedInUserUI() {
+        const lbl = document.getElementById('drawerUserLabel');
+        const lvlEl = document.getElementById('drawerUserLevel');
+        const btnBackup = document.querySelector('[data-nav="backup"]');
+        const btnSync = document.getElementById('btnOpenScriptSync');
+        const btnEl = document.querySelector('[data-nav="elements"]');
+        const btnSch = document.querySelector('[data-nav="schedule"]');
+        const btnSwp = document.querySelector('[data-nav="swaps"]');
+        const btnQuickEl = document.getElementById('btnQuickElements');
+        const btnQuickSch = document.getElementById('btnQuickSchedule');
+        const btnQuickSwp = document.getElementById('btnQuickSwaps');
+        const swapFilterWrap = document.getElementById('swapFilterWrapper');
+
+        if (!currentUser) {
+          if (lbl) lbl.textContent = 'Sem sessão';
+          if (lvlEl) lvlEl.textContent = '';
+          return;
+        }
+
+        const el = getElementById(currentUser.id);
+        const displayName = el ? getFirstAndLastName(el.name) : currentUser.email;
+        const lvl = Number(currentUser.level || 2);
+        const lvlText = lvl === 1
+          ? 'Nível 1 • Administrador'
+          : (lvl === 3 ? 'Nível 3 • Convidado (Só Leitura)' : 'Nível 2 • Utilizador');
+
+        if (lbl) lbl.textContent = `${displayName} (${currentUser.email})`;
+        if (lvlEl) lvlEl.textContent = lvlText;
+
+        const isLvl1 = lvl === 1;
+        const isLvl3 = lvl === 3;
+
+        if (btnBackup) btnBackup.classList.toggle('hidden', !isLvl1);
+        if (btnSync) btnSync.classList.toggle('hidden', isLvl3);
+        if (btnEl) btnEl.classList.toggle('hidden', isLvl3);
+        if (btnSch) btnSch.classList.toggle('hidden', isLvl3);
+        if (btnSwp) btnSwp.classList.toggle('hidden', isLvl3);
+        if (btnQuickEl) btnQuickEl.classList.toggle('hidden', isLvl3);
+        if (btnQuickSch) btnQuickSch.classList.toggle('hidden', isLvl3);
+        if (btnQuickSwp) btnQuickSwp.classList.toggle('hidden', isLvl3);
+        if (swapFilterWrap) swapFilterWrap.classList.toggle('hidden', isLvl3);
+
+        updateNotificationsBadge(false);
       }
+
+      function completeLoginForElement(el) {
+        const lvl = Number(el.level || 2);
+        applyUserAppearanceIfAvailable(el);
+        saveSession({
+          id: Number(el.id),
+          email: String(el.email || '').trim().toLowerCase(),
+          level: lvl
+        });
+        resetFirstLoginPrompt();
+        clearLoginError();
+
+        if (lvl === 3) {
+          const guestPrefId = el.guestPreferredElementId ? Number(el.guestPreferredElementId) : null;
+          if (guestPrefId && getElementById(guestPrefId)) {
+            appState.selectedElement = guestPrefId;
+            appState.preferredElementId = guestPrefId;
+            appState.displayMode = 'individual';
+          } else {
+            appState.preferredElementId = null;
+            const ordered = getHeaderOrderedElements();
+            appState.selectedElement = ordered.length > 0 ? ordered[0].id : null;
+          }
+          appState.focusedDate = formatDateISO(new Date());
+          saveState(false, true);
+        } else if (lvl === 2) {
+          const myId = Number(el.id);
+          appState.preferredElementId = myId;
+          appState.selectedElement = elementHasScheduleOrShifts(myId) ? myId : null;
+          appState.displayMode = 'individual';
+          appState.focusedDate = formatDateISO(new Date());
+          saveState(false, true);
+        } else if (lvl === 1) {
+          const myId = Number(el.id);
+          appState.preferredElementId = myId;
+          appState.selectedElement = elementHasScheduleOrShifts(myId) ? myId : null;
+          appState.displayMode = 'individual';
+          appState.focusedDate = formatDateISO(new Date());
+          saveState(false, true);
+        }
+
+        refreshLoginUI();
+        syncControlsUI();
+        renderActiveView();
+        showToast(`Bem-vindo(a), ${getFirstAndLastName(el.name)}!`);
+        if (typeof pullFromAppsScript === 'function') {
+          pullFromAppsScript(true);
+        }
+      }
+
+      function handleLoginSubmit() {
+        clearLoginError();
+        const emailInp = document.getElementById('loginEmailInput');
+        const passInp = document.getElementById('loginPasswordInput');
+        const confInp = document.getElementById('loginConfirmPasswordInput');
+
+        const email = (emailInp?.value || '').trim().toLowerCase();
+        const pass = passInp?.value || '';
+
+        if (!email) {
+          showLoginError('Introduza o seu email.');
+          return;
+        }
+
+        const matched = (appState.elements || []).find(
+          (el) => String(el.email || '').trim().toLowerCase() === email
+        );
+
+        if (!matched) {
+          showLoginError('Email não registado. Contacte o Administrador.');
+          return;
+        }
+
+        const hasStoredPass = Boolean(String(matched.password || '').trim().length > 0);
+
+        if (!hasStoredPass) {
+          const confWrap = document.getElementById('loginConfirmPasswordWrap');
+          const lbl = document.getElementById('loginPasswordLabel');
+          const btn = document.getElementById('btnDoLogin');
+
+          if (!pendingFirstLoginElId || Number(pendingFirstLoginElId) !== Number(matched.id)) {
+            pendingFirstLoginElId = Number(matched.id);
+            if (lbl) lbl.textContent = 'Definir 1.ª Palavra-passe (mín. 4 caracteres)';
+            if (confWrap) confWrap.classList.remove('hidden');
+            if (btn) btn.textContent = 'Guardar Palavra-passe e Entrar';
+            showLoginError('1.ª entrada: defina e confirme a sua palavra-passe para continuar.');
+            passInp?.focus();
+            return;
+          }
+
+          const confPass = confInp?.value || '';
+          if (pass.length < 4) {
+            showLoginError('A palavra-passe deve ter pelo menos 4 caracteres.');
+            return;
+          }
+          if (pass !== confPass) {
+            showLoginError('As palavras-passe não coincidem.');
+            return;
+          }
+
+          matched.password = pass;
+          saveState(true);
+          if (typeof pushToAppsScript === 'function') {
+            pushToAppsScript('saveAll', true);
+          }
+          completeLoginForElement(matched);
+          return;
+        }
+
+        if (!pass) {
+          showLoginError('Introduza a sua palavra-passe.');
+          return;
+        }
+
+        if (String(matched.password) !== pass) {
+          showLoginError('Palavra-passe incorreta.');
+          return;
+        }
+
+        completeLoginForElement(matched);
+      }
+
+      function handleChangePasswordSubmit() {
+        clearChgPassError();
+        const emailInp = document.getElementById('chgPassEmailInput');
+        const curInp = document.getElementById('chgPassCurrentInput');
+        const newInp = document.getElementById('chgPassNewInput');
+        const confInp = document.getElementById('chgPassConfirmInput');
+
+        const email = (emailInp?.value || '').trim().toLowerCase();
+        const curPass = curInp?.value || '';
+        const newPass = newInp?.value || '';
+        const confPass = confInp?.value || '';
+
+        if (!email) {
+          showChgPassError('Introduza o seu email.');
+          return;
+        }
+
+        const matched = (appState.elements || []).find(
+          (el) => String(el.email || '').trim().toLowerCase() === email
+        );
+
+        if (!matched) {
+          showChgPassError('Email não registado. Contacte o Administrador.');
+          return;
+        }
+
+        const storedPass = String(matched.password || '').trim();
+        if (storedPass) {
+          if (!curPass) {
+            showChgPassError('Introduza a palavra-passe atual.');
+            return;
+          }
+          if (storedPass !== curPass) {
+            showChgPassError('A palavra-passe atual está incorreta.');
+            return;
+          }
+        }
+
+        if (newPass.length < 4) {
+          showChgPassError('A nova palavra-passe deve ter pelo menos 4 caracteres.');
+          return;
+        }
+
+        if (newPass !== confPass) {
+          showChgPassError('A confirmação da nova palavra-passe não coincide.');
+          return;
+        }
+
+        matched.password = newPass;
+        saveState(true);
+        if (typeof pushToAppsScript === 'function') {
+          pushToAppsScript('saveAll', true);
+        }
+
+        const loginEmailInp = document.getElementById('loginEmailInput');
+        const loginPassInp = document.getElementById('loginPasswordInput');
+        if (loginEmailInp) loginEmailInp.value = email;
+        if (loginPassInp) loginPassInp.value = '';
+
+        setChangePasswordMode(false);
+        showLoginError('Palavra-passe alterada com sucesso! Introduza a nova palavra-passe para entrar.');
+        loginPassInp?.focus();
+      }
+
+      function handleSaveFirstAdmin() {
+        const errEl = document.getElementById('firstAdminErrorText');
+        const showErr = (m) => {
+          if (!errEl) return;
+          errEl.textContent = m;
+          errEl.classList.remove('hidden');
+        };
+        if (errEl) errEl.classList.add('hidden');
+
+        const sel = document.getElementById('firstAdminElementSelect');
+        const nameInp = document.getElementById('firstAdminNameInput');
+        const emailInp = document.getElementById('firstAdminEmailInput');
+        const passInp = document.getElementById('firstAdminPassInput');
+        const confInp = document.getElementById('firstAdminPassConfirmInput');
+
+        const email = (emailInp?.value || '').trim().toLowerCase();
+        const pass = passInp?.value || '';
+        const conf = confInp?.value || '';
+
+        if (!email) {
+          showErr('Introduza o email do Administrador.');
+          return;
+        }
+        if (pass.length < 4) {
+          showErr('A 1.ª palavra-passe deve ter pelo menos 4 caracteres.');
+          return;
+        }
+        if (pass !== conf) {
+          showErr('As palavras-passe não coincidem.');
+          return;
+        }
+
+        const candidates = (appState.elements || []).filter((el) => !isElementGuest(el));
+        let adminEl = null;
+
+        if (candidates.length > 0 && sel && sel.value) {
+          adminEl = getElementById(Number(sel.value));
+        }
+
+        if (adminEl) {
+          adminEl.email = email;
+          adminEl.level = 1;
+          adminEl.password = pass;
+        } else {
+          const adminName = (nameInp?.value || '').trim() || 'Administrador';
+          adminEl = {
+            id: appState.nextElementId++,
+            name: adminName,
+            category: 'Guarda',
+            scaleNum: '',
+            scaleName: '',
+            srh: '',
+            email,
+            level: 1,
+            password: pass
+          };
+          appState.elements.push(adminEl);
+        }
+
+        saveState(true);
+        if (typeof pushToAppsScript === 'function') {
+          pushToAppsScript('saveAll', true);
+        }
+        completeLoginForElement(adminEl);
+      }
+
+      function logoutCurrentUser() {
+        saveSession(null);
+        if (document.getElementById('loginEmailInput')) document.getElementById('loginEmailInput').value = '';
+        if (document.getElementById('loginPasswordInput')) document.getElementById('loginPasswordInput').value = '';
+        setChangePasswordMode(false);
+        if (typeof closeDrawer === 'function') closeDrawer();
+        refreshLoginUI();
+        showToast('Sessão terminada.');
+      }
+
+      function switchUser() {
+        saveSession(null);
+        if (document.getElementById('loginEmailInput')) document.getElementById('loginEmailInput').value = '';
+        if (document.getElementById('loginPasswordInput')) document.getElementById('loginPasswordInput').value = '';
+        setChangePasswordMode(false);
+        if (typeof closeDrawer === 'function') closeDrawer();
+        refreshLoginUI();
+        setTimeout(() => {
+          document.getElementById('loginEmailInput')?.focus();
+        }, 60);
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        const storedSess = loadSession();
+        if (storedSess && storedSess.id) {
+          const found = getElementById(storedSess.id);
+          if (found) {
+            currentUser = {
+              id: Number(found.id),
+              email: String(found.email || storedSess.email || '').trim().toLowerCase(),
+              level: Number(found.level || storedSess.level || 2)
+            };
+            applyUserAppearanceIfAvailable(found);
+          } else {
+            saveSession(null);
+          }
+        }
+
+        refreshLoginUI();
+
+        document.getElementById('btnDoLogin')?.addEventListener('click', handleLoginSubmit);
+        document.getElementById('loginForm')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          handleLoginSubmit();
+        });
+        document.getElementById('btnToggleChangePassword')?.addEventListener('click', () => {
+          setChangePasswordMode(true);
+        });
+        document.getElementById('btnCancelChangePassword')?.addEventListener('click', () => {
+          setChangePasswordMode(false);
+        });
+        document.getElementById('btnSubmitChangePassword')?.addEventListener('click', handleChangePasswordSubmit);
+        document.getElementById('changePasswordBox')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          handleChangePasswordSubmit();
+        });
+        document.getElementById('loginEmailInput')?.addEventListener('input', () => {
+          resetFirstLoginPrompt();
+          clearLoginError();
+        });
+        document.getElementById('btnSaveFirstAdmin')?.addEventListener('click', handleSaveFirstAdmin);
+        document.getElementById('btnLogout')?.addEventListener('click', logoutCurrentUser);
+        document.getElementById('btnSwitchUser')?.addEventListener('click', switchUser);
+
+        document.getElementById('btnOpenNotifications')?.addEventListener('click', openNotificationsModal);
+        document.getElementById('btnCloseNotificationsModal')?.addEventListener('click', () => {
+          document.getElementById('notificationsModal')?.classList.add('hidden');
+        });
+
+        const btnApp = document.getElementById('btnSwapFilterApproved');
+        const btnPen = document.getElementById('btnSwapFilterPending');
+        const syncSwapVisButtons = () => {
+          const act = 'px-2 py-1 text-[11px] font-bold rounded-md bg-emerald-600 text-white shadow-xs transition';
+          const pendAct = 'px-2 py-1 text-[11px] font-bold rounded-md bg-orange-500 text-slate-950 shadow-xs transition';
+          const inact = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
+          if (btnApp) btnApp.className = swapVisibilityMode === 'approved' ? act : inact;
+          if (btnPen) btnPen.className = swapVisibilityMode === 'all_with_pending' ? pendAct : inact;
+        };
+        syncSwapVisButtons();
+
+        btnApp?.addEventListener('click', () => {
+          swapVisibilityMode = 'approved';
+          syncSwapVisButtons();
+          renderActiveView();
+        });
+        btnPen?.addEventListener('click', () => {
+          swapVisibilityMode = 'all_with_pending';
+          syncSwapVisButtons();
+          renderActiveView();
+        });
+      });
     })();
   </script>
 </body>
