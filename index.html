@@ -596,11 +596,20 @@
           <input type="hidden" id="editElementId" value="" />
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nível de Acesso</label>
+              <select id="elInputLevel" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-medium">
+                <option value="2">Nível 2 — Utilizador</option>
+                <option value="1">Nível 1 — Administrador</option>
+                <option value="3">Nível 3 — Convidado (Só Leitura)</option>
+              </select>
+            </div>
+
+            <div id="elInputNameWrap">
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nome *</label>
               <input id="elInputName" type="text" placeholder="Ex.: João Carlos Silva" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
-            <div>
+            <div id="elInputCategoryWrap">
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Categoria</label>
               <select id="elInputCategory" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-medium">
                 <option value="Guarda">Guarda</option>
@@ -609,32 +618,32 @@
                 <option value="Chefe Principal">Chefe Principal</option>
                 <option value="Comissário">Comissário</option>
                 <option value="Guarda Instruendo">Guarda Instruendo</option>
+                <option value="Convidado">Convidado</option>
               </select>
             </div>
-            <div>
+            <div id="elInputScaleNumWrap">
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nr. Escala *</label>
               <input id="elInputScaleNum" type="text" placeholder="Ex.: 1042" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
-            <div>
+            <div id="elInputScaleNameWrap">
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nome Escala</label>
               <input id="elInputScaleName" type="text" placeholder="Ex.: Roque" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
-            <div class="sm:col-span-2">
+            <div id="elInputSRHWrap" class="sm:col-span-2">
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">SRH</label>
               <input id="elInputSRH" type="text" placeholder="Ex.: 123456" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
-            <div>
+
+            <div class="sm:col-span-2">
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Email / Utilizador</label>
               <input id="elInputEmail" type="email" placeholder="Ex.: elemento@ep.pt" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nível de Acesso</label>
-              <select id="elInputLevel" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-medium">
-                <option value="2">Nível 2 — Utilizador</option>
-                <option value="1">Nível 1 — Administrador</option>
-                <option value="3">Nível 3 — Convidado (Só Leitura)</option>
-              </select>
+
+            <div id="elInputObservationsWrap" class="sm:col-span-2 hidden">
+              <label for="elInputObservations" class="block text-[11px] font-semibold text-purple-300 mb-1">Observações</label>
+              <input id="elInputObservations" type="text" placeholder="Ex.: Familiar / Chefia / Referência do convidado" class="w-full bg-slate-900 border border-purple-500/50 rounded-xl px-3 py-2 text-slate-100" />
             </div>
+
             <div id="elInputGuestPreferredWrap" class="sm:col-span-2 hidden">
               <label for="elInputGuestPreferred" class="block text-[11px] font-semibold text-purple-300 mb-1">Elemento Preferencial deste Convidado (Opcional)</label>
               <select id="elInputGuestPreferred" class="w-full bg-slate-900 border border-purple-500/50 rounded-xl px-3 py-2 text-slate-100 font-medium">
@@ -642,19 +651,12 @@
               </select>
               <p class="text-[10px] text-slate-400 mt-1">Se definido, este Convidado só verá a escala, cores e siglas deste elemento.</p>
             </div>
+
             <div class="sm:col-span-2">
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe (deixe vazio para o utilizador definir na 1.ª entrada)</label>
               <input id="elInputPassword" type="text" placeholder="Vazio = pedir nova palavra-passe na 1.ª entrada" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
           </div>
-
-          <label class="flex items-center gap-2.5 bg-slate-900/80 border border-slate-700/80 rounded-xl px-3 py-2 cursor-pointer select-none">
-            <input id="elInputPreferred" type="checkbox" class="w-4 h-4 rounded accent-amber-400 cursor-pointer" />
-            <div>
-              <div class="text-xs font-bold text-amber-300">Elemento Preferencial (ao abrir a app)</div>
-              <div class="text-[10px] text-slate-400">Só pode haver um. Abre sempre no modo Individual neste elemento.</div>
-            </div>
-          </label>
 
           <button id="btnSaveElement" type="button" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold transition shadow">
             Guardar Elemento
@@ -711,6 +713,16 @@
       </div>
 
       <div class="p-4 overflow-y-auto space-y-4 text-xs sm:text-sm">
+        <!-- Procura rápida no Menu Escala -->
+        <div class="bg-slate-800/70 border border-indigo-500/40 rounded-2xl p-3">
+          <div class="relative flex items-center gap-1.5">
+            <input id="scheduleSearchInput" type="search" placeholder="🔎 Procurar elemento por Nome, Nr. Escala, Nome Escala ou SRH..."
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500" />
+            <button id="btnClearScheduleSearch" type="button" title="Limpar pesquisa"
+              class="hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-300 shrink-0">✕</button>
+          </div>
+        </div>
+
         <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5 space-y-3">
           <div id="scheduleEditBanner" class="hidden flex items-center justify-between bg-indigo-500/15 border border-indigo-400/40 rounded-xl px-3 py-1.5">
             <span id="scheduleEditTitle" class="text-[11px] font-bold text-indigo-300 uppercase tracking-wider">A editar escala atribuída</span>
@@ -1164,6 +1176,7 @@
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginElId = null;
     let lastNotifCount = 0;
+    let userManuallySelectedElement = false;
 
     function isAdmin() {
       return Boolean(currentUser && Number(currentUser.level) === 1);
@@ -1354,6 +1367,9 @@
           appState.appBgColor = (prefEl && prefEl.customAppBgColor) ? prefEl.customAppBgColor : '#020617';
         } else {
           appState.preferredElementId = null;
+          if (!userManuallySelectedElement) {
+            appState.selectedElement = null;
+          }
           if (btnModeElTr) btnModeElTr.classList.remove('hidden');
           if (btnModeAll) btnModeAll.classList.remove('hidden');
           // Sem Elemento Preferencial: assume cores e siglas por defeito
@@ -1379,10 +1395,10 @@
         appState.preferredElementId = uid;
         const userHasSchedule = elementHasScheduleOrShifts(uid);
         if (!userHasSchedule) {
-          if (!appState.selectedElement || !elementHasScheduleOrShifts(appState.selectedElement) || isElementHiddenFromOthers(getElementById(appState.selectedElement))) {
+          if (!userManuallySelectedElement || !appState.selectedElement || !elementHasScheduleOrShifts(appState.selectedElement) || isElementHiddenFromOthers(getElementById(appState.selectedElement))) {
             appState.selectedElement = null;
           }
-        } else if (!appState.selectedElement || !getElementById(appState.selectedElement) || isElementHiddenFromOthers(getElementById(appState.selectedElement))) {
+        } else if (!userManuallySelectedElement || !appState.selectedElement || !getElementById(appState.selectedElement) || isElementHiddenFromOthers(getElementById(appState.selectedElement))) {
           appState.selectedElement = uid;
         }
         if (!admin) {
@@ -1591,6 +1607,7 @@
         saveSession({ id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) });
       }
 
+      userManuallySelectedElement = false;
       const loggedUid = Number(el.id);
       if (Number(el.level || 2) !== 3) {
         appState.preferredElementId = loggedUid;
@@ -3893,11 +3910,11 @@
       document.getElementById('elInputScaleName').value = '';
       document.getElementById('elInputSRH').value = '';
       if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = '';
+      if (document.getElementById('elInputObservations')) document.getElementById('elInputObservations').value = '';
       if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = '2';
       if (document.getElementById('elInputGuestPreferred')) document.getElementById('elInputGuestPreferred').value = '';
       if (typeof toggleGuestPreferredFieldUI === 'function') toggleGuestPreferredFieldUI();
       if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = '';
-      document.getElementById('elInputPreferred').checked = false;
       const elevSel = document.getElementById('adminElementElevatorSelect');
       if (elevSel) elevSel.value = '';
     }
@@ -3913,11 +3930,23 @@
 
     function toggleGuestPreferredFieldUI() {
       const lvl = Number(document.getElementById('elInputLevel')?.value || 2);
-      const wrap = document.getElementById('elInputGuestPreferredWrap');
-      if (wrap) wrap.classList.toggle('hidden', lvl !== 3);
-      if (lvl === 3) {
+      const isLvl3 = lvl === 3;
+
+      document.getElementById('elInputGuestPreferredWrap')?.classList.toggle('hidden', !isLvl3);
+      document.getElementById('elInputObservationsWrap')?.classList.toggle('hidden', !isLvl3);
+
+      ['elInputNameWrap', 'elInputCategoryWrap', 'elInputScaleNumWrap', 'elInputScaleNameWrap', 'elInputSRHWrap'].forEach((id) => {
+        document.getElementById(id)?.classList.toggle('hidden', isLvl3);
+      });
+
+      if (isLvl3) {
+        const catSel = document.getElementById('elInputCategory');
+        if (catSel) catSel.value = 'Convidado';
         const curVal = document.getElementById('elInputGuestPreferred')?.value || '';
         populateGuestPreferredDropdown(curVal);
+      } else {
+        const catSel = document.getElementById('elInputCategory');
+        if (catSel && catSel.value === 'Convidado') catSel.value = 'Guarda';
       }
     }
 
@@ -3938,8 +3967,12 @@
       const el = getElementById(elId);
       if (!el) return;
       document.getElementById('editElementId').value = String(el.id);
-      document.getElementById('elementFormTitle').textContent = `Editar Elemento: ${el.name}`;
+      document.getElementById('elementFormTitle').textContent = `Editar Elemento: ${el.name || el.email || ''}`;
       document.getElementById('btnCancelEditElement').classList.remove('hidden');
+
+      if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = String(el.level || 2);
+      toggleGuestPreferredFieldUI();
+
       document.getElementById('elInputName').value = el.name || '';
       const catSelect = document.getElementById('elInputCategory');
       if (el.category && !Array.from(catSelect.options).some((o) => o.value === el.category)) {
@@ -3948,18 +3981,16 @@
         opt.textContent = el.category;
         catSelect.appendChild(opt);
       }
-      catSelect.value = el.category || 'Guarda';
+      catSelect.value = Number(el.level) === 3 ? 'Convidado' : (el.category || 'Guarda');
       document.getElementById('elInputScaleNum').value = el.scaleNum || '';
       document.getElementById('elInputScaleName').value = el.scaleName || '';
       document.getElementById('elInputSRH').value = el.srh || '';
       if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
-      if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = String(el.level || 2);
-      toggleGuestPreferredFieldUI();
+      if (document.getElementById('elInputObservations')) document.getElementById('elInputObservations').value = el.observations || '';
       if (Number(el.level) === 3) {
         populateGuestPreferredDropdown(el.guestPreferredElementId || '');
       }
       if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = el.password || '';
-      document.getElementById('elInputPreferred').checked = Number(appState.preferredElementId) === Number(el.id);
       const elevSel = document.getElementById('adminElementElevatorSelect');
       if (elevSel && Array.from(elevSel.options).some((o) => String(o.value) === String(el.id))) {
         elevSel.value = String(el.id);
@@ -3969,11 +4000,13 @@
       if (modalScrollBody) {
         modalScrollBody.scrollTo({ top: 0, behavior: 'smooth' });
       }
-      const nameInput = document.getElementById('elInputName');
-      if (nameInput) {
+      const focusTarget = Number(el.level) === 3
+        ? document.getElementById('elInputEmail')
+        : document.getElementById('elInputName');
+      if (focusTarget) {
         setTimeout(() => {
-          nameInput.focus();
-          nameInput.select();
+          focusTarget.focus();
+          focusTarget.select();
         }, 60);
       }
     }
@@ -4143,7 +4176,7 @@
       const sortedElements = getSortedElements().filter((el) => {
         if (!admin && isElementHiddenFromOthers(el)) return false;
         if (!searchQuery) return true;
-        const haystack = `${el.name || ''} ${el.scaleNum || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''} ${admin ? (el.email || '') : ''}`.toLowerCase();
+        const haystack = `${el.name || ''} ${el.scaleNum || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''} ${el.observations || ''} ${admin ? (el.email || '') : ''}`.toLowerCase();
         return haystack.includes(searchQuery);
       });
       countLbl.textContent = sortedElements.length;
@@ -4169,17 +4202,16 @@
         return `
           <div class="bg-slate-800/80 border ${isPref ? 'border-amber-400/70' : (lvlNum === 3 ? 'border-purple-500/40' : 'border-slate-700')} rounded-xl p-3 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-              ${admin && lvlNum !== 3 ? `<input type="checkbox" data-id="${el.id}" ${isPref ? 'checked' : ''} title="Elemento preferencial ao abrir a app" class="chk-pref-el w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" />` : ''}
               <div class="min-w-0">
                 <div class="font-bold text-white text-xs sm:text-sm truncate flex items-center gap-1.5">
                   <span class="truncate">${el.name}</span>
-                  ${isPref ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">Preferencial</span>' : ''}
                   ${lvlNum === 3 ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/40 shrink-0">Convidado</span>' : ''}
                 </div>
                 <div class="text-[11px] text-slate-300 mt-0.5">
-                  Categoria: <span class="text-slate-100 font-medium">${el.category || '—'}</span> •
-                  Nr. Escala: <span class="text-emerald-300 font-bold">${el.scaleNum || '—'}</span>${el.scaleName ? ` • Nome Escala: <span class="text-amber-200 font-semibold">${el.scaleName}</span>` : ''} •
-                  SRH: <span class="text-slate-100 font-medium">${el.srh || '—'}</span>
+                  ${lvlNum === 3
+                    ? `Categoria: <span class="text-purple-300 font-medium">Convidado</span>${el.observations ? ` • Obs.: <span class="text-slate-100">${el.observations}</span>` : ''}`
+                    : `Categoria: <span class="text-slate-100 font-medium">${el.category || '—'}</span> • Nr. Escala: <span class="text-emerald-300 font-bold">${el.scaleNum || '—'}</span>${el.scaleName ? ` • Nome Escala: <span class="text-amber-200 font-semibold">${el.scaleName}</span>` : ''} • SRH: <span class="text-slate-100 font-medium">${el.srh || '—'}</span>`
+                  }
                 </div>
                 ${admin ? `
                   <div class="text-[10px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -4200,12 +4232,6 @@
           </div>
         `;
       }).join('');
-
-      list.querySelectorAll('.chk-pref-el').forEach((chk) => {
-        chk.addEventListener('change', () => {
-          setPreferredElement(Number(chk.dataset.id));
-        });
-      });
 
       list.querySelectorAll('.btn-edit-el').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -4245,54 +4271,46 @@
       });
     }
 
-    function commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred = false, email = '', level = 2, password = '', guestPreferredElementId = null) {
-      let savedId = null;
+    function commitSaveElement(editId, name, category, scaleNum, scaleName, srh, email = '', level = 2, password = '', guestPreferredElementId = null, observations = '') {
       const cleanLevel = [1, 2, 3].includes(Number(level)) ? Number(level) : 2;
       const cleanGuestPref = cleanLevel === 3 && guestPreferredElementId ? Number(guestPreferredElementId) : null;
+      const finalCategory = cleanLevel === 3 ? 'Convidado' : category;
+      const finalScaleNum = cleanLevel === 3 ? '' : scaleNum;
+      const finalScaleName = cleanLevel === 3 ? '' : scaleName;
+      const finalSRH = cleanLevel === 3 ? '' : srh;
+      const finalName = cleanLevel === 3 ? (observations || email || 'Convidado') : name;
+
       if (editId) {
         const el = getElementById(editId);
         if (el) {
-          el.name = name;
-          el.category = category;
-          el.scaleNum = scaleNum;
-          el.scaleName = scaleName;
-          el.srh = srh;
+          el.name = finalName;
+          el.category = finalCategory;
+          el.scaleNum = finalScaleNum;
+          el.scaleName = finalScaleName;
+          el.srh = finalSRH;
           el.email = email;
+          el.observations = cleanLevel === 3 ? observations : '';
           el.level = cleanLevel;
           el.guestPreferredElementId = cleanGuestPref;
           el.password = password;
-          savedId = Number(el.id);
         }
         showToast('Elemento atualizado.');
       } else {
         const newEl = {
           id: appState.nextElementId++,
-          name,
-          category,
-          scaleNum,
-          scaleName,
-          srh,
+          name: finalName,
+          category: finalCategory,
+          scaleNum: finalScaleNum,
+          scaleName: finalScaleName,
+          srh: finalSRH,
           email,
+          observations: cleanLevel === 3 ? observations : '',
           level: cleanLevel,
           guestPreferredElementId: cleanGuestPref,
           password
         };
         appState.elements.push(newEl);
-        savedId = Number(newEl.id);
-        if (!appState.selectedElement) {
-          appState.selectedElement = newEl.id;
-        }
         showToast('Elemento adicionado.');
-      }
-
-      if (savedId !== null) {
-        if (isPreferred) {
-          appState.preferredElementId = savedId;
-          appState.selectedElement = savedId;
-          appState.displayMode = 'individual';
-        } else if (Number(appState.preferredElementId) === savedId) {
-          appState.preferredElementId = null;
-        }
       }
 
       saveState();
@@ -4304,18 +4322,25 @@
 
     function saveElementFromForm() {
       const editId = document.getElementById('editElementId').value;
-      const name = document.getElementById('elInputName').value.trim();
-      const category = document.getElementById('elInputCategory').value;
-      const scaleNum = document.getElementById('elInputScaleNum').value.trim();
-      const scaleName = document.getElementById('elInputScaleName').value.trim();
-      const srh = document.getElementById('elInputSRH').value.trim();
-      const email = (document.getElementById('elInputEmail')?.value || '').trim().toLowerCase();
       const level = Number(document.getElementById('elInputLevel')?.value || 2);
-      const guestPreferredElementId = level === 3 ? (Number(document.getElementById('elInputGuestPreferred')?.value) || null) : null;
-      const password = (document.getElementById('elInputPassword')?.value || '').trim();
-      const isPreferred = document.getElementById('elInputPreferred').checked;
+      const isLvl3 = level === 3;
 
-      if (!name) {
+      const name = document.getElementById('elInputName').value.trim();
+      const category = isLvl3 ? 'Convidado' : document.getElementById('elInputCategory').value;
+      const scaleNum = isLvl3 ? '' : document.getElementById('elInputScaleNum').value.trim();
+      const scaleName = isLvl3 ? '' : document.getElementById('elInputScaleName').value.trim();
+      const srh = isLvl3 ? '' : document.getElementById('elInputSRH').value.trim();
+      const email = (document.getElementById('elInputEmail')?.value || '').trim().toLowerCase();
+      const observations = isLvl3 ? (document.getElementById('elInputObservations')?.value || '').trim() : '';
+      const guestPreferredElementId = isLvl3 ? (Number(document.getElementById('elInputGuestPreferred')?.value) || null) : null;
+      const password = (document.getElementById('elInputPassword')?.value || '').trim();
+
+      if (isLvl3) {
+        if (!email) {
+          showToast('Introduza o Email / Utilizador do Convidado.');
+          return;
+        }
+      } else if (!name) {
         showToast('Introduza o Nome do elemento.');
         return;
       }
@@ -4330,7 +4355,7 @@
         }
       }
 
-      if (scaleNum) {
+      if (!isLvl3 && scaleNum) {
         const duplicateEl = appState.elements.find(
           (el) => String(el.scaleNum || '').trim() === scaleNum && String(el.id) !== String(editId)
         );
@@ -4364,7 +4389,7 @@
                     }
                   }
                   duplicateEl.scaleNum = newOtherScaleNum || '';
-                  commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred, email, level, password, guestPreferredElementId);
+                  commitSaveElement(editId, name, category, scaleNum, scaleName, srh, email, level, password, guestPreferredElementId, observations);
                   return true;
                 }
               }
@@ -4374,7 +4399,7 @@
         }
       }
 
-      commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred, email, level, password, guestPreferredElementId);
+      commitSaveElement(editId, name, category, scaleNum, scaleName, srh, email, level, password, guestPreferredElementId, observations);
     }
 
     function exportElementsOnlyJSON() {
@@ -4706,6 +4731,12 @@
 
       document.getElementById('editScheduleId').value = String(sch.id);
       const sel = document.getElementById('scheduleElementSelect');
+      if (!Array.from(sel.options).some((o) => Number(o.value) === Number(sch.elementId))) {
+        const schSearch = document.getElementById('scheduleSearchInput');
+        if (schSearch) schSearch.value = '';
+        document.getElementById('btnClearScheduleSearch')?.classList.add('hidden');
+        populateScheduleElementDropdown('');
+      }
       if (Array.from(sel.options).some((o) => Number(o.value) === Number(sch.elementId))) {
         sel.value = String(sch.elementId);
       }
@@ -4733,6 +4764,57 @@
       if (modalBody) modalBody.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    function populateScheduleElementDropdown(searchQuery = '') {
+      const sel = document.getElementById('scheduleElementSelect');
+      if (!sel) return;
+
+      const allElements = getAllOrderedElements();
+
+      if (!isAdmin() && getCurrentUserId()) {
+        const uid = String(getCurrentUserId());
+        sel.innerHTML = allElements.map((el) =>
+          `<option value="${el.id}">${el.scaleNum ? `[${el.scaleNum}] ` : ''}${getFirstAndLastName(el.name)}${el.category ? ` — ${el.category}` : ''}</option>`
+        ).join('');
+        sel.value = uid;
+        sel.disabled = true;
+        updateScheduleApplyButtonState();
+        return;
+      }
+
+      const prevVal = sel.value;
+      const q = String(searchQuery || '').trim().toLowerCase();
+      const filtered = q
+        ? allElements.filter((el) => {
+            const hay = `${el.name || ''} ${el.scaleNum || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''}`.toLowerCase();
+            return hay.includes(q);
+          })
+        : allElements;
+
+      sel.disabled = false;
+
+      if (filtered.length === 0) {
+        sel.innerHTML = `<option value="">-- Nenhum elemento encontrado --</option>`;
+        sel.value = '';
+      } else {
+        const placeholder = q
+          ? `-- Selecione o Elemento (${filtered.length} encontrado${filtered.length > 1 ? 's' : ''}) --`
+          : `-- Selecione o Elemento --`;
+        sel.innerHTML = `<option value="">${placeholder}</option>` + filtered.map((el) =>
+          `<option value="${el.id}">${el.scaleNum ? `[${el.scaleNum}] ` : ''}${getFirstAndLastName(el.name)}${el.category ? ` — ${el.category}` : ''}</option>`
+        ).join('');
+
+        if (q && filtered.length === 1) {
+          sel.value = String(filtered[0].id);
+        } else if (prevVal && filtered.some((el) => String(el.id) === prevVal)) {
+          sel.value = prevVal;
+        } else {
+          sel.value = '';
+        }
+      }
+
+      updateScheduleApplyButtonState();
+    }
+
     function openScheduleModal() {
       if (isGuest()) {
         showToast('Modo só de leitura (Convidado — Nível 3).');
@@ -4750,18 +4832,19 @@
       syncScheduleFilterBarUI();
 
       syncScheduleCycleDropdown('');
-      const sel = document.getElementById('scheduleElementSelect');
-      sel.innerHTML = `<option value="">-- Selecione o Elemento --</option>` + getAllOrderedElements().map((el) =>
-        `<option value="${el.id}">${el.scaleNum ? `[${el.scaleNum}] ` : ''}${getFirstAndLastName(el.name)}${el.category ? ` — ${el.category}` : ''}</option>`
-      ).join('');
-      sel.disabled = false;
-      sel.value = '';
+      const schSearch = document.getElementById('scheduleSearchInput');
+      if (schSearch) schSearch.value = '';
+      document.getElementById('btnClearScheduleSearch')?.classList.add('hidden');
+      populateScheduleElementDropdown('');
 
       resetScheduleForm();
       if (!isAdmin() && getCurrentUserId()) {
         const uid = getCurrentUserId();
-        sel.value = String(uid);
-        sel.disabled = true;
+        const sel = document.getElementById('scheduleElementSelect');
+        if (sel) {
+          sel.value = String(uid);
+          sel.disabled = true;
+        }
         scheduleFilterElementId = uid;
         scheduleFilterMode = 'individual';
         syncScheduleFilterBarUI();
@@ -4778,14 +4861,26 @@
 
     function renderAssignedSchedulesList() {
       const container = document.getElementById('assignedSchedulesList');
-      const filteredSchedules = scheduleFilterMode === 'individual' && scheduleFilterElementId
+      const baseFiltered = scheduleFilterMode === 'individual' && scheduleFilterElementId
         ? appState.schedules.filter((s) => Number(s.elementId) === Number(scheduleFilterElementId))
         : appState.schedules;
 
+      const schQuery = (document.getElementById('scheduleSearchInput')?.value || '').trim().toLowerCase();
+      const filteredSchedules = schQuery
+        ? baseFiltered.filter((s) => {
+            const el = getElementById(s.elementId);
+            if (!el) return false;
+            const hay = `${el.name || ''} ${el.scaleNum || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''}`.toLowerCase();
+            return hay.includes(schQuery);
+          })
+        : baseFiltered;
+
       if (filteredSchedules.length === 0) {
-        const emptyMsg = scheduleFilterMode === 'individual'
-          ? 'Nenhuma escala atribuída para este elemento.'
-          : 'Nenhuma escala atribuída. Selecione um elemento acima e aplique entre Data Inicial e Data Final.';
+        const emptyMsg = schQuery
+          ? `Nenhuma escala encontrada para "${schQuery}".`
+          : (scheduleFilterMode === 'individual'
+            ? 'Nenhuma escala atribuída para este elemento.'
+            : 'Nenhuma escala atribuída. Selecione um elemento acima e aplique entre Data Inicial e Data Final.');
         container.innerHTML = `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-3 text-center">${emptyMsg}</p>`;
         return;
       }
@@ -6823,7 +6918,7 @@
         </div>
 
         <div class="bg-slate-800/80 border border-emerald-500/40 rounded-2xl p-3.5 space-y-2.5">
-          <h4 class="font-bold text-emerald-300 text-xs uppercase tracking-wider">+ Criar Novo Turno</h4>
+          <h4 class="font-bold text-emerald-300 text-xs uppercase tracking-wider">+ Criar Novo Turno/Evento/Ação</h4>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nome do Turno *</label>
@@ -7394,7 +7489,9 @@
       });
 
       document.getElementById('elementSelect').addEventListener('change', (e) => {
-        appState.selectedElement = Number(e.target.value);
+        const chosenId = e.target.value ? Number(e.target.value) : null;
+        appState.selectedElement = chosenId;
+        userManuallySelectedElement = Boolean(chosenId);
         saveState(false, true);
         syncControlsUI();
         renderActiveView();
@@ -7442,8 +7539,18 @@
       });
 
       const jumpToToday = () => {
+        const uid = getCurrentUserId();
+        const currentUserHasSchedule = isGuest()
+          ? Boolean(getGuestPreferredElementId() && elementHasScheduleOrShifts(getGuestPreferredElementId()))
+          : Boolean(uid && elementHasScheduleOrShifts(uid));
+
+        if (!currentUserHasSchedule && !userManuallySelectedElement) {
+          appState.selectedElement = null;
+        }
+
         appState.focusedDate = formatDateISO(new Date());
         saveState(false, true);
+        syncControlsUI();
         renderActiveView();
         closeDrawer();
       };
@@ -7484,9 +7591,7 @@
           const action = btn.dataset.nav;
           closeDrawer();
           if (action === 'today') {
-            appState.focusedDate = formatDateISO(new Date());
-            saveState(false, true);
-            renderActiveView();
+            jumpToToday();
           } else if (action === 'elements') {
             openElementsModal();
           } else if (action === 'schedule') {
@@ -7622,6 +7727,23 @@
       document.getElementById('scheduleStartDate').addEventListener('change', updateScheduleApplyButtonState);
       document.getElementById('scheduleEndDate').addEventListener('change', updateScheduleApplyButtonState);
       document.getElementById('scheduleStartCycleSelect').addEventListener('change', updateScheduleApplyButtonState);
+
+      document.getElementById('scheduleSearchInput')?.addEventListener('input', (e) => {
+        const query = e.target.value;
+        document.getElementById('btnClearScheduleSearch')?.classList.toggle('hidden', !query.trim());
+        populateScheduleElementDropdown(query);
+        renderAssignedSchedulesList();
+      });
+      document.getElementById('btnClearScheduleSearch')?.addEventListener('click', () => {
+        const inp = document.getElementById('scheduleSearchInput');
+        if (inp) {
+          inp.value = '';
+          inp.focus();
+        }
+        document.getElementById('btnClearScheduleSearch')?.classList.add('hidden');
+        populateScheduleElementDropdown('');
+        renderAssignedSchedulesList();
+      });
 
       document.getElementById('scheduleFilterElementSelect').addEventListener('change', (e) => {
         scheduleFilterElementId = Number(e.target.value);
@@ -7866,6 +7988,7 @@
         if (typeof flushPendingAppsScriptSync === 'function') {
           try { flushPendingAppsScriptSync(); } catch (e) {}
         }
+        userManuallySelectedElement = false;
         appState.selectedElement = null;
         appState.preferredElementId = null;
         saveSession(null);
@@ -8391,11 +8514,11 @@
 
         return {
           ...basePick,
-          focusedDate: normLocal.focusedDate || basePick.focusedDate,
-          viewMode: normLocal.viewMode || basePick.viewMode,
-          displayMode: normLocal.displayMode || basePick.displayMode,
-          selectedElement: normLocal.selectedElement || basePick.selectedElement,
-          preferredElementId: normLocal.preferredElementId !== undefined ? normLocal.preferredElementId : basePick.preferredElementId,
+          focusedDate: normLocal.focusedDate || formatDateISO(new Date()),
+          viewMode: normLocal.viewMode || 'month',
+          displayMode: normLocal.displayMode || 'individual',
+          selectedElement: normLocal.selectedElement ?? null,
+          preferredElementId: normLocal.preferredElementId ?? null,
           t1Minus1: Boolean(normLocal.t1Minus1),
           appBgColor: normLocal.appBgColor || basePick.appBgColor,
           elements: Array.isArray(normRemote.elements) && normRemote.elements.length > 0
