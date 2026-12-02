@@ -23,6 +23,22 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    button, input, select, textarea, a {
+      touch-action: manipulation;
+    }
+
+    #loginOverlay, #loginOverlay * {
+      -webkit-user-select: auto;
+      user-select: auto;
+    }
+
+    #loginOverlay button {
+      cursor: pointer;
+      pointer-events: auto;
+      position: relative;
+      z-index: 2;
+    }
+
     html, body {
       height: 100%;
       height: 100dvh;
@@ -246,11 +262,11 @@
 
         <p id="loginErrorText" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-xl px-3 py-2"></p>
 
-        <button id="btnDoLogin" type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm shadow transition">
+        <button id="btnDoLogin" type="button" onclick="if(typeof window.handleLoginSubmit==='function'){window.handleLoginSubmit();}else{var e=document.getElementById('loginErrorText');if(e){e.textContent='A carregar script de login...';e.classList.remove('hidden');}}" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-95 text-white font-extrabold text-sm shadow transition">
           Entrar
         </button>
 
-        <button id="btnToggleChangePassword" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs border border-slate-700 transition">
+        <button id="btnToggleChangePassword" type="button" onclick="if(typeof window.setChangePasswordMode==='function')window.setChangePasswordMode(true);" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-300 font-bold text-xs border border-slate-700 transition">
           🔑 Alterar palavra-passe
         </button>
 
@@ -300,11 +316,11 @@
 
         <p id="chgPassErrorText" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-xl px-3 py-2"></p>
 
-        <button id="btnSubmitChangePassword" type="submit" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow transition">
+        <button id="btnSubmitChangePassword" type="button" onclick="if(typeof window.handleChangePasswordSubmit==='function')window.handleChangePasswordSubmit();" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-extrabold text-sm shadow transition">
           Guardar Nova Palavra-passe
         </button>
 
-        <button id="btnCancelChangePassword" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 transition">
+        <button id="btnCancelChangePassword" type="button" onclick="if(typeof window.setChangePasswordMode==='function')window.setChangePasswordMode(false);" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-bold text-xs border border-slate-700 transition">
           ← Voltar ao Login
         </button>
       </form>
@@ -346,7 +362,7 @@
 
         <p id="firstAdminErrorText" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-xl px-3 py-2"></p>
 
-        <button id="btnSaveFirstAdmin" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow transition">
+        <button id="btnSaveFirstAdmin" type="button" onclick="if(typeof window.handleSaveFirstAdmin==='function')window.handleSaveFirstAdmin();" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-extrabold text-xs shadow transition">
           Guardar 1.ª Palavra-passe e Entrar (Admin)
         </button>
       </div>
@@ -6751,8 +6767,1080 @@
         const cfg = getShiftConfig(key);
         const isCore = CORE_SHIFT_KEYS.includes(key);
         const baseCfg = isCore ? DEFAULT_SHIFTS[key] : cfg;
-        const safeLabel = String(baseCfg.label || '').replace(/"/g, '&quot;');\n        const safeHours = String(baseCfg.hours || '').replace(/"/g, '&quot;');
-        const safeCode = String(cfg.code || '').replace(/"/g, '&quot;');\n\n        return `\n          <div class="shift-row-card bg-slate-800/80 border border-slate-700 rounded-2xl p-3 space-y-2.5" data-key="${key}">\n            <div class="flex items-center justify-between gap-2">\n              <div class="flex items-center gap-2 min-w-0">\n                <span class="shift-preview-badge inline-flex items-center justify-center font-extrabold rounded-md text-xs px-2.5 py-1 shrink-0"\n                  style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}</span>\n                <span class="text-[11px] font-bold uppercase tracking-wider ${isCore ? 'text-slate-400' : 'text-emerald-300'} truncate">\n                  ${isCore ? `Turno Base (${key})` : 'Turno Personalizado'}\n                </span>\n              </div>\n              ${!isCore ? `\n                <button type="button" data-key="${key}" title="Apagar turno"\n                  class="btn-delete-shift-type px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/60 text-rose-300 font-bold text-xs shrink-0 transition">\n                  🗑️ Apagar\n                </button>\n              ` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-700 text-slate-300 shrink-0">🔒 Fixo</span>`}\n            </div>\n\n            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">\n              <div>\n                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Nome do Turno${isCore ? ' (fixo)' : ''}</label>\n                <input type="text" data-key="${key}" value="${safeLabel}" ${isCore ? 'disabled' : ''} placeholder="Ex.: 1.º Turno / Reforço"\n                  class="shift-label-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-60 disabled:cursor-not-allowed" />\n              </div>\n              <div>\n                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Horário${isCore ? ' (fixo)' : ''}</label>\n                <input type="text" data-key="${key}" value="${safeHours}" ${isCore ? 'disabled' : ''} placeholder="Ex.: 08:00 - 16:00"\n                  class="shift-hours-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-60 disabled:cursor-not-allowed" />\n              </div>\n            </div>\n\n            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">\n              <label class="flex items-center gap-1.5 text-xs text-slate-300">\n                <span>Sigla:</span>\n                <input type="text" maxlength="6" data-key="${key}" value="${safeCode}"\n                  class="shift-code-input w-16 bg-slate-900 border border-slate-700 rounded-xl px-2 py-1 text-center font-extrabold text-white" />\n              </label>\n\n              <div class="flex items-center gap-3">\n                <label class="flex items-center gap-1.5 text-xs text-slate-300">\n                  <span>Fundo:</span>\n                  <input type="color" data-key="${key}" value="${cfg.bg}"\n                    class="shift-bg-input w-8 h-8 rounded-lg bg-transparent border border-slate-600 cursor-pointer" />\n                </label>\n                <label class="flex items-center gap-1.5 text-xs text-slate-300">\n                  <span>Texto:</span>\n                  <input type="color" data-key="${key}" value="${cfg.text}"\n                    class="shift-text-input w-8 h-8 rounded-lg bg-transparent border border-slate-600 cursor-pointer" />\n                </label>\n              </div>\n            </div>\n          </div>\n        `;\n      }).join('');\n\n      const curAppBg = appState.appBgColor || '#020617';\n\n      body.innerHTML = `\n        <div class="bg-slate-800/80 border border-sky-500/40 rounded-2xl p-3.5 space-y-2.5">\n          <div class="flex items-center justify-between gap-2">\n            <div>\n              <h4 class="font-bold text-sky-300 text-xs uppercase tracking-wider">Cor de Fundo da Aplicação</h4>\n              <p class="text-[11px] text-slate-400">Padrão: Preto. Se escolher fundo claro, o texto sem cor definida passa a preto automaticamente.</p>\n            </div>\n            <div class="flex items-center gap-2 shrink-0">\n              <button type="button" id="btnResetAppBgBlack" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-slate-200">\n                Preto\n              </button>\n              <input type="color" id="appBgColorInput" value="${curAppBg}"\n                class="w-9 h-9 rounded-xl bg-transparent border border-slate-600 cursor-pointer" />\n            </div>\n          </div>\n        </div>\n\n        <div class="bg-slate-800/80 border border-emerald-500/40 rounded-2xl p-3.5 space-y-2.5">\n          <h4 class="font-bold text-emerald-300 text-xs uppercase tracking-wider">+ Criar Novo Turno/Evento/Ação</h4>\n          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">\n            <div>\n              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nome do Turno *</label>\n              <input id="newShiftLabelInput" type="text" placeholder="Ex.: Reforço / Diligência / Férias" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 text-xs" />\n            </div>\n            <div>\n              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Horário (opcional)</label>\n              <input id="newShiftHoursInput" type="text" placeholder="Ex.: 09:00 - 17:00" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 text-xs" />\n            </div>\n          </div>\n          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">\n            <label class="flex items-center gap-1.5 text-xs text-slate-300">\n              <span>Sigla *:</span>\n              <input id="newShiftCodeInput" type="text" maxlength="6" placeholder="Ex.: REF" class="w-20 bg-slate-900 border border-slate-700 rounded-xl px-2 py-1 text-center font-extrabold text-white uppercase" />\n            </label>\n            <div class="flex items-center gap-3">\n              <label class="flex items-center gap-1 text-xs text-slate-300">\n                <span>Fundo:</span>\n                <input id="newShiftBgInput" type="color" value="#6d28d9" class="w-8 h-8 rounded-lg bg-transparent border border-slate-600 cursor-pointer" />\n              </label>\n              <label class="flex items-center gap-1 text-xs text-slate-300">\n                <span>Texto:</span>\n                <input id="newShiftTextInput" type="color" value="#ffffff" class="w-8 h-8 rounded-lg bg-transparent border border-slate-600 cursor-pointer" />\n              </label>\n            </div>\n            <button id="btnAddNewShiftType" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow transition">\n              + Adicionar Turno\n            </button>\n          </div>\n        </div>\n\n        <div class="space-y-2.5">\n          <h4 class="font-bold text-slate-300 text-xs uppercase tracking-wider">Turnos Existentes (Editar / Apagar)</h4>\n          ${existingRowsHtml}\n        </div>\n      `;\n\n      const appBgInp = document.getElementById('appBgColorInput');\n      if (appBgInp) {\n        appBgInp.addEventListener('input', () => {\n          applyAppBackgroundColor(appBgInp.value);\n        });\n      }\n      const btnResetBg = document.getElementById('btnResetAppBgBlack');\n      if (btnResetBg && appBgInp) {\n        btnResetBg.addEventListener('click', () => {\n          appBgInp.value = '#020617';\n          applyAppBackgroundColor('#020617');\n        });\n      }\n\n      body.querySelectorAll('.shift-row-card').forEach((card) => {\n        const preview = card.querySelector('.shift-preview-badge');\n        const codeInp = card.querySelector('.shift-code-input');\n        const bgInp = card.querySelector('.shift-bg-input');\n        const txtInp = card.querySelector('.shift-text-input');\n        const syncPreview = () => {\n          if (!preview) return;\n          preview.textContent = (codeInp.value.trim() || card.dataset.key).toUpperCase();\n          preview.style.backgroundColor = bgInp.value;\n          preview.style.color = txtInp.value;\n        };\n        codeInp.addEventListener('input', syncPreview);\n        bgInp.addEventListener('input', syncPreview);\n        txtInp.addEventListener('input', syncPreview);\n      });\n\n      document.getElementById('btnAddNewShiftType').addEventListener('click', () => {\n        const label = document.getElementById('newShiftLabelInput').value.trim();\n        const hours = document.getElementById('newShiftHoursInput').value.trim();\n        const code = document.getElementById('newShiftCodeInput').value.trim().toUpperCase();\n        const bg = document.getElementById('newShiftBgInput').value;\n        const text = document.getElementById('newShiftTextInput').value;\n\n        if (!label || !code) {\n          showToast('Preencha o Nome e a Sigla do novo turno.');\n          return;\n        }\n\n        const existingKey = getAllShiftKeys().find(\n          (k) => k.toUpperCase() === code || (appState.shifts[k] && appState.shifts[k].code.toUpperCase() === code)\n        );\n        if (existingKey) {\n          showToast(`Já existe um turno com a sigla "${code}".`);\n          return;\n        }\n\n        appState.shifts[code] = {\n          code,\n          label,\n          hours,\n          bg,\n          text\n        };\n        saveCurrentUserAppearance();\n        syncControlsUI();\n        openCustomizeModal();\n        showToast(`Turno "${code}" (${label}) criado! Disponível em Trocas Normais e no clique prolongado.`);\n      });\n\n      body.querySelectorAll('.btn-delete-shift-type').forEach((btn) => {\n        btn.addEventListener('click', () => {\n          const key = btn.dataset.key;\n          const cfg = getShiftConfig(key);\n          openConfirmDialog(\n            'Apagar Turno',\n            `Deseja mesmo apagar o turno "${cfg.code}" (${cfg.label})? Este turno será também retirado do calendário onde tiver sido aplicado.`,\n            () => {\n              removeShiftFromCalendarAndState(key);\n            }\n          );\n        });\n      });\n\n      document.getElementById('customizeModal').classList.remove('hidden');\n    }\n\n    function closeCustomizeModal() {\n      applyAppBackgroundColor(appState.appBgColor || '#020617');\n      document.getElementById('customizeModal').classList.add('hidden');\n    }\n\n    function saveShiftColors() {\n      const body = document.getElementById('customizeModalBody');\n      const appBgInp = document.getElementById('appBgColorInput');\n      if (appBgInp && appBgInp.value) {\n        appState.appBgColor = appBgInp.value;\n        applyAppBackgroundColor(appState.appBgColor);\n      }\n      body.querySelectorAll('.shift-code-input').forEach((inp) => {\n        const key = inp.dataset.key;\n        if (!appState.shifts[key]) return;\n        const val = inp.value.trim().toUpperCase();\n        if (val) appState.shifts[key].code = val;\n      });\n      body.querySelectorAll('.shift-label-input').forEach((inp) => {\n        const key = inp.dataset.key;\n        if (!appState.shifts[key] || CORE_SHIFT_KEYS.includes(key)) return;\n        const val = inp.value.trim();\n        if (val) appState.shifts[key].label = val;\n      });\n      body.querySelectorAll('.shift-hours-input').forEach((inp) => {\n        const key = inp.dataset.key;\n        if (!appState.shifts[key] || CORE_SHIFT_KEYS.includes(key)) return;\n        appState.shifts[key].hours = inp.value.trim();\n      });\n      body.querySelectorAll('.shift-bg-input').forEach((inp) => {\n        const key = inp.dataset.key;\n        if (!appState.shifts[key]) return;\n        appState.shifts[key].bg = inp.value;\n      });\n      body.querySelectorAll('.shift-text-input').forEach((inp) => {\n        const key = inp.dataset.key;\n        if (!appState.shifts[key]) return;\n        appState.shifts[key].text = inp.value;\n      });\n      saveCurrentUserAppearance();\n      syncControlsUI();\n      renderActiveView();\n      closeCustomizeModal();\n      showToast('Personalização individual guardada.');\n    }\n\n    /* ==================== BACKUP & IMPORTAÇÃO COMPLETA ==================== */\n\n    function exportBackupJSON() {\n      const dataStr = JSON.stringify(appState, null, 2);\n      const blob = new Blob([dataStr], { type: 'application/json' });\n      const url = URL.createObjectURL(blob);\n      const a = document.createElement('a');\n      a.href = url;\n      a.download = `backup_completo_turnos_ep_${formatDateISO(new Date())}.json`;\n      document.body.appendChild(a);\n      a.click();\n      document.body.removeChild(a);\n      URL.revokeObjectURL(url);\n      showToast('Backup completo exportado com sucesso!');\n    }\n\n    function openShareFallbackModal(reasonText) {\n      const reasonEl = document.getElementById('shareFallbackReason');\n      if (reasonEl) {\n        reasonEl.textContent = reasonText || 'Este navegador bloqueia a partilha direta de ficheiros. Use uma das opções abaixo:';\n      }\n      document.getElementById('shareBackupFallbackModal').classList.remove('hidden');\n    }\n\n    function closeShareFallbackModal() {\n      document.getElementById('shareBackupFallbackModal').classList.add('hidden');\n    }\n\n    async function shareBackupToDriveJSON() {\n      const baseName = `backup_completo_turnos_ep_${formatDateISO(new Date())}`;\n      const dataStr = JSON.stringify(appState, null, 2);\n\n      const txtFile = new File([dataStr], `${baseName}.txt`, { type: 'text/plain' });\n      const jsonFile = new File([dataStr], `${baseName}.json`, { type: 'application/json' });\n\n      let reason = 'Este navegador não disponibiliza a partilha nativa de ficheiros (comum no PC ou em alguns navegadores móveis).';\n\n      if (typeof navigator.share === 'function') {\n        const candidates = [txtFile, jsonFile];\n        let triedAny = false;\n\n        for (const candidate of candidates) {\n          const canCheck = typeof navigator.canShare === 'function';\n          const allowed = canCheck ? navigator.canShare({ files: [candidate] }) : true;\n          if (!allowed) continue;\n\n          triedAny = true;\n          try {\n            await navigator.share({\n              title: 'Backup Turnos EP',\n              files: [candidate]\n            });\n            showToast('Backup partilhado com sucesso!');\n            return;\n          } catch (err) {\n            if (err && err.name === 'AbortError') return;\n            reason = `O navegador recusou a partilha direta (${err && err.name ? err.name : 'erro'}). Escolha uma opção abaixo:`;\n          }\n        }\n\n        if (!triedAny) {\n          reason = 'Este navegador não permite partilhar ficheiros .json/.txt diretamente (no telemóvel, abra no Google Chrome ou use as opções abaixo):';\n        }\n      }\n\n      openShareFallbackModal(reason);\n    }\n\n    function importBackupJSON(file) {\n      const reader = new FileReader();\n      reader.onload = (e) => {\n        try {\n          const parsed = JSON.parse(e.target.result);\n          if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.elements)) {\n            showToast('Ficheiro de backup completo inválido.');\n            return;\n          }\n          const prevSnap = snapshotCalendarDiffState(appState);\n          appState = {\n            ...createInitialState(),\n            ...parsed,\n            appBgColor: parsed.appBgColor || '#020617',\n            t1Minus1: Boolean(parsed.t1Minus1),\n            shifts: { ...DEFAULT_SHIFTS, ...(parsed.shifts || {}) }\n          };\n          saveState();\n          syncControlsUI();\n          applyCalendarUpdateAfterDiff(prevSnap);\n          showToast('Backup completo restaurado com sucesso!');\n        } catch (err) {\n          showToast('Erro ao ler ficheiro JSON.');\n        }\n      };\n      reader.readAsText(file);\n    }\n\n    /* ==================== CONTRASTE DE FUNDO GERAL ==================== */\n\n    function isHexColorLight(hex) {\n      if (!hex || typeof hex !== 'string') return false;\n      const clean = hex.replace('#', '').trim();\n      if (clean.length !== 6 && clean.length !== 3) return false;\n      const full = clean.length === 3\n        ? clean.split('').map((c) => c + c).join('')\n        : clean;\n      const r = parseInt(full.slice(0, 2), 16);\n      const g = parseInt(full.slice(2, 4), 16);\n      const b = parseInt(full.slice(4, 6), 16);\n      if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;\n      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;\n      return luminance > 0.58;\n    }\n\n    function applyAppBackgroundColor(hexColor) {\n      const color = hexColor || '#020617';\n      document.documentElement.style.setProperty('--app-bg', color);\n      if (isHexColorLight(color)) {\n        document.body.classList.add('light-theme');\n      } else {\n        document.body.classList.remove('light-theme');\n      }\n    }\n\n    /* ==================== SINCRONIZAÇÃO DE INTERFACE ==================== */\n\n    function syncControlsUI() {\n      applyAppBackgroundColor(appState.appBgColor || '#020617');\n\n      const btnT1M1 = document.getElementById('btnToggleT1Minus1');\n      if (btnT1M1) {\n        if (appState.t1Minus1) {\n          btnT1M1.className = 'px-2 py-1 text-[11px] font-extrabold rounded-lg border border-amber-400 bg-amber-500 text-slate-950 shadow-xs transition active:scale-95 shrink-0';\n          btnT1M1.title = 'T1-1 ATIVO: 1.º Turno (T1) colocado no dia anterior para todos os elementos. Clique para repor.';\n        } else {\n          btnT1M1.className = 'px-2 py-1 text-[11px] font-extrabold rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:text-white transition active:scale-95 shrink-0';\n          btnT1M1.title = 'T1-1 DESATIVADO: Clique para colocar o 1.º Turno (T1) no dia anterior para todos os elementos.';\n        }\n      }\n\n      const elSelect = document.getElementById('elementSelect');\n      const orderedHeaderElements = getHeaderOrderedElements();\n      if (orderedHeaderElements.length === 0) {\n        elSelect.innerHTML = `<option value="">Sem elementos c/ escala</option>`;\n        elSelect.disabled = true;\n        appState.selectedElement = null;\n        document.getElementById('subHeaderInfo').textContent = `${appState.elements.length} registado(s) • 0 com escala`;\n      } else {\n        elSelect.disabled = false;\n        const validSelected = appState.selectedElement && orderedHeaderElements.some((e) => Number(e.id) === Number(appState.selectedElement))\n          ? getElementById(appState.selectedElement)\n          : null;\n\n        if (!validSelected) {\n          appState.selectedElement = null;\n          elSelect.innerHTML = `<option value="">-- Escolher elemento --</option>` + orderedHeaderElements.map((el) =>\n            `<option value="${el.id}">${formatElementShortLabel(el)}</option>`\n          ).join('');\n          elSelect.value = '';\n          document.getElementById('subHeaderInfo').textContent = `${orderedHeaderElements.length} elemento(s) c/ escala • Sem escala própria`;\n        } else {\n          elSelect.innerHTML = orderedHeaderElements.map((el) =>\n            `<option value="${el.id}">${formatElementShortLabel(el)}</option>`\n          ).join('');\n          elSelect.value = String(validSelected.id);\n          document.getElementById('subHeaderInfo').textContent = `${orderedHeaderElements.length} elemento(s) • ${getFirstAndLastName(validSelected.name)}`;\n        }\n      }\n\n      const btnInd = document.getElementById('btnModeIndividual');\n      const btnElTr = document.getElementById('btnModeElTrocas');\n      const btnAll = document.getElementById('btnModeAll');\n\n      const activeModeClass = 'px-2 py-1 text-[11px] font-bold rounded-md bg-sky-600 text-white shadow-xs transition';\n      const inactiveModeClass = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';\n\n      btnInd.className = appState.displayMode === 'individual' ? activeModeClass : inactiveModeClass;\n      btnElTr.className = appState.displayMode === 'el_trocas' ? activeModeClass : inactiveModeClass;\n      btnAll.className = appState.displayMode === 'all' ? activeModeClass : inactiveModeClass;\n\n      const views = [\n        { id: 'btnViewMonth', mode: 'month' },\n        { id: 'btnViewWeek', mode: 'week' },\n        { id: 'btnViewDay', mode: 'day' }\n      ];\n      views.forEach((v) => {\n        const b = document.getElementById(v.id);\n        if (appState.viewMode === v.mode) {\n          b.className = 'px-2 py-1 text-[11px] font-bold rounded-md bg-slate-600 text-white shadow-xs transition';\n        } else {\n          b.className = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';\n        }\n      });\n    }\n\n    function renderActiveView() {\n      const mView = document.getElementById('monthContinuousView');\n      const wView = document.getElementById('weekViewContainer');\n      const dView = document.getElementById('dayViewContainer');\n\n      mView.classList.add('hidden');\n      wView.classList.add('hidden');\n      dView.classList.add('hidden');\n\n      if (appState.viewMode === 'month') {\n        mView.classList.remove('hidden');\n        initContinuousMonths(appState.focusedDate);\n      } else if (appState.viewMode === 'week') {\n        wView.classList.remove('hidden');\n        initContinuousWeeks(appState.focusedDate);\n      } else {\n        dView.classList.remove('hidden');\n        initContinuousDays(appState.focusedDate);\n      }\n    }\n\n    /* ==================== DRAWER, TOAST & DIÁLOGOS ==================== */\n\n    function openDrawer() {\n      document.getElementById('drawerBackdrop').classList.remove('hidden');\n      document.getElementById('sideDrawer').classList.remove('-translate-x-full');\n    }\n\n    function closeDrawer() {\n      document.getElementById('drawerBackdrop').classList.add('hidden');\n      document.getElementById('sideDrawer').classList.add('-translate-x-full');\n    }\n\n    function openBackupModal() {\n      if (!isAdmin()) {\n        showToast('Backup reservado ao Administrador (Nível 1).');\n        return;\n      }\n      document.getElementById('backupModal').classList.remove('hidden');\n    }\n\n    function closeBackupModal() {\n      document.getElementById('backupModal').classList.add('hidden');\n    }\n\n    let toastTimer = null;\n    window.showToast = function (msg) {\n      try {\n        const t = document.getElementById('toastMessage') || document.getElementById('syncToast');\n        if (!t) return;\n        t.textContent = msg;\n        t.classList.remove('hidden');\n        clearTimeout(toastTimer);\n        toastTimer = setTimeout(() => t.classList.add('hidden'), 5000);\n      } catch (e) {}\n    };\n    function showToast(msg) {\n      return window.showToast(msg);\n    }\n\n    function openConfirmDialog(title, text, onConfirm) {\n      document.getElementById('confirmTitle').textContent = title;\n      document.getElementById('confirmText').textContent = text;\n      confirmCallback = onConfirm;\n      document.getElementById('confirmDialog').classList.remove('hidden');\n    }\n\n    function closeConfirmDialog() {\n      document.getElementById('confirmDialog').classList.add('hidden');\n      confirmCallback = null;\n    }\n\n    /* ==================== INICIALIZAÇÃO DE EVENTOS ==================== */\n\n    document.addEventListener('DOMContentLoaded', () => {\n      try {\n        const savedSess = loadSession();\n        if (savedSess && savedSess.id && elementHasScheduleOrShifts(savedSess.id)) {\n          appState.selectedElement = Number(savedSess.id);\n        } else {\n          appState.selectedElement = null;\n        }\n        appState.displayMode = 'individual';\n        appState.viewMode = 'month';\n        appState.focusedDate = formatDateISO(new Date());\n      } catch (err) {\n        console.error('[Turnos EP] Erro ao preparar estado inicial:', err);\n      }\n      try { saveState(true); } catch (err) { console.warn('[Turnos EP] saveState startup:', err); }\n      try { syncControlsUI(); } catch (err) { console.error('[Turnos EP] syncControlsUI startup:', err); }\n      try { renderActiveView(); } catch (err) { console.error('[Turnos EP] renderActiveView startup:', err); }\n\n      const scrollContainer = document.getElementById('calendarScrollContainer');\n\n      function updateFocusedDateFromScroll() {\n        if (isProgrammaticScroll) return;\n        const loginEl = document.getElementById('loginOverlay');\n        if (loginEl && !loginEl.classList.contains('hidden')) return;\n        const containerRect = scrollContainer.getBoundingClientRect();\n        const anchorY = containerRect.top + 36;\n\n        if (appState.viewMode === 'month') {\n          const blocks = document.querySelectorAll('#monthContinuousView .month-block');\n          let activeBlock = null;\n          for (const blk of blocks) {\n            const rect = blk.getBoundingClientRect();\n            if (rect.top <= anchorY && rect.bottom > anchorY) {\n              activeBlock = blk;\n              break;\n            }\n          }\n          if (!activeBlock && blocks.length > 0) {\n            let bestDist = Infinity;\n            blocks.forEach((blk) => {\n              const dist = Math.abs(blk.getBoundingClientRect().top - anchorY);\n              if (dist < bestDist) {\n                bestDist = dist;\n                activeBlock = blk;\n              }\n            });\n          }\n          if (activeBlock) {\n            const y = Number(activeBlock.dataset.year);\n            const m = Number(activeBlock.dataset.month);\n            const curFocused = parseDateISO(appState.focusedDate || formatDateISO(new Date()));\n            const daysInTargetMonth = new Date(y, m + 1, 0).getDate();\n            const safeDay = Math.min(curFocused.getDate(), daysInTargetMonth);\n            const newISO = `${y}-${String(m + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;\n            if (appState.focusedDate !== newISO) {\n              appState.focusedDate = newISO;\n              saveState(false, true);\n            }\n          }\n        } else if (appState.viewMode === 'week') {\n          const blocks = document.querySelectorAll('#weekViewContainer .week-block');\n          let activeBlock = null;\n          for (const blk of blocks) {\n            const rect = blk.getBoundingClientRect();\n            if (rect.top <= anchorY && rect.bottom > anchorY) {\n              activeBlock = blk;\n              break;\n            }\n          }\n          if (!activeBlock && blocks.length > 0) {\n            let bestDist = Infinity;\n            blocks.forEach((blk) => {\n              const dist = Math.abs(blk.getBoundingClientRect().top - anchorY);\n              if (dist < bestDist) {\n                bestDist = dist;\n                activeBlock = blk;\n              }\n            });\n          }\n          if (activeBlock && activeBlock.dataset.monday) {\n            const mondayISO = activeBlock.dataset.monday;\n            const sundayISO = addDaysISO(mondayISO, 6);\n            const curISO = appState.focusedDate || formatDateISO(new Date());\n            const newISO = (curISO >= mondayISO && curISO <= sundayISO) ? curISO : mondayISO;\n            if (appState.focusedDate !== newISO) {\n              appState.focusedDate = newISO;\n              saveState(false, true);\n            }\n          }\n        } else if (appState.viewMode === 'day') {\n          const blocks = document.querySelectorAll('#dayViewContainer .day-block');\n          let activeBlock = null;\n          for (const blk of blocks) {\n            const rect = blk.getBoundingClientRect();\n            if (rect.top <= anchorY && rect.bottom > anchorY) {\n              activeBlock = blk;\n              break;\n            }\n          }\n          if (!activeBlock && blocks.length > 0) {\n            let bestDist = Infinity;\n            blocks.forEach((blk) => {\n              const dist = Math.abs(blk.getBoundingClientRect().top - anchorY);\n              if (dist < bestDist) {\n                bestDist = dist;\n                activeBlock = blk;\n              }\n            });\n          }\n          if (activeBlock && activeBlock.dataset.date) {\n            const newISO = activeBlock.dataset.date;\n            if (appState.focusedDate !== newISO) {\n              appState.focusedDate = newISO;\n              saveState(false, true);\n            }\n          }\n        }\n      }\n\n      let scrollDebounce = null;\n      scrollContainer.addEventListener('scroll', () => {\n        if (isProgrammaticScroll) return;\n        const loginEl = document.getElementById('loginOverlay');\n        if (loginEl && !loginEl.classList.contains('hidden')) return;\n        updateFocusedDateFromScroll();\n        if (scrollDebounce) return;\n        scrollDebounce = setTimeout(() => {\n          scrollDebounce = null;\n          if (isProgrammaticScroll) return;\n          const { scrollTop, scrollHeight, clientHeight } = scrollContainer;\n\n          if (appState.viewMode === 'month') {\n            if (scrollTop < 350) prependEarlierMonths(3);\n            if (scrollTop + clientHeight > scrollHeight - 450) appendLaterMonths(3);\n          } else if (appState.viewMode === 'week') {\n            if (scrollTop < 250) prependEarlierWeeks(2);\n            if (scrollTop + clientHeight > scrollHeight - 350) appendLaterWeeks(2);\n          } else if (appState.viewMode === 'day') {\n            if (scrollTop < 250) prependEarlierDays(7);\n            if (scrollTop + clientHeight > scrollHeight - 350) appendLaterDays(7);\n          }\n          updateFocusedDateFromScroll();\n        }, 120);\n      });\n\n      document.getElementById('elementSelect').addEventListener('change', (e) => {\n        const chosenId = e.target.value ? Number(e.target.value) : null;\n        appState.selectedElement = chosenId;\n        userManuallySelectedElement = Boolean(chosenId);\n        saveState(false, true);\n        syncControlsUI();\n        renderActiveView();\n      });\n\n      document.getElementById('btnModeIndividual').addEventListener('click', () => {\n        appState.displayMode = 'individual';\n        saveState(false, true);\n        syncControlsUI();\n        renderActiveView();\n      });\n      document.getElementById('btnModeElTrocas').addEventListener('click', () => {\n        appState.displayMode = 'el_trocas';\n        saveState(false, true);\n        syncControlsUI();\n        renderActiveView();\n      });\n      document.getElementById('btnModeAll').addEventListener('click', () => {\n        appState.displayMode = 'all';\n        saveState(false, true);\n        syncControlsUI();\n        renderActiveView();\n      });\n\n      document.getElementById('btnViewMonth').addEventListener('click', () => {\n        updateFocusedDateFromScroll();\n        appState.viewMode = 'month';\n        saveState(false, true);\n        syncControlsUI();\n        renderActiveView();\n      });\n      document.getElementById('btnViewWeek').addEventListener('click', () => {\n        updateFocusedDateFromScroll();\n        appState.viewMode = 'week';\n        saveState(false, true);\n        syncControlsUI();\n        renderActiveView();\n      });\n      document.getElementById('btnViewDay').addEventListener('click', () => {\n        updateFocusedDateFromScroll();\n        appState.viewMode = 'day';\n        saveState(false, true);\n        syncControlsUI();\n        renderActiveView();\n      });\n\n      const jumpToToday = () => {\n        const uid = getCurrentUserId();\n        const currentUserHasSchedule = isGuest()\n          ? Boolean(getGuestPreferredElementId() && elementHasScheduleOrShifts(getGuestPreferredElementId()))\n          : Boolean(uid && elementHasScheduleOrShifts(uid));\n\n        if (!currentUserHasSchedule && !userManuallySelectedElement) {\n          appState.selectedElement = null;\n        }\n\n        appState.focusedDate = formatDateISO(new Date());\n        saveState(false, true);\n        syncControlsUI();\n        renderActiveView();\n        closeDrawer();\n      };\n      document.getElementById('btnToday').addEventListener('click', jumpToToday);\n      document.getElementById('btnHeaderToday').addEventListener('click', jumpToToday);\n\n      document.getElementById('btnToggleT1Minus1').addEventListener('click', () => {\n        appState.t1Minus1 = !appState.t1Minus1;\n        saveState(false, !isAdmin());\n        syncControlsUI();\n        renderActiveView();\n        showToast(\n          appState.t1Minus1\n            ? 'T1-1 ativado: 1.º Turno (T1) colocado no dia anterior para todos.'\n            : 'T1-1 desativado: 1.º Turno (T1) reposto no dia normal.'\n        );\n      });\n\n      document.getElementById('btnQuickElements').addEventListener('click', () => {\n        closeDrawer();\n        openElementsModal();\n      });\n      document.getElementById('btnQuickSchedule').addEventListener('click', () => {\n        closeDrawer();\n        openScheduleModal();\n      });\n      document.getElementById('btnQuickSwaps').addEventListener('click', () => {\n        closeDrawer();\n        openSwapsModal();\n      });\n\n      document.getElementById('btnOpenDrawer').addEventListener('click', openDrawer);\n      document.getElementById('btnCloseDrawer').addEventListener('click', closeDrawer);\n      document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);\n\n      document.querySelectorAll('.drawer-action').forEach((btn) => {\n        btn.addEventListener('click', () => {\n          const action = btn.dataset.nav;\n          closeDrawer();\n          if (action === 'today') {\n            jumpToToday();\n          } else if (action === 'elements') {\n            openElementsModal();\n          } else if (action === 'schedule') {\n            openScheduleModal();\n          } else if (action === 'swaps') {\n            openSwapsModal();\n          } else if (action === 'customize') {\n            openCustomizeModal();\n          } else if (action === 'script-sync') {\n            openScriptSyncModal();\n          } else if (action === 'backup') {\n            openBackupModal();\n          }\n        });\n      });\n\n      document.getElementById('btnCloseBackupModal').addEventListener('click', closeBackupModal);\n      document.getElementById('btnBackupShareDrive').addEventListener('click', () => {\n        closeBackupModal();\n        shareBackupToDriveJSON();\n      });\n      document.getElementById('btnCloseShareFallbackModal').addEventListener('click', closeShareFallbackModal);\n      document.getElementById('btnFallbackDriveWeb').addEventListener('click', () => {\n        closeShareFallbackModal();\n        exportBackupJSON();\n        window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener');\n        showToast('Backup transferido! Carregue o ficheiro no Google Drive aberto.');\n      });\n      document.getElementById('btnFallbackEmail').addEventListener('click', () => {\n        closeShareFallbackModal();\n        exportBackupJSON();\n        const fileName = `backup_completo_turnos_ep_${formatDateISO(new Date())}.json`;\n        const subject = encodeURIComponent(`Backup Turnos EP (${formatDatePT(formatDateISO(new Date()))})`);\n        const body = encodeURIComponent(`Em anexo envio o ficheiro de backup (${fileName}).`);\n        window.location.href = `mailto:?subject=${subject}&body=${body}`;\n      });\n      document.getElementById('btnFallbackCopyJson').addEventListener('click', async () => {\n        const dataStr = JSON.stringify(appState, null, 2);\n        try {\n          await navigator.clipboard.writeText(dataStr);\n          closeShareFallbackModal();\n          showToast('Backup copiado! Pode colar no WhatsApp, Gmail ou Notas.');\n        } catch (err) {\n          showToast('Não foi possível copiar automaticamente. Use "Exportar backup completo (.json)".');\n        }\n      });\n      document.getElementById('btnBackupExportFull').addEventListener('click', () => {\n        closeBackupModal();\n        exportBackupJSON();\n      });\n      document.getElementById('btnBackupImportFull').addEventListener('click', () => {\n        closeBackupModal();\n        document.getElementById('importJsonInput').click();\n      });\n      document.getElementById('btnBackupExportElements').addEventListener('click', () => {\n        closeBackupModal();\n        exportElementsOnlyJSON();\n      });\n      document.getElementById('btnBackupImportElements').addEventListener('click', () => {\n        closeBackupModal();\n        document.getElementById('importElementsJsonInput').click();\n      });\n      document.getElementById('btnBackupClearAll').addEventListener('click', () => {\n        closeBackupModal();\n        openConfirmDialog(\n          'Limpar Todos os Dados',\n          'Esta ação vai apagar todos os elementos, escalas, trocas e notas guardadas. Pretende continuar?',\n          () => {\n            appState = createInitialState();\n            saveState();\n            syncControlsUI();\n            renderActiveView();\n            showToast('Todos os dados foram limpos.');\n          }\n        );\n      });\n\n      document.getElementById('importJsonInput').addEventListener('change', (e) => {\n        const file = e.target.files[0];\n        if (file) importBackupJSON(file);\n        e.target.value = '';\n      });\n\n      document.getElementById('importElementsJsonInput').addEventListener('change', (e) => {\n        const file = e.target.files[0];\n        if (file) importElementsOnlyJSON(file);\n        e.target.value = '';\n      });\n      document.getElementById('btnExportElementsOnly').addEventListener('click', exportElementsOnlyJSON);\n      document.getElementById('btnImportElementsOnly').addEventListener('click', () => {\n        document.getElementById('importElementsJsonInput').click();\n      });\n\n      document.getElementById('btnCloseElementsModal').addEventListener('click', closeElementsModal);\n      document.getElementById('btnSaveElement').addEventListener('click', saveElementFromForm);\n      document.getElementById('btnCancelEditElement').addEventListener('click', resetElementForm);\n      document.getElementById('elInputLevel')?.addEventListener('change', toggleGuestPreferredFieldUI);\n      document.getElementById('adminElementElevatorSelect')?.addEventListener('change', (e) => {\n        if (e.target.value) {\n          loadElementIntoFormForEdit(Number(e.target.value));\n        }\n      });\n      document.getElementById('elementsSearchInput')?.addEventListener('input', (e) => {\n        const hasText = Boolean(e.target.value.trim());\n        document.getElementById('btnClearElementsSearch')?.classList.toggle('hidden', !hasText);\n        renderElementsManagementList();\n      });\n      document.getElementById('btnClearElementsSearch')?.addEventListener('click', () => {\n        const inp = document.getElementById('elementsSearchInput');\n        if (inp) {\n          inp.value = '';\n          inp.focus();\n        }\n        document.getElementById('btnClearElementsSearch')?.classList.add('hidden');\n        renderElementsManagementList();\n      });\n      document.getElementById('elementsSortSelect').addEventListener('change', (e) => {\n        appState.elementsSortMode = e.target.value;\n        saveState(false, true);\n        renderElementsManagementList();\n      });\n      document.getElementById('btnExportElementsPdf')?.addEventListener('click', exportElementsListPDF);\n      document.getElementById('btnGoToScheduleFromElements').addEventListener('click', () => {\n        closeElementsModal();\n        openScheduleModal();\n      });\n\n      document.getElementById('btnCloseScheduleModal').addEventListener('click', closeScheduleModal);\n      document.getElementById('btnCancelEditSchedule').addEventListener('click', resetScheduleForm);\n      document.getElementById('btnApplyElementSchedule').addEventListener('click', applyElementSchedule);\n\n      document.getElementById('scheduleElementSelect').addEventListener('change', updateScheduleApplyButtonState);\n      document.getElementById('scheduleStartDate').addEventListener('change', updateScheduleApplyButtonState);\n      document.getElementById('scheduleEndDate').addEventListener('change', updateScheduleApplyButtonState);\n      document.getElementById('scheduleStartCycleSelect').addEventListener('change', updateScheduleApplyButtonState);\n\n      document.getElementById('scheduleSearchInput')?.addEventListener('input', (e) => {\n        const query = e.target.value;\n        document.getElementById('btnClearScheduleSearch')?.classList.toggle('hidden', !query.trim());\n        populateScheduleElementDropdown(query);\n        renderAssignedSchedulesList();\n      });\n      document.getElementById('btnClearScheduleSearch')?.addEventListener('click', () => {\n        const inp = document.getElementById('scheduleSearchInput');\n        if (inp) {\n          inp.value = '';\n          inp.focus();\n        }\n        document.getElementById('btnClearScheduleSearch')?.classList.add('hidden');\n        populateScheduleElementDropdown('');\n        renderAssignedSchedulesList();\n      });\n\n      document.getElementById('scheduleFilterElementSelect').addEventListener('change', (e) => {\n        scheduleFilterElementId = Number(e.target.value);\n        renderAssignedSchedulesList();\n      });\n      document.getElementById('btnScheduleFilterIndividual').addEventListener('click', () => {\n        scheduleFilterMode = 'individual';\n        syncScheduleFilterBarUI();\n        renderAssignedSchedulesList();\n      });\n      document.getElementById('btnScheduleFilterAll').addEventListener('click', () => {\n        scheduleFilterMode = 'all';\n        syncScheduleFilterBarUI();\n        renderAssignedSchedulesList();\n      });\n\n      document.getElementById('btnElevatorUp').addEventListener('click', () => {\n        const sel = document.getElementById('scheduleStartCycleSelect');\n        const validCount = sel.options.length - 1;\n        if (validCount <= 0) return;\n        if (sel.selectedIndex <= 0) {\n          sel.selectedIndex = validCount;\n        } else {\n          sel.selectedIndex = mod(sel.selectedIndex - 2, validCount) + 1;\n        }\n        updateScheduleApplyButtonState();\n      });\n      document.getElementById('btnElevatorDown').addEventListener('click', () => {\n        const sel = document.getElementById('scheduleStartCycleSelect');\n        const validCount = sel.options.length - 1;\n        if (validCount <= 0) return;\n        if (sel.selectedIndex <= 0) {\n          sel.selectedIndex = 1;\n        } else {\n          sel.selectedIndex = mod(sel.selectedIndex, validCount) + 1;\n        }\n        updateScheduleApplyButtonState();\n      });\n\n      document.getElementById('swapsFilterElementSelect').addEventListener('change', (e) => {\n        swapsFilterElementId = Number(e.target.value);\n        renderActiveSwapsList();\n      });\n      document.getElementById('btnSwapsFilterIndividual').addEventListener('click', () => {\n        swapsFilterMode = 'individual';\n        syncSwapsFilterBarUI();\n        renderActiveSwapsList();\n      });\n      document.getElementById('btnSwapsFilterAll').addEventListener('click', () => {\n        swapsFilterMode = 'all';\n        syncSwapsFilterBarUI();\n        renderActiveSwapsList();\n      });\n\n      document.getElementById('btnCloseSwapsModal').addEventListener('click', closeSwapsModal);\n      document.getElementById('btnCloseSwapPdfModal').addEventListener('click', closeSwapPdfModal);\n      document.getElementById('btnDownloadCurrentSwapPdf').addEventListener('click', () => downloadCurrentSwapPdf(false));\n      document.getElementById('btnShareCurrentSwapPdf').addEventListener('click', shareCurrentSwapPdf);\n      document.getElementById('btnDownloadAllSwapPdfs').addEventListener('click', () => downloadCurrentSwapPdf(true));\n\n      document.getElementById('btnCategoryNormal').addEventListener('click', () => {\n        activeSwapCategory = 'normal';\n        updateSwapCategoryUI();\n      });\n      document.getElementById('btnCategoryCertas').addEventListener('click', () => {\n        activeSwapCategory = 'certas';\n        updateSwapCategoryUI();\n      });\n      document.getElementById('btnSubType12').addEventListener('click', () => {\n        activeCertasSubType = '1_2';\n        updateCertasSubTypeUI();\n      });\n      document.getElementById('btnSubType24').addEventListener('click', () => {\n        activeCertasSubType = '2_4';\n        updateCertasSubTypeUI();\n      });\n\n      document.getElementById('swapStartDate').addEventListener('change', () => {\n        if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();\n        else refreshCertasElementSelectors();\n        updateSwapButtonsDisabledState();\n      });\n      document.getElementById('swapEndDate').addEventListener('change', () => {\n        if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();\n        updateSwapButtonsDisabledState();\n      });\n      document.getElementById('normalEl1').addEventListener('change', () => {\n        updateNormalEl1ShiftsDropdown('');\n        refreshNormalEl2Dropdown(\n          document.getElementById('normalEl2').value,\n          document.getElementById('normalShiftCode2').value\n        );\n        updateSwapButtonsDisabledState();\n      });\n      document.getElementById('normalShiftCode1').addEventListener('change', () => {\n        refreshNormalEl2Dropdown(\n          document.getElementById('normalEl2').value,\n          document.getElementById('normalShiftCode2').value\n        );\n        updateSwapButtonsDisabledState();\n      });\n      document.getElementById('normalEl2').addEventListener('change', () => {\n        updateNormalEl2ShiftsDropdown('');\n        updateSwapButtonsDisabledState();\n      });\n      document.getElementById('normalShiftCode2').addEventListener('change', updateSwapButtonsDisabledState);\n      document.getElementById('swap24Elevador').addEventListener('change', () => {\n        refreshCertasElementSelectors();\n        updateSwapButtonsDisabledState();\n      });\n      ['swapElA', 'swapElB', 'swapElC'].forEach((id) => {\n        document.getElementById(id).addEventListener('change', updateSwapButtonsDisabledState);\n      });\n\n      document.getElementById('btnApplyNormalSwap').addEventListener('click', applyNormalSwapRule);\n      document.getElementById('btnApplyCertasSwap').addEventListener('click', applyCertasSwapRule);\n      document.getElementById('btnClearAllSwaps').addEventListener('click', () => {\n        if (!isAdmin()) {\n          showToast('Apenas o Administrador pode remover todas as trocas.');\n          return;\n        }\n        openConfirmDialog(\n          'Remover Todas as Trocas',\n          'Deseja remover todas as regras de Trocas Normais e Trocas Certas aplicadas?',\n          () => {\n            if (typeof window.recordDeletedEntity === 'function') {\n              appState.swapRules.forEach((r) => window.recordDeletedEntity('swap', r.id));\n            }\n            appState.swapRules = [];\n            saveState();\n            updateNotificationsBadge(false);\n            renderActiveSwapsList();\n            renderActiveView();\n            if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();\n            showToast('Todas as trocas foram removidas.');\n          }\n        );\n      });\n\n      document.getElementById('btnCloseDayModal').addEventListener('click', closeDayModal);\n      document.getElementById('btnCloseCustomizeModal').addEventListener('click', closeCustomizeModal);\n      document.getElementById('btnSaveShiftColors').addEventListener('click', saveShiftColors);\n      document.getElementById('btnResetShiftColors').addEventListener('click', () => {\n        appState.shifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));\n        appState.appBgColor = '#020617';\n        applyAppBackgroundColor('#020617');\n        saveCurrentUserAppearance();\n        syncControlsUI();\n        renderActiveView();\n        openCustomizeModal();\n        showToast('Cores, siglas e fundo repostos para o padrão.');\n      });\n\n      document.getElementById('btnCloseQuickEditModal').addEventListener('click', closeQuickShiftEditModal);\n\n      document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirmDialog);\n      document.getElementById('btnConfirmOk').addEventListener('click', () => {\n        if (confirmCallback) confirmCallback();\n        closeConfirmDialog();\n      });\n    });\n  </script>
+        const safeLabel = String(baseCfg.label || '').replace(/"/g, '&quot;');
+        const safeHours = String(baseCfg.hours || '').replace(/"/g, '&quot;');
+        const safeCode = String(cfg.code || '').replace(/"/g, '&quot;');
+
+        return `
+          <div class="shift-row-card bg-slate-800/80 border border-slate-700 rounded-2xl p-3 space-y-2.5" data-key="${key}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="shift-preview-badge inline-flex items-center justify-center font-extrabold rounded-md text-xs px-2.5 py-1 shrink-0"
+                  style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider ${isCore ? 'text-slate-400' : 'text-emerald-300'} truncate">
+                  ${isCore ? `Turno Base (${key})` : 'Turno Personalizado'}
+                </span>
+              </div>
+              ${!isCore ? `
+                <button type="button" data-key="${key}" title="Apagar turno"
+                  class="btn-delete-shift-type px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/60 text-rose-300 font-bold text-xs shrink-0 transition">
+                  🗑️ Apagar
+                </button>
+              ` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-700 text-slate-300 shrink-0">🔒 Fixo</span>`}
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Nome do Turno${isCore ? ' (fixo)' : ''}</label>
+                <input type="text" data-key="${key}" value="${safeLabel}" ${isCore ? 'disabled' : ''} placeholder="Ex.: 1.º Turno / Reforço"
+                  class="shift-label-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-60 disabled:cursor-not-allowed" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Horário${isCore ? ' (fixo)' : ''}</label>
+                <input type="text" data-key="${key}" value="${safeHours}" ${isCore ? 'disabled' : ''} placeholder="Ex.: 08:00 - 16:00"
+                  class="shift-hours-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-60 disabled:cursor-not-allowed" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <label class="flex items-center gap-1.5 text-xs text-slate-300">
+                <span>Sigla:</span>
+                <input type="text" maxlength="6" data-key="${key}" value="${safeCode}"
+                  class="shift-code-input w-16 bg-slate-900 border border-slate-700 rounded-xl px-2 py-1 text-center font-extrabold text-white" />
+              </label>
+
+              <div class="flex items-center gap-3">
+                <label class="flex items-center gap-1.5 text-xs text-slate-300">
+                  <span>Fundo:</span>
+                  <input type="color" data-key="${key}" value="${cfg.bg}"
+                    class="shift-bg-input w-8 h-8 rounded-lg bg-transparent border border-slate-600 cursor-pointer" />
+                </label>
+                <label class="flex items-center gap-1.5 text-xs text-slate-300">
+                  <span>Texto:</span>
+                  <input type="color" data-key="${key}" value="${cfg.text}"
+                    class="shift-text-input w-8 h-8 rounded-lg bg-transparent border border-slate-600 cursor-pointer" />
+                </label>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const curAppBg = appState.appBgColor || '#020617';
+
+      body.innerHTML = `
+        <div class="bg-slate-800/80 border border-sky-500/40 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="font-bold text-sky-300 text-xs uppercase tracking-wider">Cor de Fundo da Aplicação</h4>
+              <p class="text-[11px] text-slate-400">Padrão: Preto. Se escolher fundo claro, o texto sem cor definida passa a preto automaticamente.</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" id="btnResetAppBgBlack" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-slate-200">
+                Preto
+              </button>
+              <input type="color" id="appBgColorInput" value="${curAppBg}"
+                class="w-9 h-9 rounded-xl bg-transparent border border-slate-600 cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-800/80 border border-emerald-500/40 rounded-2xl p-3.5 space-y-2.5">
+          <h4 class="font-bold text-emerald-300 text-xs uppercase tracking-wider">+ Criar Novo Turno/Evento/Ação</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nome do Turno *</label>
+              <input id="newShiftLabelInput" type="text" placeholder="Ex.: Reforço / Diligência / Férias" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Horário (opcional)</label>
+              <input id="newShiftHoursInput" type="text" placeholder="Ex.: 09:00 - 17:00" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 text-xs" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <label class="flex items-center gap-1.5 text-xs text-slate-300">
+              <span>Sigla *:</span>
+              <input id="newShiftCodeInput" type="text" maxlength="6" placeholder="Ex.: REF" class="w-20 bg-slate-900 border border-slate-700 rounded-xl px-2 py-1 text-center font-extrabold text-white uppercase" />
+            </label>
+            <div class="flex items-center gap-3">
+              <label class="flex items-center gap-1 text-xs text-slate-300">
+                <span>Fundo:</span>
+                <input id="newShiftBgInput" type="color" value="#6d28d9" class="w-8 h-8 rounded-lg bg-transparent border border-slate-600 cursor-pointer" />
+              </label>
+              <label class="flex items-center gap-1 text-xs text-slate-300">
+                <span>Texto:</span>
+                <input id="newShiftTextInput" type="color" value="#ffffff" class="w-8 h-8 rounded-lg bg-transparent border border-slate-600 cursor-pointer" />
+              </label>
+            </div>
+            <button id="btnAddNewShiftType" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow transition">
+              + Adicionar Turno
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <h4 class="font-bold text-slate-300 text-xs uppercase tracking-wider">Turnos Existentes (Editar / Apagar)</h4>
+          ${existingRowsHtml}
+        </div>
+      `;
+
+      const appBgInp = document.getElementById('appBgColorInput');
+      if (appBgInp) {
+        appBgInp.addEventListener('input', () => {
+          applyAppBackgroundColor(appBgInp.value);
+        });
+      }
+      const btnResetBg = document.getElementById('btnResetAppBgBlack');
+      if (btnResetBg && appBgInp) {
+        btnResetBg.addEventListener('click', () => {
+          appBgInp.value = '#020617';
+          applyAppBackgroundColor('#020617');
+        });
+      }
+
+      body.querySelectorAll('.shift-row-card').forEach((card) => {
+        const preview = card.querySelector('.shift-preview-badge');
+        const codeInp = card.querySelector('.shift-code-input');
+        const bgInp = card.querySelector('.shift-bg-input');
+        const txtInp = card.querySelector('.shift-text-input');
+        const syncPreview = () => {
+          if (!preview) return;
+          preview.textContent = (codeInp.value.trim() || card.dataset.key).toUpperCase();
+          preview.style.backgroundColor = bgInp.value;
+          preview.style.color = txtInp.value;
+        };
+        codeInp.addEventListener('input', syncPreview);
+        bgInp.addEventListener('input', syncPreview);
+        txtInp.addEventListener('input', syncPreview);
+      });
+
+      document.getElementById('btnAddNewShiftType').addEventListener('click', () => {
+        const label = document.getElementById('newShiftLabelInput').value.trim();
+        const hours = document.getElementById('newShiftHoursInput').value.trim();
+        const code = document.getElementById('newShiftCodeInput').value.trim().toUpperCase();
+        const bg = document.getElementById('newShiftBgInput').value;
+        const text = document.getElementById('newShiftTextInput').value;
+
+        if (!label || !code) {
+          showToast('Preencha o Nome e a Sigla do novo turno.');
+          return;
+        }
+
+        const existingKey = getAllShiftKeys().find(
+          (k) => k.toUpperCase() === code || (appState.shifts[k] && appState.shifts[k].code.toUpperCase() === code)
+        );
+        if (existingKey) {
+          showToast(`Já existe um turno com a sigla "${code}".`);
+          return;
+        }
+
+        appState.shifts[code] = {
+          code,
+          label,
+          hours,
+          bg,
+          text
+        };
+        saveCurrentUserAppearance();
+        syncControlsUI();
+        openCustomizeModal();
+        showToast(`Turno "${code}" (${label}) criado! Disponível em Trocas Normais e no clique prolongado.`);
+      });
+
+      body.querySelectorAll('.btn-delete-shift-type').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.key;
+          const cfg = getShiftConfig(key);
+          openConfirmDialog(
+            'Apagar Turno',
+            `Deseja mesmo apagar o turno "${cfg.code}" (${cfg.label})? Este turno será também retirado do calendário onde tiver sido aplicado.`,
+            () => {
+              removeShiftFromCalendarAndState(key);
+            }
+          );
+        });
+      });
+
+      document.getElementById('customizeModal').classList.remove('hidden');
+    }
+
+    function closeCustomizeModal() {
+      applyAppBackgroundColor(appState.appBgColor || '#020617');
+      document.getElementById('customizeModal').classList.add('hidden');
+    }
+
+    function saveShiftColors() {
+      const body = document.getElementById('customizeModalBody');
+      const appBgInp = document.getElementById('appBgColorInput');
+      if (appBgInp && appBgInp.value) {
+        appState.appBgColor = appBgInp.value;
+        applyAppBackgroundColor(appState.appBgColor);
+      }
+      body.querySelectorAll('.shift-code-input').forEach((inp) => {
+        const key = inp.dataset.key;
+        if (!appState.shifts[key]) return;
+        const val = inp.value.trim().toUpperCase();
+        if (val) appState.shifts[key].code = val;
+      });
+      body.querySelectorAll('.shift-label-input').forEach((inp) => {
+        const key = inp.dataset.key;
+        if (!appState.shifts[key] || CORE_SHIFT_KEYS.includes(key)) return;
+        const val = inp.value.trim();
+        if (val) appState.shifts[key].label = val;
+      });
+      body.querySelectorAll('.shift-hours-input').forEach((inp) => {
+        const key = inp.dataset.key;
+        if (!appState.shifts[key] || CORE_SHIFT_KEYS.includes(key)) return;
+        appState.shifts[key].hours = inp.value.trim();
+      });
+      body.querySelectorAll('.shift-bg-input').forEach((inp) => {
+        const key = inp.dataset.key;
+        if (!appState.shifts[key]) return;
+        appState.shifts[key].bg = inp.value;
+      });
+      body.querySelectorAll('.shift-text-input').forEach((inp) => {
+        const key = inp.dataset.key;
+        if (!appState.shifts[key]) return;
+        appState.shifts[key].text = inp.value;
+      });
+      saveCurrentUserAppearance();
+      syncControlsUI();
+      renderActiveView();
+      closeCustomizeModal();
+      showToast('Personalização individual guardada.');
+    }
+
+    /* ==================== BACKUP & IMPORTAÇÃO COMPLETA ==================== */
+
+    function exportBackupJSON() {
+      const dataStr = JSON.stringify(appState, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `backup_completo_turnos_ep_${formatDateISO(new Date())}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Backup completo exportado com sucesso!');
+    }
+
+    function openShareFallbackModal(reasonText) {
+      const reasonEl = document.getElementById('shareFallbackReason');
+      if (reasonEl) {
+        reasonEl.textContent = reasonText || 'Este navegador bloqueia a partilha direta de ficheiros. Use uma das opções abaixo:';
+      }
+      document.getElementById('shareBackupFallbackModal').classList.remove('hidden');
+    }
+
+    function closeShareFallbackModal() {
+      document.getElementById('shareBackupFallbackModal').classList.add('hidden');
+    }
+
+    async function shareBackupToDriveJSON() {
+      const baseName = `backup_completo_turnos_ep_${formatDateISO(new Date())}`;
+      const dataStr = JSON.stringify(appState, null, 2);
+
+      const txtFile = new File([dataStr], `${baseName}.txt`, { type: 'text/plain' });
+      const jsonFile = new File([dataStr], `${baseName}.json`, { type: 'application/json' });
+
+      let reason = 'Este navegador não disponibiliza a partilha nativa de ficheiros (comum no PC ou em alguns navegadores móveis).';
+
+      if (typeof navigator.share === 'function') {
+        const candidates = [txtFile, jsonFile];
+        let triedAny = false;
+
+        for (const candidate of candidates) {
+          const canCheck = typeof navigator.canShare === 'function';
+          const allowed = canCheck ? navigator.canShare({ files: [candidate] }) : true;
+          if (!allowed) continue;
+
+          triedAny = true;
+          try {
+            await navigator.share({
+              title: 'Backup Turnos EP',
+              files: [candidate]
+            });
+            showToast('Backup partilhado com sucesso!');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            reason = `O navegador recusou a partilha direta (${err && err.name ? err.name : 'erro'}). Escolha uma opção abaixo:`;
+          }
+        }
+
+        if (!triedAny) {
+          reason = 'Este navegador não permite partilhar ficheiros .json/.txt diretamente (no telemóvel, abra no Google Chrome ou use as opções abaixo):';
+        }
+      }
+
+      openShareFallbackModal(reason);
+    }
+
+    function importBackupJSON(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.elements)) {
+            showToast('Ficheiro de backup completo inválido.');
+            return;
+          }
+          const prevSnap = snapshotCalendarDiffState(appState);
+          appState = {
+            ...createInitialState(),
+            ...parsed,
+            appBgColor: parsed.appBgColor || '#020617',
+            t1Minus1: Boolean(parsed.t1Minus1),
+            shifts: { ...DEFAULT_SHIFTS, ...(parsed.shifts || {}) }
+          };
+          saveState();
+          syncControlsUI();
+          applyCalendarUpdateAfterDiff(prevSnap);
+          showToast('Backup completo restaurado com sucesso!');
+        } catch (err) {
+          showToast('Erro ao ler ficheiro JSON.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /* ==================== CONTRASTE DE FUNDO GERAL ==================== */
+
+    function isHexColorLight(hex) {
+      if (!hex || typeof hex !== 'string') return false;
+      const clean = hex.replace('#', '').trim();
+      if (clean.length !== 6 && clean.length !== 3) return false;
+      const full = clean.length === 3
+        ? clean.split('').map((c) => c + c).join('')
+        : clean;
+      const r = parseInt(full.slice(0, 2), 16);
+      const g = parseInt(full.slice(2, 4), 16);
+      const b = parseInt(full.slice(4, 6), 16);
+      if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      return luminance > 0.58;
+    }
+
+    function applyAppBackgroundColor(hexColor) {
+      const color = hexColor || '#020617';
+      document.documentElement.style.setProperty('--app-bg', color);
+      if (isHexColorLight(color)) {
+        document.body.classList.add('light-theme');
+      } else {
+        document.body.classList.remove('light-theme');
+      }
+    }
+
+    /* ==================== SINCRONIZAÇÃO DE INTERFACE ==================== */
+
+    function syncControlsUI() {
+      applyAppBackgroundColor(appState.appBgColor || '#020617');
+
+      const btnT1M1 = document.getElementById('btnToggleT1Minus1');
+      if (btnT1M1) {
+        if (appState.t1Minus1) {
+          btnT1M1.className = 'px-2 py-1 text-[11px] font-extrabold rounded-lg border border-amber-400 bg-amber-500 text-slate-950 shadow-xs transition active:scale-95 shrink-0';
+          btnT1M1.title = 'T1-1 ATIVO: 1.º Turno (T1) colocado no dia anterior para todos os elementos. Clique para repor.';
+        } else {
+          btnT1M1.className = 'px-2 py-1 text-[11px] font-extrabold rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:text-white transition active:scale-95 shrink-0';
+          btnT1M1.title = 'T1-1 DESATIVADO: Clique para colocar o 1.º Turno (T1) no dia anterior para todos os elementos.';
+        }
+      }
+
+      const elSelect = document.getElementById('elementSelect');
+      const orderedHeaderElements = getHeaderOrderedElements();
+      if (orderedHeaderElements.length === 0) {
+        elSelect.innerHTML = `<option value="">Sem elementos c/ escala</option>`;
+        elSelect.disabled = true;
+        appState.selectedElement = null;
+        document.getElementById('subHeaderInfo').textContent = `${appState.elements.length} registado(s) • 0 com escala`;
+      } else {
+        elSelect.disabled = false;
+        const validSelected = appState.selectedElement && orderedHeaderElements.some((e) => Number(e.id) === Number(appState.selectedElement))
+          ? getElementById(appState.selectedElement)
+          : null;
+
+        if (!validSelected) {
+          appState.selectedElement = null;
+          elSelect.innerHTML = `<option value="">-- Escolher elemento --</option>` + orderedHeaderElements.map((el) =>
+            `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
+          ).join('');
+          elSelect.value = '';
+          document.getElementById('subHeaderInfo').textContent = `${orderedHeaderElements.length} elemento(s) c/ escala • Sem escala própria`;
+        } else {
+          elSelect.innerHTML = orderedHeaderElements.map((el) =>
+            `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
+          ).join('');
+          elSelect.value = String(validSelected.id);
+          document.getElementById('subHeaderInfo').textContent = `${orderedHeaderElements.length} elemento(s) • ${getFirstAndLastName(validSelected.name)}`;
+        }
+      }
+
+      const btnInd = document.getElementById('btnModeIndividual');
+      const btnElTr = document.getElementById('btnModeElTrocas');
+      const btnAll = document.getElementById('btnModeAll');
+
+      const activeModeClass = 'px-2 py-1 text-[11px] font-bold rounded-md bg-sky-600 text-white shadow-xs transition';
+      const inactiveModeClass = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
+
+      btnInd.className = appState.displayMode === 'individual' ? activeModeClass : inactiveModeClass;
+      btnElTr.className = appState.displayMode === 'el_trocas' ? activeModeClass : inactiveModeClass;
+      btnAll.className = appState.displayMode === 'all' ? activeModeClass : inactiveModeClass;
+
+      const views = [
+        { id: 'btnViewMonth', mode: 'month' },
+        { id: 'btnViewWeek', mode: 'week' },
+        { id: 'btnViewDay', mode: 'day' }
+      ];
+      views.forEach((v) => {
+        const b = document.getElementById(v.id);
+        if (appState.viewMode === v.mode) {
+          b.className = 'px-2 py-1 text-[11px] font-bold rounded-md bg-slate-600 text-white shadow-xs transition';
+        } else {
+          b.className = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
+        }
+      });
+    }
+
+    function renderActiveView() {
+      const mView = document.getElementById('monthContinuousView');
+      const wView = document.getElementById('weekViewContainer');
+      const dView = document.getElementById('dayViewContainer');
+
+      mView.classList.add('hidden');
+      wView.classList.add('hidden');
+      dView.classList.add('hidden');
+
+      if (appState.viewMode === 'month') {
+        mView.classList.remove('hidden');
+        initContinuousMonths(appState.focusedDate);
+      } else if (appState.viewMode === 'week') {
+        wView.classList.remove('hidden');
+        initContinuousWeeks(appState.focusedDate);
+      } else {
+        dView.classList.remove('hidden');
+        initContinuousDays(appState.focusedDate);
+      }
+    }
+
+    /* ==================== DRAWER, TOAST & DIÁLOGOS ==================== */
+
+    function openDrawer() {
+      document.getElementById('drawerBackdrop').classList.remove('hidden');
+      document.getElementById('sideDrawer').classList.remove('-translate-x-full');
+    }
+
+    function closeDrawer() {
+      document.getElementById('drawerBackdrop').classList.add('hidden');
+      document.getElementById('sideDrawer').classList.add('-translate-x-full');
+    }
+
+    function openBackupModal() {
+      if (!isAdmin()) {
+        showToast('Backup reservado ao Administrador (Nível 1).');
+        return;
+      }
+      document.getElementById('backupModal').classList.remove('hidden');
+    }
+
+    function closeBackupModal() {
+      document.getElementById('backupModal').classList.add('hidden');
+    }
+
+    let toastTimer = null;
+    window.showToast = function (msg) {
+      try {
+        const t = document.getElementById('toastMessage') || document.getElementById('syncToast');
+        if (!t) return;
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.add('hidden'), 5000);
+      } catch (e) {}
+    };
+    function showToast(msg) {
+      return window.showToast(msg);
+    }
+
+    function openConfirmDialog(title, text, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmText').textContent = text;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmDialog').classList.remove('hidden');
+    }
+
+    function closeConfirmDialog() {
+      document.getElementById('confirmDialog').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    /* ==================== INICIALIZAÇÃO DE EVENTOS ==================== */
+
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        const savedSess = loadSession();
+        if (savedSess && savedSess.id && elementHasScheduleOrShifts(savedSess.id)) {
+          appState.selectedElement = Number(savedSess.id);
+        } else {
+          appState.selectedElement = null;
+        }
+        appState.displayMode = 'individual';
+        appState.viewMode = 'month';
+        appState.focusedDate = formatDateISO(new Date());
+      } catch (err) {
+        console.error('[Turnos EP] Erro ao preparar estado inicial:', err);
+      }
+      try { saveState(true); } catch (err) { console.warn('[Turnos EP] saveState startup:', err); }
+      try { syncControlsUI(); } catch (err) { console.error('[Turnos EP] syncControlsUI startup:', err); }
+      try { renderActiveView(); } catch (err) { console.error('[Turnos EP] renderActiveView startup:', err); }
+
+      const scrollContainer = document.getElementById('calendarScrollContainer');
+
+      function updateFocusedDateFromScroll() {
+        if (isProgrammaticScroll) return;
+        const loginEl = document.getElementById('loginOverlay');
+        if (loginEl && !loginEl.classList.contains('hidden')) return;
+        const containerRect = scrollContainer.getBoundingClientRect();
+        const anchorY = containerRect.top + 36;
+
+        if (appState.viewMode === 'month') {
+          const blocks = document.querySelectorAll('#monthContinuousView .month-block');
+          let activeBlock = null;
+          for (const blk of blocks) {
+            const rect = blk.getBoundingClientRect();
+            if (rect.top <= anchorY && rect.bottom > anchorY) {
+              activeBlock = blk;
+              break;
+            }
+          }
+          if (!activeBlock && blocks.length > 0) {
+            let bestDist = Infinity;
+            blocks.forEach((blk) => {
+              const dist = Math.abs(blk.getBoundingClientRect().top - anchorY);
+              if (dist < bestDist) {
+                bestDist = dist;
+                activeBlock = blk;
+              }
+            });
+          }
+          if (activeBlock) {
+            const y = Number(activeBlock.dataset.year);
+            const m = Number(activeBlock.dataset.month);
+            const curFocused = parseDateISO(appState.focusedDate || formatDateISO(new Date()));
+            const daysInTargetMonth = new Date(y, m + 1, 0).getDate();
+            const safeDay = Math.min(curFocused.getDate(), daysInTargetMonth);
+            const newISO = `${y}-${String(m + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+            if (appState.focusedDate !== newISO) {
+              appState.focusedDate = newISO;
+              saveState(false, true);
+            }
+          }
+        } else if (appState.viewMode === 'week') {
+          const blocks = document.querySelectorAll('#weekViewContainer .week-block');
+          let activeBlock = null;
+          for (const blk of blocks) {
+            const rect = blk.getBoundingClientRect();
+            if (rect.top <= anchorY && rect.bottom > anchorY) {
+              activeBlock = blk;
+              break;
+            }
+          }
+          if (!activeBlock && blocks.length > 0) {
+            let bestDist = Infinity;
+            blocks.forEach((blk) => {
+              const dist = Math.abs(blk.getBoundingClientRect().top - anchorY);
+              if (dist < bestDist) {
+                bestDist = dist;
+                activeBlock = blk;
+              }
+            });
+          }
+          if (activeBlock && activeBlock.dataset.monday) {
+            const mondayISO = activeBlock.dataset.monday;
+            const sundayISO = addDaysISO(mondayISO, 6);
+            const curISO = appState.focusedDate || formatDateISO(new Date());
+            const newISO = (curISO >= mondayISO && curISO <= sundayISO) ? curISO : mondayISO;
+            if (appState.focusedDate !== newISO) {
+              appState.focusedDate = newISO;
+              saveState(false, true);
+            }
+          }
+        } else if (appState.viewMode === 'day') {
+          const blocks = document.querySelectorAll('#dayViewContainer .day-block');
+          let activeBlock = null;
+          for (const blk of blocks) {
+            const rect = blk.getBoundingClientRect();
+            if (rect.top <= anchorY && rect.bottom > anchorY) {
+              activeBlock = blk;
+              break;
+            }
+          }
+          if (!activeBlock && blocks.length > 0) {
+            let bestDist = Infinity;
+            blocks.forEach((blk) => {
+              const dist = Math.abs(blk.getBoundingClientRect().top - anchorY);
+              if (dist < bestDist) {
+                bestDist = dist;
+                activeBlock = blk;
+              }
+            });
+          }
+          if (activeBlock && activeBlock.dataset.date) {
+            const newISO = activeBlock.dataset.date;
+            if (appState.focusedDate !== newISO) {
+              appState.focusedDate = newISO;
+              saveState(false, true);
+            }
+          }
+        }
+      }
+
+      let scrollDebounce = null;
+      scrollContainer.addEventListener('scroll', () => {
+        if (isProgrammaticScroll) return;
+        const loginEl = document.getElementById('loginOverlay');
+        if (loginEl && !loginEl.classList.contains('hidden')) return;
+        updateFocusedDateFromScroll();
+        if (scrollDebounce) return;
+        scrollDebounce = setTimeout(() => {
+          scrollDebounce = null;
+          if (isProgrammaticScroll) return;
+          const { scrollTop, scrollHeight, clientHeight } = scrollContainer;
+
+          if (appState.viewMode === 'month') {
+            if (scrollTop < 350) prependEarlierMonths(3);
+            if (scrollTop + clientHeight > scrollHeight - 450) appendLaterMonths(3);
+          } else if (appState.viewMode === 'week') {
+            if (scrollTop < 250) prependEarlierWeeks(2);
+            if (scrollTop + clientHeight > scrollHeight - 350) appendLaterWeeks(2);
+          } else if (appState.viewMode === 'day') {
+            if (scrollTop < 250) prependEarlierDays(7);
+            if (scrollTop + clientHeight > scrollHeight - 350) appendLaterDays(7);
+          }
+          updateFocusedDateFromScroll();
+        }, 120);
+      });
+
+      document.getElementById('elementSelect').addEventListener('change', (e) => {
+        const chosenId = e.target.value ? Number(e.target.value) : null;
+        appState.selectedElement = chosenId;
+        userManuallySelectedElement = Boolean(chosenId);
+        saveState(false, true);
+        syncControlsUI();
+        renderActiveView();
+      });
+
+      document.getElementById('btnModeIndividual').addEventListener('click', () => {
+        appState.displayMode = 'individual';
+        saveState(false, true);
+        syncControlsUI();
+        renderActiveView();
+      });
+      document.getElementById('btnModeElTrocas').addEventListener('click', () => {
+        appState.displayMode = 'el_trocas';
+        saveState(false, true);
+        syncControlsUI();
+        renderActiveView();
+      });
+      document.getElementById('btnModeAll').addEventListener('click', () => {
+        appState.displayMode = 'all';
+        saveState(false, true);
+        syncControlsUI();
+        renderActiveView();
+      });
+
+      document.getElementById('btnViewMonth').addEventListener('click', () => {
+        updateFocusedDateFromScroll();
+        appState.viewMode = 'month';
+        saveState(false, true);
+        syncControlsUI();
+        renderActiveView();
+      });
+      document.getElementById('btnViewWeek').addEventListener('click', () => {
+        updateFocusedDateFromScroll();
+        appState.viewMode = 'week';
+        saveState(false, true);
+        syncControlsUI();
+        renderActiveView();
+      });
+      document.getElementById('btnViewDay').addEventListener('click', () => {
+        updateFocusedDateFromScroll();
+        appState.viewMode = 'day';
+        saveState(false, true);
+        syncControlsUI();
+        renderActiveView();
+      });
+
+      const jumpToToday = () => {
+        const uid = getCurrentUserId();
+        const currentUserHasSchedule = isGuest()
+          ? Boolean(getGuestPreferredElementId() && elementHasScheduleOrShifts(getGuestPreferredElementId()))
+          : Boolean(uid && elementHasScheduleOrShifts(uid));
+
+        if (!currentUserHasSchedule && !userManuallySelectedElement) {
+          appState.selectedElement = null;
+        }
+
+        appState.focusedDate = formatDateISO(new Date());
+        saveState(false, true);
+        syncControlsUI();
+        renderActiveView();
+        closeDrawer();
+      };
+      document.getElementById('btnToday').addEventListener('click', jumpToToday);
+      document.getElementById('btnHeaderToday').addEventListener('click', jumpToToday);
+
+      document.getElementById('btnToggleT1Minus1').addEventListener('click', () => {
+        appState.t1Minus1 = !appState.t1Minus1;
+        saveState(false, !isAdmin());
+        syncControlsUI();
+        renderActiveView();
+        showToast(
+          appState.t1Minus1
+            ? 'T1-1 ativado: 1.º Turno (T1) colocado no dia anterior para todos.'
+            : 'T1-1 desativado: 1.º Turno (T1) reposto no dia normal.'
+        );
+      });
+
+      document.getElementById('btnQuickElements').addEventListener('click', () => {
+        closeDrawer();
+        openElementsModal();
+      });
+      document.getElementById('btnQuickSchedule').addEventListener('click', () => {
+        closeDrawer();
+        openScheduleModal();
+      });
+      document.getElementById('btnQuickSwaps').addEventListener('click', () => {
+        closeDrawer();
+        openSwapsModal();
+      });
+
+      document.getElementById('btnOpenDrawer').addEventListener('click', openDrawer);
+      document.getElementById('btnCloseDrawer').addEventListener('click', closeDrawer);
+      document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
+
+      document.querySelectorAll('.drawer-action').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const action = btn.dataset.nav;
+          closeDrawer();
+          if (action === 'today') {
+            jumpToToday();
+          } else if (action === 'elements') {
+            openElementsModal();
+          } else if (action === 'schedule') {
+            openScheduleModal();
+          } else if (action === 'swaps') {
+            openSwapsModal();
+          } else if (action === 'customize') {
+            openCustomizeModal();
+          } else if (action === 'script-sync') {
+            openScriptSyncModal();
+          } else if (action === 'backup') {
+            openBackupModal();
+          }
+        });
+      });
+
+      document.getElementById('btnCloseBackupModal').addEventListener('click', closeBackupModal);
+      document.getElementById('btnBackupShareDrive').addEventListener('click', () => {
+        closeBackupModal();
+        shareBackupToDriveJSON();
+      });
+      document.getElementById('btnCloseShareFallbackModal').addEventListener('click', closeShareFallbackModal);
+      document.getElementById('btnFallbackDriveWeb').addEventListener('click', () => {
+        closeShareFallbackModal();
+        exportBackupJSON();
+        window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener');
+        showToast('Backup transferido! Carregue o ficheiro no Google Drive aberto.');
+      });
+      document.getElementById('btnFallbackEmail').addEventListener('click', () => {
+        closeShareFallbackModal();
+        exportBackupJSON();
+        const fileName = `backup_completo_turnos_ep_${formatDateISO(new Date())}.json`;
+        const subject = encodeURIComponent(`Backup Turnos EP (${formatDatePT(formatDateISO(new Date()))})`);
+        const body = encodeURIComponent(`Em anexo envio o ficheiro de backup (${fileName}).`);
+        window.location.href = `mailto:?subject=${subject}&body=${body}`;
+      });
+      document.getElementById('btnFallbackCopyJson').addEventListener('click', async () => {
+        const dataStr = JSON.stringify(appState, null, 2);
+        try {
+          await navigator.clipboard.writeText(dataStr);
+          closeShareFallbackModal();
+          showToast('Backup copiado! Pode colar no WhatsApp, Gmail ou Notas.');
+        } catch (err) {
+          showToast('Não foi possível copiar automaticamente. Use "Exportar backup completo (.json)".');
+        }
+      });
+      document.getElementById('btnBackupExportFull').addEventListener('click', () => {
+        closeBackupModal();
+        exportBackupJSON();
+      });
+      document.getElementById('btnBackupImportFull').addEventListener('click', () => {
+        closeBackupModal();
+        document.getElementById('importJsonInput').click();
+      });
+      document.getElementById('btnBackupExportElements').addEventListener('click', () => {
+        closeBackupModal();
+        exportElementsOnlyJSON();
+      });
+      document.getElementById('btnBackupImportElements').addEventListener('click', () => {
+        closeBackupModal();
+        document.getElementById('importElementsJsonInput').click();
+      });
+      document.getElementById('btnBackupClearAll').addEventListener('click', () => {
+        closeBackupModal();
+        openConfirmDialog(
+          'Limpar Todos os Dados',
+          'Esta ação vai apagar todos os elementos, escalas, trocas e notas guardadas. Pretende continuar?',
+          () => {
+            appState = createInitialState();
+            saveState();
+            syncControlsUI();
+            renderActiveView();
+            showToast('Todos os dados foram limpos.');
+          }
+        );
+      });
+
+      document.getElementById('importJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) importBackupJSON(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('importElementsJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) importElementsOnlyJSON(file);
+        e.target.value = '';
+      });
+      document.getElementById('btnExportElementsOnly').addEventListener('click', exportElementsOnlyJSON);
+      document.getElementById('btnImportElementsOnly').addEventListener('click', () => {
+        document.getElementById('importElementsJsonInput').click();
+      });
+
+      document.getElementById('btnCloseElementsModal').addEventListener('click', closeElementsModal);
+      document.getElementById('btnSaveElement').addEventListener('click', saveElementFromForm);
+      document.getElementById('btnCancelEditElement').addEventListener('click', resetElementForm);
+      document.getElementById('elInputLevel')?.addEventListener('change', toggleGuestPreferredFieldUI);
+      document.getElementById('adminElementElevatorSelect')?.addEventListener('change', (e) => {
+        if (e.target.value) {
+          loadElementIntoFormForEdit(Number(e.target.value));
+        }
+      });
+      document.getElementById('elementsSearchInput')?.addEventListener('input', (e) => {
+        const hasText = Boolean(e.target.value.trim());
+        document.getElementById('btnClearElementsSearch')?.classList.toggle('hidden', !hasText);
+        renderElementsManagementList();
+      });
+      document.getElementById('btnClearElementsSearch')?.addEventListener('click', () => {
+        const inp = document.getElementById('elementsSearchInput');
+        if (inp) {
+          inp.value = '';
+          inp.focus();
+        }
+        document.getElementById('btnClearElementsSearch')?.classList.add('hidden');
+        renderElementsManagementList();
+      });
+      document.getElementById('elementsSortSelect').addEventListener('change', (e) => {
+        appState.elementsSortMode = e.target.value;
+        saveState(false, true);
+        renderElementsManagementList();
+      });
+      document.getElementById('btnExportElementsPdf')?.addEventListener('click', exportElementsListPDF);
+      document.getElementById('btnGoToScheduleFromElements').addEventListener('click', () => {
+        closeElementsModal();
+        openScheduleModal();
+      });
+
+      document.getElementById('btnCloseScheduleModal').addEventListener('click', closeScheduleModal);
+      document.getElementById('btnCancelEditSchedule').addEventListener('click', resetScheduleForm);
+      document.getElementById('btnApplyElementSchedule').addEventListener('click', applyElementSchedule);
+
+      document.getElementById('scheduleElementSelect').addEventListener('change', updateScheduleApplyButtonState);
+      document.getElementById('scheduleStartDate').addEventListener('change', updateScheduleApplyButtonState);
+      document.getElementById('scheduleEndDate').addEventListener('change', updateScheduleApplyButtonState);
+      document.getElementById('scheduleStartCycleSelect').addEventListener('change', updateScheduleApplyButtonState);
+
+      document.getElementById('scheduleSearchInput')?.addEventListener('input', (e) => {
+        const query = e.target.value;
+        document.getElementById('btnClearScheduleSearch')?.classList.toggle('hidden', !query.trim());
+        populateScheduleElementDropdown(query);
+        renderAssignedSchedulesList();
+      });
+      document.getElementById('btnClearScheduleSearch')?.addEventListener('click', () => {
+        const inp = document.getElementById('scheduleSearchInput');
+        if (inp) {
+          inp.value = '';
+          inp.focus();
+        }
+        document.getElementById('btnClearScheduleSearch')?.classList.add('hidden');
+        populateScheduleElementDropdown('');
+        renderAssignedSchedulesList();
+      });
+
+      document.getElementById('scheduleFilterElementSelect').addEventListener('change', (e) => {
+        scheduleFilterElementId = Number(e.target.value);
+        renderAssignedSchedulesList();
+      });
+      document.getElementById('btnScheduleFilterIndividual').addEventListener('click', () => {
+        scheduleFilterMode = 'individual';
+        syncScheduleFilterBarUI();
+        renderAssignedSchedulesList();
+      });
+      document.getElementById('btnScheduleFilterAll').addEventListener('click', () => {
+        scheduleFilterMode = 'all';
+        syncScheduleFilterBarUI();
+        renderAssignedSchedulesList();
+      });
+
+      document.getElementById('btnElevatorUp').addEventListener('click', () => {
+        const sel = document.getElementById('scheduleStartCycleSelect');
+        const validCount = sel.options.length - 1;
+        if (validCount <= 0) return;
+        if (sel.selectedIndex <= 0) {
+          sel.selectedIndex = validCount;
+        } else {
+          sel.selectedIndex = mod(sel.selectedIndex - 2, validCount) + 1;
+        }
+        updateScheduleApplyButtonState();
+      });
+      document.getElementById('btnElevatorDown').addEventListener('click', () => {
+        const sel = document.getElementById('scheduleStartCycleSelect');
+        const validCount = sel.options.length - 1;
+        if (validCount <= 0) return;
+        if (sel.selectedIndex <= 0) {
+          sel.selectedIndex = 1;
+        } else {
+          sel.selectedIndex = mod(sel.selectedIndex, validCount) + 1;
+        }
+        updateScheduleApplyButtonState();
+      });
+
+      document.getElementById('swapsFilterElementSelect').addEventListener('change', (e) => {
+        swapsFilterElementId = Number(e.target.value);
+        renderActiveSwapsList();
+      });
+      document.getElementById('btnSwapsFilterIndividual').addEventListener('click', () => {
+        swapsFilterMode = 'individual';
+        syncSwapsFilterBarUI();
+        renderActiveSwapsList();
+      });
+      document.getElementById('btnSwapsFilterAll').addEventListener('click', () => {
+        swapsFilterMode = 'all';
+        syncSwapsFilterBarUI();
+        renderActiveSwapsList();
+      });
+
+      document.getElementById('btnCloseSwapsModal').addEventListener('click', closeSwapsModal);
+      document.getElementById('btnCloseSwapPdfModal').addEventListener('click', closeSwapPdfModal);
+      document.getElementById('btnDownloadCurrentSwapPdf').addEventListener('click', () => downloadCurrentSwapPdf(false));
+      document.getElementById('btnShareCurrentSwapPdf').addEventListener('click', shareCurrentSwapPdf);
+      document.getElementById('btnDownloadAllSwapPdfs').addEventListener('click', () => downloadCurrentSwapPdf(true));
+
+      document.getElementById('btnCategoryNormal').addEventListener('click', () => {
+        activeSwapCategory = 'normal';
+        updateSwapCategoryUI();
+      });
+      document.getElementById('btnCategoryCertas').addEventListener('click', () => {
+        activeSwapCategory = 'certas';
+        updateSwapCategoryUI();
+      });
+      document.getElementById('btnSubType12').addEventListener('click', () => {
+        activeCertasSubType = '1_2';
+        updateCertasSubTypeUI();
+      });
+      document.getElementById('btnSubType24').addEventListener('click', () => {
+        activeCertasSubType = '2_4';
+        updateCertasSubTypeUI();
+      });
+
+      document.getElementById('swapStartDate').addEventListener('change', () => {
+        if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();
+        else refreshCertasElementSelectors();
+        updateSwapButtonsDisabledState();
+      });
+      document.getElementById('swapEndDate').addEventListener('change', () => {
+        if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();
+        updateSwapButtonsDisabledState();
+      });
+      document.getElementById('normalEl1').addEventListener('change', () => {
+        updateNormalEl1ShiftsDropdown('');
+        refreshNormalEl2Dropdown(
+          document.getElementById('normalEl2').value,
+          document.getElementById('normalShiftCode2').value
+        );
+        updateSwapButtonsDisabledState();
+      });
+      document.getElementById('normalShiftCode1').addEventListener('change', () => {
+        refreshNormalEl2Dropdown(
+          document.getElementById('normalEl2').value,
+          document.getElementById('normalShiftCode2').value
+        );
+        updateSwapButtonsDisabledState();
+      });
+      document.getElementById('normalEl2').addEventListener('change', () => {
+        updateNormalEl2ShiftsDropdown('');
+        updateSwapButtonsDisabledState();
+      });
+      document.getElementById('normalShiftCode2').addEventListener('change', updateSwapButtonsDisabledState);
+      document.getElementById('swap24Elevador').addEventListener('change', () => {
+        refreshCertasElementSelectors();
+        updateSwapButtonsDisabledState();
+      });
+      ['swapElA', 'swapElB', 'swapElC'].forEach((id) => {
+        document.getElementById(id).addEventListener('change', updateSwapButtonsDisabledState);
+      });
+
+      document.getElementById('btnApplyNormalSwap').addEventListener('click', applyNormalSwapRule);
+      document.getElementById('btnApplyCertasSwap').addEventListener('click', applyCertasSwapRule);
+      document.getElementById('btnClearAllSwaps').addEventListener('click', () => {
+        if (!isAdmin()) {
+          showToast('Apenas o Administrador pode remover todas as trocas.');
+          return;
+        }
+        openConfirmDialog(
+          'Remover Todas as Trocas',
+          'Deseja remover todas as regras de Trocas Normais e Trocas Certas aplicadas?',
+          () => {
+            if (typeof window.recordDeletedEntity === 'function') {
+              appState.swapRules.forEach((r) => window.recordDeletedEntity('swap', r.id));
+            }
+            appState.swapRules = [];
+            saveState();
+            updateNotificationsBadge(false);
+            renderActiveSwapsList();
+            renderActiveView();
+            if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();
+            showToast('Todas as trocas foram removidas.');
+          }
+        );
+      });
+
+      document.getElementById('btnCloseDayModal').addEventListener('click', closeDayModal);
+      document.getElementById('btnCloseCustomizeModal').addEventListener('click', closeCustomizeModal);
+      document.getElementById('btnSaveShiftColors').addEventListener('click', saveShiftColors);
+      document.getElementById('btnResetShiftColors').addEventListener('click', () => {
+        appState.shifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
+        appState.appBgColor = '#020617';
+        applyAppBackgroundColor('#020617');
+        saveCurrentUserAppearance();
+        syncControlsUI();
+        renderActiveView();
+        openCustomizeModal();
+        showToast('Cores, siglas e fundo repostos para o padrão.');
+      });
+
+      document.getElementById('btnCloseQuickEditModal').addEventListener('click', closeQuickShiftEditModal);
+
+      document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirmDialog);
+      document.getElementById('btnConfirmOk').addEventListener('click', () => {
+        if (confirmCallback) confirmCallback();
+        closeConfirmDialog();
+      });
+    });
+  </script>
 
   <!-- ==================== INTEGRAÇÃO COM GOOGLE APPS SCRIPT (/exec) ==================== -->
   <script>
@@ -7687,6 +8775,11 @@
         }
       }
 
+      window.setChangePasswordMode = setChangePasswordMode;
+      window.handleLoginSubmit = handleLoginSubmit;
+      window.handleChangePasswordSubmit = handleChangePasswordSubmit;
+      window.handleSaveFirstAdmin = handleSaveFirstAdmin;
+
       function handleLoginSubmit() {
         clearLoginError();
         const emailInp = document.getElementById('loginEmailInput');
@@ -7956,4 +9049,49 @@
           handleChangePasswordSubmit();
         });
         document.getElementById('loginEmailInput')?.addEventListener('input', () => {
-       
+          resetFirstLoginPrompt();
+          clearLoginError();
+        });
+        ['loginEmailInput', 'loginPasswordInput', 'loginConfirmPasswordInput'].forEach((inpId) => {
+          document.getElementById(inpId)?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleLoginSubmit();
+            }
+          });
+        });
+        document.getElementById('btnSaveFirstAdmin')?.addEventListener('click', handleSaveFirstAdmin);
+        document.getElementById('btnLogout')?.addEventListener('click', logoutCurrentUser);
+        document.getElementById('btnSwitchUser')?.addEventListener('click', switchUser);
+
+        document.getElementById('btnOpenNotifications')?.addEventListener('click', openNotificationsModal);
+        document.getElementById('btnCloseNotificationsModal')?.addEventListener('click', () => {
+          document.getElementById('notificationsModal')?.classList.add('hidden');
+        });
+
+        const btnApp = document.getElementById('btnSwapFilterApproved');
+        const btnPen = document.getElementById('btnSwapFilterPending');
+        const syncSwapVisButtons = () => {
+          const act = 'px-2 py-1 text-[11px] font-bold rounded-md bg-emerald-600 text-white shadow-xs transition';
+          const pendAct = 'px-2 py-1 text-[11px] font-bold rounded-md bg-orange-500 text-slate-950 shadow-xs transition';
+          const inact = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
+          if (btnApp) btnApp.className = swapVisibilityMode === 'approved' ? act : inact;
+          if (btnPen) btnPen.className = swapVisibilityMode === 'all_with_pending' ? pendAct : inact;
+        };
+        syncSwapVisButtons();
+
+        btnApp?.addEventListener('click', () => {
+          swapVisibilityMode = 'approved';
+          syncSwapVisButtons();
+          renderActiveView();
+        });
+        btnPen?.addEventListener('click', () => {
+          swapVisibilityMode = 'all_with_pending';
+          syncSwapVisButtons();
+          renderActiveView();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
