@@ -1177,6 +1177,8 @@
     let pendingFirstLoginElId = null;
     let lastNotifCount = 0;
     let userManuallySelectedElement = false;
+    let isProgrammaticScroll = false;
+    let programmaticScrollTimer = null;
 
     function isAdmin() {
       return Boolean(currentUser && Number(currentUser.level) === 1);
@@ -1245,30 +1247,14 @@
     }
 
     function loadSession() {
-      try {
-        const raw = localStorage.getItem(SESSION_KEY);
-        if (!raw) return null;
-        const s = JSON.parse(raw);
-        if (!s || !s.email) return null;
-        const el = appState.elements.find(
-          (e) => Number(e.id) === Number(s.id) &&
-            String(e.email || '').trim().toLowerCase() === String(s.email || '').trim().toLowerCase()
-        ) || appState.elements.find(
-          (e) => String(e.email || '').trim().toLowerCase() === String(s.email || '').trim().toLowerCase()
-        );
-        if (!el) return null;
-        return { id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) };
-      } catch (e) {
-        return null;
-      }
+      // Sessão apenas em memória: qualquer refresh no browser exige novamente o Login
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      return null;
     }
 
     function saveSession(userObj) {
       currentUser = userObj;
-      try {
-        if (userObj) localStorage.setItem(SESSION_KEY, JSON.stringify(userObj));
-        else localStorage.removeItem(SESSION_KEY);
-      } catch (e) {}
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
     }
 
     function getPendingSwapsAwaitingMe() {
@@ -1523,6 +1509,8 @@
       appState.preferredElementId = Number(targetEl.id);
       appState.selectedElement = Number(targetEl.id);
       appState.displayMode = 'individual';
+      appState.viewMode = 'month';
+      appState.focusedDate = formatDateISO(new Date());
 
       saveSession({ id: Number(targetEl.id), email: String(targetEl.email).trim(), level: 1 });
       saveState();
@@ -1537,13 +1525,12 @@
 
     function checkLoginOnStartup() {
       const overlay = document.getElementById('loginOverlay');
-      const saved = loadSession();
-      if (saved) {
-        currentUser = saved;
+      if (currentUser && currentUser.id) {
         if (overlay) overlay.classList.add('hidden');
         applyRoleRestrictionsUI();
       } else {
         currentUser = null;
+        try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
         resetLoginFormUI();
         refreshFirstAdminSetupUI();
         if (overlay) overlay.classList.remove('hidden');
@@ -1608,6 +1595,8 @@
       }
 
       userManuallySelectedElement = false;
+      appState.viewMode = 'month';
+      appState.focusedDate = formatDateISO(new Date());
       const loggedUid = Number(el.id);
       if (Number(el.level || 2) !== 3) {
         appState.preferredElementId = loggedUid;
@@ -3364,12 +3353,44 @@
       return wrapper;
     }
 
+    function scrollTargetIntoCalendarContainer(target, behavior = 'auto') {
+      const scrollContainer = document.getElementById('calendarScrollContainer');
+      if (!scrollContainer || !target) return;
+
+      isProgrammaticScroll = true;
+      clearTimeout(programmaticScrollTimer);
+
+      const alignNow = () => {
+        if (!target.isConnected) return;
+        const containerRect = scrollContainer.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+        const topPos = Math.max(0, scrollContainer.scrollTop + (targetRect.top - containerRect.top));
+        if (behavior === 'smooth') {
+          scrollContainer.scrollTo({ top: topPos, behavior: 'smooth' });
+        } else {
+          scrollContainer.scrollTop = topPos;
+        }
+      };
+
+      alignNow();
+      requestAnimationFrame(() => {
+        alignNow();
+        programmaticScrollTimer = setTimeout(() => {
+          isProgrammaticScroll = false;
+        }, 180);
+      });
+    }
+
     function initContinuousMonths(centerDateISO) {
+      isProgrammaticScroll = true;
+      clearTimeout(programmaticScrollTimer);
+
       const container = document.getElementById('monthContinuousView');
       container.innerHTML = '';
       renderedMonths = [];
 
-      const center = parseDateISO(centerDateISO);
+      const safeISO = centerDateISO || formatDateISO(new Date());
+      const center = parseDateISO(safeISO);
       const baseYear = center.getFullYear();
       const baseMonth = center.getMonth();
 
@@ -3419,7 +3440,7 @@
       const container = document.getElementById('monthContinuousView');
       const target = container.querySelector(`.month-block[data-year="${year}"][data-month="${monthIndex}"]`);
       if (target) {
-        target.scrollIntoView({ behavior, block: 'start' });
+        scrollTargetIntoCalendarContainer(target, behavior);
       }
     }
 
@@ -3552,11 +3573,14 @@
     }
 
     function initContinuousWeeks(centerDateISO) {
+      isProgrammaticScroll = true;
+      clearTimeout(programmaticScrollTimer);
+
       const container = document.getElementById('weekViewContainer');
       container.innerHTML = '';
       renderedWeeks = [];
 
-      const centerMonday = getMondayOfWeek(centerDateISO);
+      const centerMonday = getMondayOfWeek(centerDateISO || formatDateISO(new Date()));
       for (let offset = -3; offset <= 4; offset++) {
         const mon = addDaysISO(centerMonday, offset * 7);
         renderedWeeks.push(mon);
@@ -3564,7 +3588,7 @@
       }
 
       const target = container.querySelector(`.week-block[data-monday="${centerMonday}"]`);
-      if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      if (target) scrollTargetIntoCalendarContainer(target, 'auto');
     }
 
     function prependEarlierWeeks(count = 2) {
@@ -3724,18 +3748,22 @@
     }
 
     function initContinuousDays(centerDateISO) {
+      isProgrammaticScroll = true;
+      clearTimeout(programmaticScrollTimer);
+
       const container = document.getElementById('dayViewContainer');
       container.innerHTML = '';
       renderedDays = [];
 
+      const safeISO = centerDateISO || formatDateISO(new Date());
       for (let offset = -10; offset <= 14; offset++) {
-        const dISO = addDaysISO(centerDateISO, offset);
+        const dISO = addDaysISO(safeISO, offset);
         renderedDays.push(dISO);
         container.appendChild(buildDayBlock(dISO));
       }
 
-      const target = container.querySelector(`.day-block[data-date="${centerDateISO}"]`);
-      if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      const target = container.querySelector(`.day-block[data-date="${safeISO}"]`);
+      if (target) scrollTargetIntoCalendarContainer(target, 'auto');
     }
 
     function prependEarlierDays(count = 7) {
@@ -7371,6 +7399,9 @@
       const scrollContainer = document.getElementById('calendarScrollContainer');
 
       function updateFocusedDateFromScroll() {
+        if (isProgrammaticScroll) return;
+        const loginEl = document.getElementById('loginOverlay');
+        if (loginEl && !loginEl.classList.contains('hidden')) return;
         const containerRect = scrollContainer.getBoundingClientRect();
         const anchorY = containerRect.top + 36;
 
@@ -7468,10 +7499,14 @@
 
       let scrollDebounce = null;
       scrollContainer.addEventListener('scroll', () => {
+        if (isProgrammaticScroll) return;
+        const loginEl = document.getElementById('loginOverlay');
+        if (loginEl && !loginEl.classList.contains('hidden')) return;
         updateFocusedDateFromScroll();
         if (scrollDebounce) return;
         scrollDebounce = setTimeout(() => {
           scrollDebounce = null;
+          if (isProgrammaticScroll) return;
           const { scrollTop, scrollHeight, clientHeight } = scrollContainer;
 
           if (appState.viewMode === 'month') {
@@ -8723,7 +8758,10 @@
                   if (typeof renderElementsManagementList === 'function') renderElementsManagementList();
                 }
 
-                if (scrollContainer) {
+                if (!currentUser) {
+                  appState.focusedDate = formatDateISO(new Date());
+                  if (typeof renderActiveView === 'function') renderActiveView();
+                } else if (scrollContainer && savedScrollTop > 0) {
                   scrollContainer.scrollTop = savedScrollTop;
                 }
               }
