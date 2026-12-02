@@ -350,6 +350,46 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL PARTILHA ALTERNATIVA DE BACKUP ==================== -->
+  <div id="shareBackupFallbackModal" class="fixed inset-0 bg-black/75 z-[65] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-base text-white">Partilhar Backup</h3>
+          <p class="text-xs text-slate-300">Escolha como pretende enviar ou guardar no seu Drive</p>
+        </div>
+        <button id="btnCloseShareFallbackModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-200 hover:text-white">✕</button>
+      </div>
+      <div class="p-4 space-y-2.5 text-sm">
+        <p id="shareFallbackReason" class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2"></p>
+
+        <button id="btnFallbackDriveWeb" type="button" class="w-full text-left px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold flex items-center gap-3 transition shadow">
+          <span>☁️</span>
+          <div>
+            <div class="text-xs font-extrabold">Guardar no Google Drive</div>
+            <div class="text-[10px] text-sky-100 font-normal">Transfere o .json e abre o seu Google Drive para carregar</div>
+          </div>
+        </button>
+
+        <button id="btnFallbackEmail" type="button" class="w-full text-left px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-bold flex items-center gap-3 transition">
+          <span>📧</span>
+          <div>
+            <div class="text-xs font-extrabold">Enviar por Email / Gmail</div>
+            <div class="text-[10px] text-slate-400 font-normal">Transfere o .json e abre uma nova mensagem para anexar</div>
+          </div>
+        </button>
+
+        <button id="btnFallbackCopyJson" type="button" class="w-full text-left px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-200 font-bold flex items-center gap-3 transition">
+          <span>📋</span>
+          <div>
+            <div class="text-xs font-extrabold">Copiar Backup (Texto JSON)</div>
+            <div class="text-[10px] text-slate-400 font-normal">Copia os dados para colar no WhatsApp, Gmail ou Notas</div>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL 1: MENU ELEMENTOS ==================== -->
   <div id="elementsModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
@@ -5682,41 +5722,56 @@
       showToast('Backup completo exportado com sucesso!');
     }
 
+    function openShareFallbackModal(reasonText) {
+      const reasonEl = document.getElementById('shareFallbackReason');
+      if (reasonEl) {
+        reasonEl.textContent = reasonText || 'Este navegador bloqueia a partilha direta de ficheiros. Use uma das opções abaixo:';
+      }
+      document.getElementById('shareBackupFallbackModal').classList.remove('hidden');
+    }
+
+    function closeShareFallbackModal() {
+      document.getElementById('shareBackupFallbackModal').classList.add('hidden');
+    }
+
     async function shareBackupToDriveJSON() {
       const baseName = `backup_completo_turnos_ep_${formatDateISO(new Date())}`;
       const dataStr = JSON.stringify(appState, null, 2);
 
-      const jsonFile = new File(
-        [new Blob([dataStr], { type: 'application/json' })],
-        `${baseName}.json`,
-        { type: 'application/json' }
-      );
-      const txtFile = new File(
-        [new Blob([dataStr], { type: 'text/plain;charset=utf-8' })],
-        `${baseName}.txt`,
-        { type: 'text/plain' }
-      );
+      const txtFile = new File([dataStr], `${baseName}.txt`, { type: 'text/plain' });
+      const jsonFile = new File([dataStr], `${baseName}.json`, { type: 'application/json' });
+
+      let reason = 'Este navegador não disponibiliza a partilha nativa de ficheiros (comum no PC ou em alguns navegadores móveis).';
 
       if (typeof navigator.share === 'function') {
-        const candidates = [jsonFile, txtFile];
+        const candidates = [txtFile, jsonFile];
+        let triedAny = false;
+
         for (const candidate of candidates) {
-          if (navigator.canShare && navigator.canShare({ files: [candidate] })) {
-            try {
-              await navigator.share({
-                title: 'Backup Turnos EP',
-                text: `Cópia de segurança completa (${candidate.name})`,
-                files: [candidate]
-              });
-              showToast('Backup partilhado com sucesso!');
-              return;
-            } catch (err) {
-              if (err && err.name === 'AbortError') return;
-            }
+          const canCheck = typeof navigator.canShare === 'function';
+          const allowed = canCheck ? navigator.canShare({ files: [candidate] }) : true;
+          if (!allowed) continue;
+
+          triedAny = true;
+          try {
+            await navigator.share({
+              title: 'Backup Turnos EP',
+              files: [candidate]
+            });
+            showToast('Backup partilhado com sucesso!');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            reason = `O navegador recusou a partilha direta (${err && err.name ? err.name : 'erro'}). Escolha uma opção abaixo:`;
           }
+        }
+
+        if (!triedAny) {
+          reason = 'Este navegador não permite partilhar ficheiros .json/.txt diretamente (no telemóvel, abra no Google Chrome ou use as opções abaixo):';
         }
       }
 
-      showToast('Este navegador não suporta partilha direta de ficheiros. Use "Exportar backup completo (.json)" abaixo.');
+      openShareFallbackModal(reason);
     }
 
     function importBackupJSON(file) {
@@ -6150,6 +6205,31 @@
       document.getElementById('btnBackupShareDrive').addEventListener('click', () => {
         closeBackupModal();
         shareBackupToDriveJSON();
+      });
+      document.getElementById('btnCloseShareFallbackModal').addEventListener('click', closeShareFallbackModal);
+      document.getElementById('btnFallbackDriveWeb').addEventListener('click', () => {
+        closeShareFallbackModal();
+        exportBackupJSON();
+        window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener');
+        showToast('Backup transferido! Carregue o ficheiro no Google Drive aberto.');
+      });
+      document.getElementById('btnFallbackEmail').addEventListener('click', () => {
+        closeShareFallbackModal();
+        exportBackupJSON();
+        const fileName = `backup_completo_turnos_ep_${formatDateISO(new Date())}.json`;
+        const subject = encodeURIComponent(`Backup Turnos EP (${formatDatePT(formatDateISO(new Date()))})`);
+        const body = encodeURIComponent(`Em anexo envio o ficheiro de backup (${fileName}).`);
+        window.location.href = `mailto:?subject=${subject}&body=${body}`;
+      });
+      document.getElementById('btnFallbackCopyJson').addEventListener('click', async () => {
+        const dataStr = JSON.stringify(appState, null, 2);
+        try {
+          await navigator.clipboard.writeText(dataStr);
+          closeShareFallbackModal();
+          showToast('Backup copiado! Pode colar no WhatsApp, Gmail ou Notas.');
+        } catch (err) {
+          showToast('Não foi possível copiar automaticamente. Use "Exportar backup completo (.json)".');
+        }
       });
       document.getElementById('btnBackupExportFull').addEventListener('click', () => {
         closeBackupModal();
