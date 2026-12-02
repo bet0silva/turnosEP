@@ -72,6 +72,33 @@
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
     }
 
+    .swap-pending-badge {
+      box-shadow: 0 0 0 2px #fb923c, 0 0 8px rgba(251, 146, 60, 0.6);
+      border: 1px dashed #fed7aa !important;
+      border-radius: 9999px !important;
+      position: relative;
+      z-index: 2;
+    }
+
+    .swap-pending-badge::after {
+      content: '⏳';
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 14px;
+      height: 14px;
+      background: #fb923c;
+      color: #0f172a;
+      font-size: 8px;
+      font-weight: 800;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
     .today-ring {
       box-shadow: inset 0 0 0 2px #38bdf8;
     }
@@ -184,6 +211,66 @@
 </head>
 <body class="bg-slate-950 text-slate-100 flex flex-col h-[100dvh] overflow-hidden select-none">
 
+  <!-- ==================== ECRÃ DE LOGIN ==================== -->
+  <div id="loginOverlay" class="fixed inset-0 bg-slate-950 z-[90] flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl">
+      <div class="text-center space-y-1">
+        <h1 class="font-extrabold text-xl text-white">Turnos EP</h1>
+        <p id="loginSubtitle" class="text-xs text-slate-400">Introduza o seu email registado pelo Administrador</p>
+      </div>
+
+      <form id="loginForm" class="space-y-3" onsubmit="return false;">
+        <div>
+          <label for="loginEmailInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Email / Utilizador</label>
+          <input id="loginEmailInput" type="email" autocomplete="username" placeholder="exemplo@email.pt"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+        </div>
+
+        <div id="loginPasswordWrap">
+          <label id="loginPasswordLabel" for="loginPasswordInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe</label>
+          <div class="flex gap-1.5">
+            <input id="loginPasswordInput" type="password" autocomplete="current-password" placeholder="••••••••"
+              class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+            <button type="button"
+              onclick="var i=document.getElementById('loginPasswordInput');if(i){i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁️':'🙈';}"
+              class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700 shrink-0"
+              title="Mostrar/ocultar palavra-passe">👁️</button>
+          </div>
+        </div>
+
+        <div id="loginConfirmPasswordWrap" class="hidden">
+          <label for="loginConfirmPasswordInput" class="block text-[11px] font-semibold text-amber-300 mb-1">Confirmar Nova Palavra-passe (1.ª Entrada)</label>
+          <input id="loginConfirmPasswordInput" type="password" autocomplete="new-password" placeholder="Repita a palavra-passe"
+            class="w-full bg-slate-950 border border-amber-500/60 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400" />
+        </div>
+
+        <p id="loginErrorText" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-xl px-3 py-2"></p>
+
+        <button id="btnDoLogin" type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm shadow transition">
+          Entrar
+        </button>
+
+        <button id="btnLoginOpenSync" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold text-xs border border-slate-700 transition">
+          ☁️ Configurar / Ler Dados do Drive
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL NOTIFICAÇÕES DE TROCAS ==================== -->
+  <div id="notificationsModal" class="fixed inset-0 bg-black/75 z-[65] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-base text-white">Notificações de Trocas</h3>
+          <p class="text-xs text-slate-400">Confirme ou recuse os pedidos em que está envolvido</p>
+        </div>
+        <button id="btnCloseNotificationsModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
+      </div>
+      <div id="notificationsModalBody" class="p-4 overflow-y-auto space-y-3 text-xs sm:text-sm"></div>
+    </div>
+  </div>
+
   <!-- ==================== PARTE SUPERIOR FIXA REDUZIDA ==================== -->
   <header class="bg-slate-900 border-b border-slate-800 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1.5 shrink-0 z-30 shadow-md">
     <div class="flex items-center gap-1.5 min-w-0">
@@ -215,6 +302,21 @@
         <button id="btnViewWeek" type="button" class="px-2 py-1 text-[11px] font-semibold rounded-md transition">Semana</button>
         <button id="btnViewDay" type="button" class="px-2 py-1 text-[11px] font-semibold rounded-md transition">Dia</button>
       </div>
+
+      <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700 shrink-0" title="Mostrar apenas trocas autorizadas por todos ou incluir trocas por autorizar">
+        <button id="btnSwapFilterApproved" type="button" class="px-2 py-1 text-[11px] font-bold rounded-md bg-emerald-600 text-white shadow-xs transition">
+          Autoriz.
+        </button>
+        <button id="btnSwapFilterPending" type="button" class="px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition">
+          + Pend.
+        </button>
+      </div>
+
+      <button id="btnOpenNotifications" type="button" title="Notificações de trocas por autorizar"
+        class="relative px-2 py-1 text-xs font-extrabold rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition active:scale-95 shrink-0">
+        🔔
+        <span id="notifBadgeCount" class="hidden absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center shadow">0</span>
+      </button>
 
       <button id="btnToggleT1Minus1" type="button" title="Colocar o 1.º Turno (T1) no dia anterior para todos os elementos"
         class="px-2 py-1 text-[11px] font-extrabold rounded-lg border transition active:scale-95 shrink-0">
@@ -293,6 +395,15 @@
       </button>
     </nav>
 
+    <div class="p-3 border-t border-slate-800 flex items-center justify-between gap-2 bg-slate-950/50">
+      <div class="min-w-0">
+        <div id="drawerUserLabel" class="text-xs font-bold text-white truncate">Sem sessão</div>
+        <div id="drawerUserLevel" class="text-[10px] text-amber-300 font-semibold truncate"></div>
+      </div>
+      <button id="btnLogout" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/60 text-rose-300 text-xs font-bold shrink-0 transition">
+        Sair
+      </button>
+    </div>
     <div class="p-3 border-t border-slate-800 text-[11px] text-slate-500">
       Ciclo: T1 (00-08) → F → T2 (08-16) → T3 (08-19) → T4 (16-00) → F
     </div>
@@ -451,6 +562,21 @@
             <div class="sm:col-span-2">
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">SRH</label>
               <input id="elInputSRH" type="text" placeholder="Ex.: 123456" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Email / Utilizador</label>
+              <input id="elInputEmail" type="email" placeholder="Ex.: elemento@ep.pt" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nível de Acesso</label>
+              <select id="elInputLevel" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-medium">
+                <option value="2">Nível 2 — Utilizador</option>
+                <option value="1">Nível 1 — Administrador</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe (deixe vazio para o utilizador definir na 1.ª entrada)</label>
+              <input id="elInputPassword" type="text" placeholder="Vazio = pedir nova palavra-passe na 1.ª entrada" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
           </div>
 
@@ -827,7 +953,7 @@
   </div>
 
 <!-- Modal de Configuração e Sincronização com Google Apps Script -->
-  <div id="scriptSyncModal" class="fixed inset-0 bg-black/75 z-[60] hidden items-end sm:items-center justify-center p-0 sm:p-4">
+  <div id="scriptSyncModal" class="fixed inset-0 bg-black/75 z-[95] hidden items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
         <div>
@@ -958,6 +1084,406 @@
     }
 
     let appState = loadState();
+
+    /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
+    const SESSION_KEY = 'turnos_ep_session_v1';
+    let currentUser = null; // { id, email, level }
+    let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
+    let pendingFirstLoginElId = null;
+    let lastNotifCount = 0;
+
+    function isAdmin() {
+      return Boolean(currentUser && Number(currentUser.level) === 1);
+    }
+
+    function getCurrentUserId() {
+      return currentUser ? Number(currentUser.id) : null;
+    }
+
+    function getUserNotePrefix() {
+      const uid = getCurrentUserId();
+      return uid !== null && uid > 0 ? `u${uid}|` : '';
+    }
+
+    function isSwapRuleVisibleInCalendar(rule) {
+      if (!rule) return false;
+      const status = rule.status || 'approved';
+      if (status === 'rejected') return false;
+      if (status === 'approved') return true;
+      if (swapVisibilityMode === 'all_with_pending') {
+        if (isAdmin()) return true;
+        const uid = getCurrentUserId();
+        if (!uid) return false;
+        const participants = rule.category === 'certas'
+          ? [Number(rule.elA), Number(rule.elB), Number(rule.elC)]
+          : [Number(rule.el1), Number(rule.el2)];
+        return participants.includes(uid);
+      }
+      return false;
+    }
+
+    function isSwapRulePending(rule) {
+      return Boolean(rule && rule.status === 'pending');
+    }
+
+    function getSwapParticipants(rule) {
+      if (!rule) return [];
+      if (rule.category === 'certas') {
+        return [Number(rule.elA), Number(rule.elB), Number(rule.elC)].filter((n) => !Number.isNaN(n) && n > 0);
+      }
+      return [Number(rule.el1), Number(rule.el2)].filter((n) => !Number.isNaN(n) && n > 0);
+    }
+
+    function loadSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return null;
+        const s = JSON.parse(raw);
+        if (!s || !s.email) return null;
+        const el = appState.elements.find(
+          (e) => Number(e.id) === Number(s.id) &&
+            String(e.email || '').trim().toLowerCase() === String(s.email || '').trim().toLowerCase()
+        ) || appState.elements.find(
+          (e) => String(e.email || '').trim().toLowerCase() === String(s.email || '').trim().toLowerCase()
+        );
+        if (!el) return null;
+        return { id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveSession(userObj) {
+      currentUser = userObj;
+      try {
+        if (userObj) localStorage.setItem(SESSION_KEY, JSON.stringify(userObj));
+        else localStorage.removeItem(SESSION_KEY);
+      } catch (e) {}
+    }
+
+    function getPendingSwapsAwaitingMe() {
+      const uid = getCurrentUserId();
+      if (!uid) return [];
+      return appState.swapRules.filter((r) => {
+        if (r.status !== 'pending') return false;
+        if (!r.approvals || r.approvals[uid] === undefined) return false;
+        return r.approvals[uid] === false;
+      });
+    }
+
+    function getPendingSwapsRequestedByOrInvolvingMe() {
+      const uid = getCurrentUserId();
+      if (!uid) return [];
+      return appState.swapRules.filter((r) => {
+        if (r.status !== 'pending') return false;
+        if (isAdmin()) return true;
+        return getSwapParticipants(r).includes(uid) || Number(r.requestedBy) === uid;
+      });
+    }
+
+    function updateNotificationsBadge(notifyIfIncreased = false) {
+      const awaitingMe = getPendingSwapsAwaitingMe();
+      const count = awaitingMe.length;
+      const badge = document.getElementById('notifBadgeCount');
+      if (badge) {
+        if (count > 0) {
+          badge.textContent = String(count);
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+      if (notifyIfIncreased && count > lastNotifCount) {
+        showToast(`🔔 Tem ${count} pedido(s) de troca a aguardar a sua confirmação!`);
+      }
+      lastNotifCount = count;
+    }
+
+    function syncSwapVisibilityFilterUI() {
+      const btnApp = document.getElementById('btnSwapFilterApproved');
+      const btnPend = document.getElementById('btnSwapFilterPending');
+      if (!btnApp || !btnPend) return;
+      if (swapVisibilityMode === 'approved') {
+        btnApp.className = 'px-2 py-1 text-[11px] font-bold rounded-md bg-emerald-600 text-white shadow-xs transition';
+        btnPend.className = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
+      } else {
+        btnPend.className = 'px-2 py-1 text-[11px] font-bold rounded-md bg-amber-500 text-slate-950 shadow-xs transition';
+        btnApp.className = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
+      }
+    }
+
+    function applyRoleRestrictionsUI() {
+      const admin = isAdmin();
+      const el = currentUser && currentUser.id ? getElementById(currentUser.id) : null;
+
+      // Menus exclusivos do Administrador (Nível 1)
+      document.querySelectorAll('[data-nav="elements"], #btnQuickElements, [data-nav="backup"]').forEach((btn) => {
+        btn.classList.toggle('hidden', !admin);
+      });
+
+      // Para utilizador Nível 2: define-se automaticamente como Elemento Preferencial na sessão
+      if (el && !admin) {
+        appState.preferredElementId = Number(el.id);
+        if (!appState.selectedElement || Number(appState.selectedElement) !== Number(el.id)) {
+          appState.selectedElement = Number(el.id);
+        }
+        appState.displayMode = 'individual';
+      }
+
+      const lbl = document.getElementById('drawerUserLabel');
+      const lvl = document.getElementById('drawerUserLevel');
+      if (lbl) lbl.textContent = el ? formatElementShortLabel(el) : 'Administrador (Inicial)';
+      if (lvl) lvl.textContent = admin ? 'Nível 1 — Administrador' : 'Nível 2 — Utilizador';
+
+      syncSwapVisibilityFilterUI();
+      updateNotificationsBadge(false);
+    }
+
+    function resetLoginFormUI() {
+      pendingFirstLoginElId = null;
+      const errEl = document.getElementById('loginErrorText');
+      if (errEl) errEl.classList.add('hidden');
+      const sub = document.getElementById('loginSubtitle');
+      if (sub) sub.textContent = 'Introduza o seu email registado pelo Administrador';
+      const pwdLbl = document.getElementById('loginPasswordLabel');
+      if (pwdLbl) pwdLbl.textContent = 'Palavra-passe';
+      const confirmWrap = document.getElementById('loginConfirmPasswordWrap');
+      if (confirmWrap) confirmWrap.classList.add('hidden');
+      const btn = document.getElementById('btnDoLogin');
+      if (btn) btn.textContent = 'Entrar';
+    }
+
+    function checkLoginOnStartup() {
+      const hasAnyEmailConfigured = appState.elements.some((el) => String(el.email || '').trim() !== '');
+      const overlay = document.getElementById('loginOverlay');
+      if (!hasAnyEmailConfigured) {
+        currentUser = { id: 0, email: 'admin@local', level: 1 };
+        if (overlay) overlay.classList.add('hidden');
+        applyRoleRestrictionsUI();
+        return;
+      }
+
+      const saved = loadSession();
+      if (saved) {
+        currentUser = saved;
+        if (overlay) overlay.classList.add('hidden');
+        applyRoleRestrictionsUI();
+      } else {
+        currentUser = null;
+        resetLoginFormUI();
+        if (overlay) overlay.classList.remove('hidden');
+      }
+    }
+
+    function handleLoginSubmit() {
+      const email = (document.getElementById('loginEmailInput').value || '').trim().toLowerCase();
+      const pass = document.getElementById('loginPasswordInput').value || '';
+      const confirmPass = document.getElementById('loginConfirmPasswordInput').value || '';
+      const errEl = document.getElementById('loginErrorText');
+      errEl.classList.add('hidden');
+
+      const showErr = (msg) => {
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+      };
+
+      if (!email) return showErr('Introduza o seu email.');
+
+      const el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
+      if (!el) return showErr('Email não autorizado. Contacte o Administrador (Nível 1).');
+
+      const hasPassword = Boolean(String(el.password || '').trim());
+
+      if (!hasPassword) {
+        if (pendingFirstLoginElId !== Number(el.id)) {
+          pendingFirstLoginElId = Number(el.id);
+          document.getElementById('loginPasswordLabel').textContent = 'Definir Nova Palavra-passe (1.ª Entrada)';
+          document.getElementById('loginConfirmPasswordWrap').classList.remove('hidden');
+          document.getElementById('loginPasswordInput').value = '';
+          document.getElementById('loginConfirmPasswordInput').value = '';
+          document.getElementById('loginSubtitle').textContent = `Bem-vindo, ${getFirstAndLastName(el.name)}. Crie a sua palavra-passe de acesso.`;
+          document.getElementById('btnDoLogin').textContent = 'Guardar Palavra-passe e Entrar';
+          document.getElementById('loginPasswordInput').focus();
+          return;
+        }
+        if (pass.length < 4) return showErr('A palavra-passe deve ter pelo menos 4 caracteres.');
+        if (pass !== confirmPass) return showErr('As palavras-passe não coincidem.');
+
+        el.password = pass;
+        pendingFirstLoginElId = null;
+        saveState();
+      } else {
+        if (!pass) return showErr('Introduza a sua palavra-passe.');
+        if (pass !== el.password) return showErr('Palavra-passe incorreta.');
+      }
+
+      saveSession({ id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) });
+      document.getElementById('loginOverlay').classList.add('hidden');
+      resetLoginFormUI();
+      applyRoleRestrictionsUI();
+      syncControlsUI();
+      renderActiveView();
+      showToast(`Sessão iniciada: ${getFirstAndLastName(el.name)}`);
+    }
+
+    function openNotificationsModal() {
+      const body = document.getElementById('notificationsModalBody');
+      const uid = getCurrentUserId();
+      const awaitingMe = getPendingSwapsAwaitingMe();
+      const allPendingMine = getPendingSwapsRequestedByOrInvolvingMe().filter(
+        (r) => !awaitingMe.some((a) => Number(a.id) === Number(r.id))
+      );
+
+      const describeRule = (r) => {
+        if (r.category === 'normal') {
+          const e1 = getElementById(r.el1);
+          const e2 = getElementById(r.el2);
+          const c1 = r.shiftCode1 || r.shiftCode || '';
+          const rawC2 = String(r.shiftCode2 || r.shiftCode || '').split('|')[0];
+          return {
+            tipo: 'Troca Normal',
+            resumo: `${e1 ? formatElementShortLabel(e1) : 'El.1'} (${c1}) ↔ ${e2 ? formatElementShortLabel(e2) : 'El.2'} (${rawC2})`,
+            datas: r.startDate === r.endDate
+              ? `Data: ${formatDatePT(r.startDate)}`
+              : `Troca: ${formatDatePT(r.startDate)} • Destroca: ${formatDatePT(r.endDate)}`
+          };
+        }
+        const eA = getElementById(r.elA);
+        const eB = getElementById(r.elB);
+        const eC = getElementById(r.elC);
+        return {
+          tipo: r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`,
+          resumo: `A: ${eA ? getFirstAndLastName(eA.name) : 'A'} | B: ${eB ? getFirstAndLastName(eB.name) : 'B'} | C: ${eC ? getFirstAndLastName(eC.name) : 'C'}`,
+          datas: `${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`
+        };
+      };
+
+      const renderApprovalsChips = (r) => {
+        const parts = getSwapParticipants(r);
+        return parts.map((pid) => {
+          const pEl = getElementById(pid);
+          const pName = pEl ? getFirstAndLastName(pEl.name) : `El.${pid}`;
+          const ok = r.approvals && r.approvals[pid] === true;
+          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'}">${ok ? '✓' : '⏳'} ${pName}</span>`;
+        }).join(' ');
+      };
+
+      let html = '';
+
+      if (awaitingMe.length === 0 && allPendingMine.length === 0) {
+        html = `<p class="text-slate-400 text-center py-6">Não existem pedidos de troca pendentes.</p>`;
+      } else {
+        if (awaitingMe.length > 0) {
+          html += `<div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">A aguardar a sua confirmação (${awaitingMe.length})</h4>`;
+          awaitingMe.forEach((r) => {
+            const reqEl = getElementById(r.requestedBy);
+            const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'Colega';
+            const info = describeRule(r);
+            html += `
+              <div class="bg-slate-800/90 border border-amber-500/50 rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-extrabold text-amber-300 text-xs">${info.tipo}</span>
+                  <span class="text-[10px] text-slate-400">Pedido por: <strong class="text-slate-200">${reqName}</strong></span>
+                </div>
+                <div class="text-xs text-white font-semibold">${info.resumo}</div>
+                <div class="text-[11px] text-slate-300">${info.datas}</div>
+                <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r)}</div>
+                <div class="flex gap-2 pt-1.5">
+                  <button type="button" data-id="${r.id}" class="btn-approve-swap flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
+                    ✓ Autorizar Troca
+                  </button>
+                  <button type="button" data-id="${r.id}" class="btn-reject-swap flex-1 py-2 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-xs transition">
+                    ✕ Recusar
+                  </button>
+                </div>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+
+        if (allPendingMine.length > 0) {
+          html += `<div class="space-y-2 pt-1">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">Pedidos em espera de outros elementos (${allPendingMine.length})</h4>`;
+          allPendingMine.forEach((r) => {
+            const info = describeRule(r);
+            html += `
+              <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-3 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-sky-300 text-xs">${info.tipo}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">⏳ Por autorizar</span>
+                </div>
+                <div class="text-xs text-white font-semibold">${info.resumo}</div>
+                <div class="text-[11px] text-slate-300">${info.datas}</div>
+                <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r)}</div>
+                ${isAdmin() ? `
+                  <div class="flex gap-2 pt-1">
+                    <button type="button" data-id="${r.id}" class="btn-admin-force-approve flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px]">
+                      ✓ Autorizar (Admin)
+                    </button>
+                    <button type="button" data-id="${r.id}" class="btn-reject-swap px-3 py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900 text-rose-200 font-bold text-[11px]">
+                      ✕ Cancelar
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+      }
+
+      body.innerHTML = html;
+
+      body.querySelectorAll('.btn-approve-swap').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const rule = appState.swapRules.find((r) => Number(r.id) === Number(btn.dataset.id));
+          if (!rule) return;
+          if (!rule.approvals) rule.approvals = {};
+          rule.approvals[uid] = true;
+          const parts = getSwapParticipants(rule);
+          const allApproved = parts.every((pid) => rule.approvals[pid] === true);
+          if (allApproved) rule.status = 'approved';
+          saveState();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+          showToast(allApproved ? 'Troca autorizada por todos e aplicada no calendário!' : 'A sua confirmação foi registada. A aguardar restantes elementos.');
+        });
+      });
+
+      body.querySelectorAll('.btn-admin-force-approve').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!isAdmin()) return;
+          const rule = appState.swapRules.find((r) => Number(r.id) === Number(btn.dataset.id));
+          if (!rule) return;
+          if (!rule.approvals) rule.approvals = {};
+          getSwapParticipants(rule).forEach((pid) => { rule.approvals[pid] = true; });
+          rule.status = 'approved';
+          saveState();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+          showToast('Troca autorizada pelo Administrador!');
+        });
+      });
+
+      body.querySelectorAll('.btn-reject-swap').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.id);
+          if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
+          appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
+          saveState();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+          showToast('Pedido de troca recusado e removido.');
+        });
+      });
+
+      document.getElementById('notificationsModal').classList.remove('hidden');
+    }
     let renderedMonths = [];
     let renderedWeeks = [];
     let renderedDays = [];
@@ -1169,6 +1695,7 @@
     function hasSwapOverrideOnDate(elementId, dateISO) {
       const elId = Number(elementId);
       return appState.swapRules.some((rule) => {
+        if (!isSwapRuleVisibleInCalendar(rule)) return false;
         if (rule.category === 'certas') {
           if (dateISO < rule.startDate || dateISO > rule.endDate) return false;
           return Number(rule.elA) === elId || Number(rule.elB) === elId || Number(rule.elC) === elId;
@@ -1276,6 +1803,7 @@
       const elId = Number(elementId);
       for (let i = appState.swapRules.length - 1; i >= 0; i--) {
         const rule = appState.swapRules[i];
+        if (!isSwapRuleVisibleInCalendar(rule)) continue;
         if (rule.category !== 'certas') continue;
         if (dateISO < rule.startDate || dateISO > rule.endDate) continue;
 
@@ -1490,9 +2018,17 @@
       let items = baseCode ? [{ code: baseCode, swapped: false, note: '' }] : [];
 
       for (const rule of appState.swapRules) {
+        if (!isSwapRuleVisibleInCalendar(rule)) continue;
         if (rule.category !== 'certas') continue;
         if (dateISO < rule.startDate || dateISO > rule.endDate) continue;
         items = applyCertaRuleToItems(rule, elId, dateISO, items);
+        if (isSwapRulePending(rule)) {
+          items = items.map((it) => ({
+            ...it,
+            pending: it.swapped ? true : Boolean(it.pending),
+            note: it.note ? `[Por autorizar] ${it.note}` : (it.swapped ? '[Por autorizar]' : '')
+          }));
+        }
       }
       return items;
     }
@@ -1557,7 +2093,10 @@
       let items = getItemsBeforeNormalSwaps(elId, dateISO).map((it) => ({ ...it }));
 
       for (const rule of appState.swapRules) {
+        if (!isSwapRuleVisibleInCalendar(rule)) continue;
         if (rule.category !== 'normal') continue;
+        const rulePending = isSwapRulePending(rule);
+        const pendPrefix = rulePending ? '[Por autorizar] ' : '';
 
         const el1 = Number(rule.el1);
         const el2 = Number(rule.el2);
@@ -1587,7 +2126,8 @@
               items.push({
                 code: turnoEl2Clean,
                 swapped: true,
-                note: `Acumula ${turnoEl2Clean} de ${name2} (mantém ${turnoEl1 || 'turno próprio'})`
+                pending: rulePending,
+                note: `${pendPrefix}Acumula ${turnoEl2Clean} de ${name2} (mantém ${turnoEl1 || 'turno próprio'})`
               });
             } else if (elId === el2 && turnoEl2Clean && turnoEl2Clean !== 'F') {
               const idx = items.findIndex((it) => it.code === turnoEl2Clean);
@@ -1625,7 +2165,8 @@
               items.push({
                 code: turnoEl1,
                 swapped: true,
-                note: `Faz ${turnoEl1} de ${name1}`
+                pending: rulePending,
+                note: `${pendPrefix}Faz ${turnoEl1} de ${name1}`
               });
             }
           }
@@ -1637,7 +2178,8 @@
               items.push({
                 code: turnoEl2Clean,
                 swapped: true,
-                note: `Destroca: faz ${turnoEl2Clean} de ${name2}`
+                pending: rulePending,
+                note: `${pendPrefix}Destroca: faz ${turnoEl2Clean} de ${name2}`
               });
             } else if (elId === el2) {
               const idx = items.findIndex((it) => it.code === turnoEl2Clean);
@@ -1681,6 +2223,7 @@
     function hasNormalSwapOnDate(elementId, dateISO) {
       const elId = Number(elementId);
       return appState.swapRules.some((rule) => {
+        if (!isSwapRuleVisibleInCalendar(rule)) return false;
         if (rule.category !== 'normal') return false;
         if (dateISO !== rule.startDate && dateISO !== rule.endDate) return false;
         return Number(rule.el1) === elId || Number(rule.el2) === elId;
@@ -1739,6 +2282,7 @@
       const partnerIds = new Set();
 
       for (const rule of appState.swapRules) {
+        if (!isSwapRuleVisibleInCalendar(rule)) continue;
         if (rule.category === 'normal') {
           if (dateISO !== rule.startDate && dateISO !== rule.endDate) continue;
           const e1 = Number(rule.el1);
@@ -1768,15 +2312,17 @@
     }
 
     function getNote(dateISO, elementId, shiftKey = '') {
+      const u = getUserNotePrefix();
       if (shiftKey) {
-        const specific = appState.notes[`${dateISO}|${elementId}|${shiftKey}`];
+        const specific = appState.notes[`${u}${dateISO}|${elementId}|${shiftKey}`];
         if (specific !== undefined && specific !== '') return specific;
       }
-      return appState.notes[`${dateISO}|${elementId}`] || '';
+      return appState.notes[`${u}${dateISO}|${elementId}`] || '';
     }
 
     function getShiftNoteOnly(dateISO, elementId, shiftKey) {
-      return appState.notes[`${dateISO}|${elementId}|${shiftKey}`] || '';
+      const u = getUserNotePrefix();
+      return appState.notes[`${u}${dateISO}|${elementId}|${shiftKey}`] || '';
     }
 
     function snapshotCalendarDiffState(state = appState) {
@@ -1814,7 +2360,8 @@
 
         keys.forEach((k) => {
           if (JSON.stringify(mapA[k]) !== JSON.stringify(mapB[k])) {
-            const dateISO = String(k).split('|')[0];
+            const parts = String(k).split('|');
+            const dateISO = /^\d{4}-\d{2}-\d{2}$/.test(parts[0]) ? parts[0] : (parts[1] || '');
             if (/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) {
               changed.add(dateISO);
             }
@@ -1937,22 +2484,23 @@
 
     function setNote(dateISO, elementId, text, shiftKey = '') {
       const prevSnap = snapshotCalendarDiffState(appState);
-      const key = shiftKey ? `${dateISO}|${elementId}|${shiftKey}` : `${dateISO}|${elementId}`;
+      const u = getUserNotePrefix();
+      const key = shiftKey ? `${u}${dateISO}|${elementId}|${shiftKey}` : `${u}${dateISO}|${elementId}`;
       const clean = (text || '').trim();
       if (clean) {
         appState.notes[key] = clean;
       } else {
         delete appState.notes[key];
       }
-      if (shiftKey && appState.notes[`${dateISO}|${elementId}`]) {
-        delete appState.notes[`${dateISO}|${elementId}`];
+      if (shiftKey && appState.notes[`${u}${dateISO}|${elementId}`]) {
+        delete appState.notes[`${u}${dateISO}|${elementId}`];
       }
       saveState();
       applyCalendarUpdateAfterDiff(prevSnap);
     }
 
     function hasAnyNoteForElementOnDate(dateISO, elementId) {
-      const prefix = `${dateISO}|${elementId}`;
+      const prefix = `${getUserNotePrefix()}${dateISO}|${elementId}`;
       return Object.keys(appState.notes || {}).some(
         (k) => (k === prefix || k.startsWith(`${prefix}|`)) && Boolean(appState.notes[k])
       );
@@ -2062,7 +2610,7 @@
       document.getElementById('quickEditSubtitle').textContent = 'Toque num turno ativo para o retirar ou noutro turno para acrescentar';
 
       const body = document.getElementById('quickEditBody');
-      const targetElId = Number(appState.selectedElement || appState.elements[0].id);
+      const targetElId = (!isAdmin() && getCurrentUserId()) ? getCurrentUserId() : Number(appState.selectedElement || appState.elements[0].id);
 
       const renderForm = (elId) => {
         const currentItems = getDayItemsForElement(elId, dateISO);
@@ -2103,7 +2651,7 @@
         body.innerHTML = `
           <div>
             <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento</label>
-            <select id="quickEditElSelect" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-semibold">
+            <select id="quickEditElSelect" ${!isAdmin() ? 'disabled' : ''} class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-semibold disabled:opacity-70">
               ${elOptions}
             </select>
           </div>
@@ -2231,7 +2779,7 @@
 
     function createShiftBadgeHTML(item, sizeMode = 'normal') {
       const cfg = getShiftConfig(item.code);
-      const swapClass = item.swapped ? 'swap-circle-badge' : '';
+      const swapClass = item.pending ? 'swap-pending-badge' : (item.swapped ? 'swap-circle-badge' : '');
       let sizeClass = 'text-xs px-2 py-0.5 leading-tight';
 
       if (sizeMode === 'compact' || sizeMode === true) {
@@ -2301,19 +2849,21 @@
     function createColoredElementRowHTML(el, items, isFullWidthMonth = true) {
       const primaryItem = items[0];
       const cfg = getShiftConfig(primaryItem.code);
+      const hasAnyPending = items.some((it) => it.pending);
       const hasAnySwap = items.some((it) => it.swapped);
       const codesText = items.map((it) => getShiftConfig(it.code).code).join('+');
       const scaleLabel = formatElementScaleOnly(el);
 
       const widthClass = isFullWidthMonth ? 'w-full' : 'min-w-[92px]';
-      const swapOutline = hasAnySwap ? 'ring-1 ring-amber-400' : '';
+      const swapOutline = hasAnyPending ? 'ring-1 ring-orange-400 border border-dashed border-orange-200' : (hasAnySwap ? 'ring-1 ring-amber-400' : '');
+      const swapSymbol = hasAnyPending ? ' ⏳' : (hasAnySwap ? ' ↻' : '');
 
       return `
         <div class="${widthClass} flex items-center px-1.5 py-0.5 rounded-[4px] ${swapOutline}"
           style="background-color:${cfg.bg};color:${cfg.text};">
           <span class="w-1/2 text-left text-[9px] sm:text-[10px] font-bold opacity-95 truncate">${scaleLabel}</span>
           <span class="w-1/2 text-left text-[10px] sm:text-[11px] font-extrabold tracking-tight truncate">
-            ${codesText}${hasAnySwap ? ' ↻' : ''}
+            ${codesText}${swapSymbol}
           </span>
         </div>
       `;
@@ -3016,6 +3566,9 @@
       document.getElementById('elInputScaleNum').value = '';
       document.getElementById('elInputScaleName').value = '';
       document.getElementById('elInputSRH').value = '';
+      if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = '';
+      if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = '2';
+      if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = '';
       document.getElementById('elInputPreferred').checked = false;
     }
 
@@ -3038,6 +3591,10 @@
     }
 
     function openElementsModal() {
+      if (!isAdmin()) {
+        showToast('Acesso reservado ao Administrador (Nível 1).');
+        return;
+      }
       resetElementForm();
       renderElementsManagementList();
       document.getElementById('elementsModal').classList.remove('hidden');
@@ -3167,6 +3724,11 @@
                   Nr. Escala: <span class="text-emerald-300 font-bold">${el.scaleNum || '—'}</span>${el.scaleName ? ` • Nome Escala: <span class="text-amber-200 font-semibold">${el.scaleName}</span>` : ''} •
                   SRH: <span class="text-slate-100 font-medium">${el.srh || '—'}</span>
                 </div>
+                <div class="text-[10px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
+                  <span>Email: <strong class="text-sky-300">${el.email || 'Não definido'}</strong></span> •
+                  <span class="px-1.5 py-0.5 rounded font-bold ${Number(el.level) === 1 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-700 text-slate-200'}">Nível ${Number(el.level) === 1 ? '1 (Admin)' : '2'}</span> •
+                  <span>${el.password ? '🔑 Pass definida' : '🔓 1.ª entrada'}</span>
+                </div>
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -3202,6 +3764,9 @@
           document.getElementById('elInputScaleNum').value = el.scaleNum || '';
           document.getElementById('elInputScaleName').value = el.scaleName || '';
           document.getElementById('elInputSRH').value = el.srh || '';
+          if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
+          if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = String(el.level || 2);
+          if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = el.password || '';
           document.getElementById('elInputPreferred').checked = Number(appState.preferredElementId) === Number(el.id);
         });
       });
@@ -3238,7 +3803,7 @@
       });
     }
 
-    function commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred = false) {
+    function commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred = false, email = '', level = 2, password = '') {
       let savedId = null;
       if (editId) {
         const el = getElementById(editId);
@@ -3248,6 +3813,9 @@
           el.scaleNum = scaleNum;
           el.scaleName = scaleName;
           el.srh = srh;
+          el.email = email;
+          el.level = Number(level) === 1 ? 1 : 2;
+          el.password = password;
           savedId = Number(el.id);
         }
         showToast('Elemento atualizado.');
@@ -3258,7 +3826,10 @@
           category,
           scaleNum,
           scaleName,
-          srh
+          srh,
+          email,
+          level: Number(level) === 1 ? 1 : 2,
+          password
         };
         appState.elements.push(newEl);
         savedId = Number(newEl.id);
@@ -3292,11 +3863,24 @@
       const scaleNum = document.getElementById('elInputScaleNum').value.trim();
       const scaleName = document.getElementById('elInputScaleName').value.trim();
       const srh = document.getElementById('elInputSRH').value.trim();
+      const email = (document.getElementById('elInputEmail')?.value || '').trim().toLowerCase();
+      const level = Number(document.getElementById('elInputLevel')?.value || 2);
+      const password = (document.getElementById('elInputPassword')?.value || '').trim();
       const isPreferred = document.getElementById('elInputPreferred').checked;
 
       if (!name) {
         showToast('Introduza o Nome do elemento.');
         return;
+      }
+
+      if (email) {
+        const dupEmail = appState.elements.find(
+          (el) => String(el.email || '').trim().toLowerCase() === email && String(el.id) !== String(editId)
+        );
+        if (dupEmail) {
+          showToast(`O email "${email}" já está atribuído a ${dupEmail.name}.`);
+          return;
+        }
       }
 
       if (scaleNum) {
@@ -3333,7 +3917,7 @@
                     }
                   }
                   duplicateEl.scaleNum = newOtherScaleNum || '';
-                  commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred);
+                  commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred, email, level, password);
                   return true;
                 }
               }
@@ -3343,7 +3927,7 @@
         }
       }
 
-      commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred);
+      commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred, email, level, password);
     }
 
     function exportElementsOnlyJSON() {
@@ -3392,6 +3976,9 @@
             const scaleNum = String(rawEl?.scaleNum || '').trim();
             const scaleName = String(rawEl?.scaleName || rawEl?.nomeEscala || '').trim();
             const srh = String(rawEl?.srh || '').trim();
+            const email = String(rawEl?.email || '').trim().toLowerCase();
+            const level = Number(rawEl?.level) === 1 ? 1 : 2;
+            const password = String(rawEl?.password || '').trim();
 
             const existing = appState.elements.find((cur) =>
               (scaleNum && cur.scaleNum && cur.scaleNum === scaleNum) ||
@@ -3404,6 +3991,9 @@
               existing.scaleNum = scaleNum;
               if (scaleName) existing.scaleName = scaleName;
               existing.srh = srh;
+              if (email) existing.email = email;
+              if (rawEl?.level !== undefined) existing.level = level;
+              if (password) existing.password = password;
               updated++;
             } else {
               const created = {
@@ -3412,7 +4002,10 @@
                 category,
                 scaleNum,
                 scaleName,
-                srh
+                srh,
+                email,
+                level,
+                password
               };
               appState.elements.push(created);
               if (!appState.selectedElement) appState.selectedElement = created.id;
@@ -3494,7 +4087,15 @@
 
     function clearScheduleFormInputs() {
       const sel = document.getElementById('scheduleElementSelect');
-      if (sel) sel.value = '';
+      if (sel) {
+        if (!isAdmin() && getCurrentUserId()) {
+          sel.value = String(getCurrentUserId());
+          sel.disabled = true;
+        } else {
+          sel.value = '';
+          sel.disabled = false;
+        }
+      }
       const startInp = document.getElementById('scheduleStartDate');
       if (startInp) startInp.value = '';
       const endInp = document.getElementById('scheduleEndDate');
@@ -3522,6 +4123,10 @@
     function startEditAssignedSchedule(scheduleId) {
       const sch = appState.schedules.find((s) => Number(s.id) === Number(scheduleId));
       if (!sch) return;
+      if (!isAdmin() && Number(sch.elementId) !== getCurrentUserId()) {
+        showToast('Só pode editar a sua própria escala.');
+        return;
+      }
 
       document.getElementById('editScheduleId').value = String(sch.id);
       const sel = document.getElementById('scheduleElementSelect');
@@ -3569,9 +4174,20 @@
       sel.innerHTML = `<option value="">-- Selecione o Elemento --</option>` + getAllOrderedElements().map((el) =>
         `<option value="${el.id}">${el.scaleNum ? `[${el.scaleNum}] ` : ''}${getFirstAndLastName(el.name)}${el.category ? ` — ${el.category}` : ''}</option>`
       ).join('');
+      sel.disabled = false;
       sel.value = '';
 
       resetScheduleForm();
+      if (!isAdmin() && getCurrentUserId()) {
+        const uid = getCurrentUserId();
+        sel.value = String(uid);
+        sel.disabled = true;
+        scheduleFilterElementId = uid;
+        scheduleFilterMode = 'individual';
+        syncScheduleFilterBarUI();
+        renderAssignedSchedulesList();
+        updateScheduleApplyButtonState();
+      }
       document.getElementById('scheduleModal').classList.remove('hidden');
     }
 
@@ -3633,7 +4249,7 @@
                 ${formatDatePT(sch.startDate)} → ${formatDatePT(sch.endDate)} • ${isAbs ? 'Período:' : 'Início:'} <span class="${badgeColorClass} font-semibold">${startLabel}</span>
               </div>
             </div>
-            <button type="button" data-id="${sch.id}" class="btn-del-schedule px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold shrink-0">✕</button>
+            ${(isAdmin() || Number(sch.elementId) === getCurrentUserId()) ? `<button type="button" data-id="${sch.id}" class="btn-del-schedule px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold shrink-0">✕</button>` : ''}
           </div>
         `;
       }).join('');
@@ -3752,6 +4368,10 @@
 
       if (!elementId || !startDate || !endDate || rawCycleVal === '') {
         showToast('Preencha o Elemento, Data Inicial, Data Final e Turno na Data Inicial.');
+        return;
+      }
+      if (!isAdmin() && Number(elementId) !== getCurrentUserId()) {
+        showToast('Só pode introduzir ou alterar a sua própria escala.');
         return;
       }
       if (endDate < startDate) {
@@ -4256,6 +4876,8 @@
         elevSel.insertBefore(opt, elevSel.firstChild);
       }
 
+      const btnClearAll = document.getElementById('btnClearAllSwaps');
+      if (btnClearAll) btnClearAll.classList.toggle('hidden', !isAdmin());
       updateSwapCategoryUI();
       document.getElementById('swapsModal').classList.remove('hidden');
     }
@@ -5071,16 +5693,25 @@
           desc = `A: ${eA ? getFirstAndLastName(eA.name) : 'A'} | B: ${eB ? getFirstAndLastName(eB.name) : 'B'} | C: ${eC ? getFirstAndLastName(eC.name) : 'C'} • ${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`;
         }
 
+        const isPending = isSwapRulePending(r);
+        const parts = getSwapParticipants(r);
+        const approvedCount = parts.filter((pid) => r.approvals && r.approvals[pid] === true).length;
+        const statusBadge = isPending
+          ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-400/40">⏳ Por autorizar (${approvedCount}/${parts.length})</span>`
+          : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">✓ Autorizada</span>`;
+        const canDeleteThisSwap = isAdmin() || parts.includes(getCurrentUserId());
+
         return `
-          <div data-id="${r.id}" class="swap-rule-card cursor-pointer bg-slate-800 hover:bg-slate-700/80 border border-slate-700 hover:border-amber-400/60 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs transition">
+          <div data-id="${r.id}" class="swap-rule-card cursor-pointer bg-slate-800 hover:bg-slate-700/80 border ${isPending ? 'border-orange-400/60' : 'border-slate-700'} hover:border-amber-400/60 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs transition">
             <div class="min-w-0 flex-1">
-              <div class="font-bold text-amber-300 flex items-center gap-1.5">
+              <div class="font-bold text-amber-300 flex flex-wrap items-center gap-1.5">
                 <span>${title}</span>
+                ${statusBadge}
                 <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">📄 Folha PDF</span>
               </div>
               <div class="text-slate-300 text-[11px] mt-0.5">${desc}</div>
             </div>
-            <button type="button" data-id="${r.id}" class="btn-del-swap px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold shrink-0">✕</button>
+            ${canDeleteThisSwap ? `<button type="button" data-id="${r.id}" class="btn-del-swap px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold shrink-0">✕</button>` : ''}
           </div>
         `;
       }).join('');
@@ -5234,6 +5865,20 @@
         return;
       }
 
+      if (!isAdmin()) {
+        const uid = getCurrentUserId();
+        if (Number(el1) !== uid && Number(el2) !== uid) {
+          showToast('Só pode registar trocas em que esteja envolvido.');
+          return;
+        }
+      }
+
+      const normApprovals = {};
+      [el1, el2].forEach((pid) => {
+        normApprovals[pid] = isAdmin() || Number(pid) === getCurrentUserId();
+      });
+      const normStatus = isAdmin() ? 'approved' : 'pending';
+
       appState.swapRules.push({
         id: Date.now() + Math.floor(Math.random() * 1000),
         category: 'normal',
@@ -5243,14 +5888,20 @@
         el2,
         shiftCode1,
         shiftCode2,
-        shiftCode: shiftCode1
+        shiftCode: shiftCode1,
+        status: normStatus,
+        requestedBy: getCurrentUserId(),
+        approvals: normApprovals
       });
 
       saveState();
+      updateNotificationsBadge(false);
       renderActiveSwapsList();
       renderActiveView();
       clearAllSwapFormFields();
-      showToast('Troca Normal aplicada (prioritária sobre escala e trocas certas)!');
+      showToast(normStatus === 'pending'
+        ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento (ative "+ Pend." para ver no calendário).'
+        : 'Troca Normal aplicada (prioritária sobre escala e trocas certas)!');
     }
 
     function applyCertasSwapRule() {
@@ -5276,6 +5927,10 @@
       }
       if (!elA || !elB || !elC || new Set([elA, elB, elC]).size < 3) {
         showToast('Selecione 3 elementos diferentes para A, B e C.');
+        return;
+      }
+      if (!isAdmin() && ![elA, elB, elC].includes(getCurrentUserId())) {
+        showToast('Só pode registar Trocas Certas em que esteja envolvido.');
         return;
       }
       if (activeCertasSubType === '2_4' && !elevador) {
@@ -5359,6 +6014,12 @@
           appState.swapRules = appState.swapRules.filter((r) => !conflictIds.has(Number(r.id)));
         }
 
+        const certasApprovals = {};
+        [elA, elB, elC].forEach((pid) => {
+          certasApprovals[pid] = isAdmin() || Number(pid) === getCurrentUserId();
+        });
+        const certasStatus = isAdmin() ? 'approved' : 'pending';
+
         appState.swapRules.push({
           id: Date.now() + Math.floor(Math.random() * 1000),
           category: 'certas',
@@ -5368,14 +6029,20 @@
           endDate,
           elA,
           elB,
-          elC
+          elC,
+          status: certasStatus,
+          requestedBy: getCurrentUserId(),
+          approvals: certasApprovals
         });
 
         saveState();
+        updateNotificationsBadge(false);
         renderActiveSwapsList();
         renderActiveView();
         clearAllSwapFormFields();
-        showToast(`Rotação Trocas ${activeCertasSubType === '1_2' ? '1/2' : '2/4'} aplicada ao calendário!`);
+        showToast(certasStatus === 'pending'
+          ? `Pedido de Trocas ${activeCertasSubType === '1_2' ? '1/2' : '2/4'} enviado! Aguarda confirmação dos restantes elementos.`
+          : `Rotação Trocas ${activeCertasSubType === '1_2' ? '1/2' : '2/4'} aplicada ao calendário!`);
       };
 
       if (normalConflicts.length > 0) {
@@ -6523,6 +7190,46 @@
           showToast(`🔎 ${match.textContent.trim()}`);
         }
       });
+
+      // ==================== EVENTOS LOGIN, LOGOUT, NOTIFICAÇÕES E FILTRO TROCAS ====================
+      document.getElementById('loginForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleLoginSubmit();
+      });
+      document.getElementById('btnLoginOpenSync')?.addEventListener('click', () => {
+        if (typeof openScriptSyncModal === 'function') openScriptSyncModal();
+      });
+      document.getElementById('btnLogout')?.addEventListener('click', () => {
+        saveSession(null);
+        closeDrawer();
+        document.getElementById('loginEmailInput').value = '';
+        document.getElementById('loginPasswordInput').value = '';
+        document.getElementById('loginConfirmPasswordInput').value = '';
+        resetLoginFormUI();
+        document.getElementById('loginOverlay').classList.remove('hidden');
+      });
+
+      document.getElementById('btnOpenNotifications')?.addEventListener('click', openNotificationsModal);
+      document.getElementById('btnCloseNotificationsModal')?.addEventListener('click', () => {
+        document.getElementById('notificationsModal').classList.add('hidden');
+      });
+
+      document.getElementById('btnSwapFilterApproved')?.addEventListener('click', () => {
+        swapVisibilityMode = 'approved';
+        syncSwapVisibilityFilterUI();
+        renderActiveView();
+        showToast('A mostrar apenas trocas autorizadas por todos.');
+      });
+      document.getElementById('btnSwapFilterPending')?.addEventListener('click', () => {
+        swapVisibilityMode = 'all_with_pending';
+        syncSwapVisibilityFilterUI();
+        renderActiveView();
+        showToast('A mostrar trocas autorizadas e trocas por autorizar (⏳).');
+      });
+
+      checkLoginOnStartup();
+      syncControlsUI();
+      renderActiveView();
     });
   </script>
 
@@ -7182,6 +7889,9 @@
                 const scrollContainer = document.getElementById('calendarScrollContainer');
                 const savedScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
 
+                if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup();
+                if (typeof applyRoleRestrictionsUI === 'function' && currentUser) applyRoleRestrictionsUI();
+                if (typeof updateNotificationsBadge === 'function') updateNotificationsBadge(true);
                 if (typeof syncControlsUI === 'function') syncControlsUI();
                 if (typeof applyCalendarUpdateAfterDiff === 'function' && prevSnap) {
                   applyCalendarUpdateAfterDiff(prevSnap);
