@@ -297,7 +297,7 @@
       Ciclo: T1 (00-08) → F → T2 (08-16) → T3 (08-19) → T4 (16-00) → F
     </div>
   </aside>
-  <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+  <input id="importJsonInput" type="file" accept=".json,.txt,application/json,text/plain" class="hidden" />
   <input id="importElementsJsonInput" type="file" accept=".json,application/json" class="hidden" />
 
   <!-- ==================== MODAL BACKUP ==================== -->
@@ -5683,27 +5683,40 @@
     }
 
     async function shareBackupToDriveJSON() {
-      const fileName = `backup_completo_turnos_ep_${formatDateISO(new Date())}.json`;
+      const baseName = `backup_completo_turnos_ep_${formatDateISO(new Date())}`;
       const dataStr = JSON.stringify(appState, null, 2);
-      const blob = new Blob([dataStr], { type: 'application/json' });
-      const file = new File([blob], fileName, { type: 'application/json' });
 
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            title: 'Backup Turnos EP',
-            text: `Cópia de segurança completa (${fileName})`,
-            files: [file]
-          });
-          showToast('Backup partilhado com sucesso!');
-          return;
-        } catch (err) {
-          if (err && err.name === 'AbortError') return;
+      const jsonFile = new File(
+        [new Blob([dataStr], { type: 'application/json' })],
+        `${baseName}.json`,
+        { type: 'application/json' }
+      );
+      const txtFile = new File(
+        [new Blob([dataStr], { type: 'text/plain;charset=utf-8' })],
+        `${baseName}.txt`,
+        { type: 'text/plain' }
+      );
+
+      if (typeof navigator.share === 'function') {
+        const candidates = [jsonFile, txtFile];
+        for (const candidate of candidates) {
+          if (navigator.canShare && navigator.canShare({ files: [candidate] })) {
+            try {
+              await navigator.share({
+                title: 'Backup Turnos EP',
+                text: `Cópia de segurança completa (${candidate.name})`,
+                files: [candidate]
+              });
+              showToast('Backup partilhado com sucesso!');
+              return;
+            } catch (err) {
+              if (err && err.name === 'AbortError') return;
+            }
+          }
         }
       }
 
-      exportBackupJSON();
-      showToast('Backup transferido! Use o menu de partilha do dispositivo para o guardar no seu Google Drive.');
+      showToast('Este navegador não suporta partilha direta de ficheiros. Use "Exportar backup completo (.json)" abaixo.');
     }
 
     function importBackupJSON(file) {
