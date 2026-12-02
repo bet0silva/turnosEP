@@ -428,22 +428,27 @@
         <span>🎨</span><span>Cores e Siglas dos Turnos</span>
       </button>
       <hr class="border-slate-800 my-2" />
+      <button data-nav="backup" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-sky-200">
+        <span>💾</span><span>Backup</span>
+      </button>
       <button id="btnOpenScriptSync" data-nav="script-sync" type="button" onclick="if(typeof openScriptSyncModal==='function')openScriptSyncModal();" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-emerald-200">
         <span class="flex items-center gap-3"><span>☁️</span><span>Sync Drive (Script)</span></span>
         <span id="appsScriptBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Por configurar</span>
       </button>
-      <button data-nav="backup" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-sky-200">
-        <span>💾</span><span>Backup</span>
-      </button>
     </nav>
 
-    <div class="p-3 border-t border-slate-800 flex items-center justify-between gap-2 bg-slate-950/50">
-      <div class="min-w-0">
-        <div id="drawerUserLabel" class="text-xs font-bold text-white truncate">Sem sessão</div>
-        <div id="drawerUserLevel" class="text-[10px] text-amber-300 font-semibold truncate"></div>
+    <div class="p-3 border-t border-slate-800 space-y-2 bg-slate-950/50">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div id="drawerUserLabel" class="text-xs font-bold text-white truncate">Sem sessão</div>
+          <div id="drawerUserLevel" class="text-[10px] text-amber-300 font-semibold truncate"></div>
+        </div>
+        <button id="btnLogout" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/60 text-rose-300 text-xs font-bold shrink-0 transition">
+          Sair
+        </button>
       </div>
-      <button id="btnLogout" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/60 text-rose-300 text-xs font-bold shrink-0 transition">
-        Sair
+      <button id="btnSwitchUser" type="button" class="w-full py-1.5 px-2.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/35 border border-sky-500/40 text-sky-200 text-xs font-bold transition flex items-center justify-center gap-1.5">
+        <span>🔄</span><span>Mudar de Utilizador</span>
       </button>
     </div>
     <div class="p-3 border-t border-slate-800 text-[11px] text-slate-500">
@@ -643,6 +648,14 @@
             <button id="btnGoToScheduleFromElements" type="button" class="text-xs font-bold text-indigo-300 hover:text-indigo-200 underline">
               Ir para Menu Escala →
             </button>
+          </div>
+
+          <!-- Campo de Pesquisa de Elemento -->
+          <div class="relative flex items-center gap-1.5">
+            <input id="elementsSearchInput" type="search" placeholder="🔎 Procurar elemento por Nome, Nr. Escala, Nome Escala, SRH ou Email..."
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-500" />
+            <button id="btnClearElementsSearch" type="button" title="Limpar pesquisa"
+              class="hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-300 shrink-0">✕</button>
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/60 border border-slate-700/80 rounded-xl px-2.5 py-1.5">
@@ -1296,11 +1309,17 @@
         swapVisibilityMode = 'approved';
       }
 
-      // Ao entrar, o elemento preferencial é sempre o elemento a que o email diz respeito (Nível 1 ou Nível 2)
+      // Ao entrar: se o elemento não tiver escala lançada, o calendário começa vazio
       if (el && !guest) {
-        appState.preferredElementId = Number(el.id);
-        if (!appState.selectedElement || !getElementById(appState.selectedElement) || !admin) {
-          appState.selectedElement = Number(el.id);
+        const uid = Number(el.id);
+        appState.preferredElementId = uid;
+        const userHasSchedule = elementHasScheduleOrShifts(uid);
+        if (!userHasSchedule) {
+          if (!appState.selectedElement || !elementHasScheduleOrShifts(appState.selectedElement) || isElementHiddenFromOthers(getElementById(appState.selectedElement))) {
+            appState.selectedElement = null;
+          }
+        } else if (!appState.selectedElement || !getElementById(appState.selectedElement) || isElementHiddenFromOthers(getElementById(appState.selectedElement))) {
+          appState.selectedElement = uid;
         }
         if (!admin) {
           appState.displayMode = 'individual';
@@ -1508,9 +1527,15 @@
         saveSession({ id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) });
       }
 
+      const loggedUid = Number(el.id);
       if (Number(el.level || 2) !== 3) {
-        appState.preferredElementId = Number(el.id);
-        appState.selectedElement = Number(el.id);
+        appState.preferredElementId = loggedUid;
+        appState.selectedElement = elementHasScheduleOrShifts(loggedUid) ? loggedUid : null;
+        appState.displayMode = 'individual';
+        saveState(true, true);
+      } else {
+        appState.preferredElementId = null;
+        appState.selectedElement = null;
         appState.displayMode = 'individual';
         saveState(true, true);
       }
@@ -1749,7 +1774,19 @@
 
     let lastLocalStorageError = '';
 
+    function canCurrentUserAutoSave() {
+      if (!currentUser || !currentUser.id) return false;
+      if (isAdmin()) return true;
+      if (isGuest()) return false;
+      return elementHasScheduleOrShifts(currentUser.id);
+    }
+
     function saveState(skipCloudSync = false, navOnly = false) {
+      const uid = getCurrentUserId();
+      if (!isAdmin() && uid && !elementHasScheduleOrShifts(uid) && !navOnly) {
+        return;
+      }
+
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
         lastLocalStorageError = '';
@@ -1761,7 +1798,7 @@
         showToast(`Aviso armazenamento local (${errName}). A app continua em memória.`);
       }
 
-      if (!skipCloudSync && !navOnly) {
+      if (!skipCloudSync && !navOnly && canCurrentUserAutoSave()) {
         if (typeof scheduleAppsScriptAutoSync === 'function') {
           scheduleAppsScriptAutoSync();
         }
@@ -3037,7 +3074,7 @@
     function getOrderedElementsForTodos(dateISO) {
       const enriched = [];
       for (const el of appState.elements) {
-        if (isElementGuest(el)) continue;
+        if (isElementHiddenFromOthers(el)) continue;
         const items = getDayItemsForElement(el.id, dateISO);
         if (!items || items.length === 0) continue;
         // Não mostrar elementos de folga
@@ -3088,12 +3125,12 @@
 
     function getHeaderModeLabel() {
       if (appState.elements.length === 0) return 'Sem elementos';
-      const activeEl = getElementById(appState.selectedElement) || appState.elements[0];
+      const activeEl = appState.selectedElement ? getElementById(appState.selectedElement) : null;
       if (appState.displayMode === 'individual') {
-        return formatElementShortLabel(activeEl);
+        return activeEl ? formatElementShortLabel(activeEl) : 'Sem escala lançada';
       }
       if (appState.displayMode === 'el_trocas') {
-        return `El.Trocas (${formatElementScaleOnly(activeEl)})`;
+        return activeEl ? `El.Trocas (${formatElementScaleOnly(activeEl)})` : 'El.Trocas (—)';
       }
       return `Todos (${getElementsWithScheduleOrShifts().length})`;
     }
@@ -3193,13 +3230,13 @@
         content.style.padding = '4px';
 
         const activeScheduledElements = getHeaderOrderedElements();
-        if (activeScheduledElements.length === 0) {
+        const selectedElObj = appState.selectedElement ? getElementById(appState.selectedElement) : null;
+        if (activeScheduledElements.length === 0 || (!selectedElObj && appState.displayMode !== 'all')) {
           content.className = 'w-full flex-1 flex flex-col items-center justify-center';
           content.innerHTML = `<span class="text-[10px] text-slate-600">—</span>`;
         } else if (appState.displayMode === 'individual') {
           content.className = 'w-full flex-1 flex flex-col items-stretch justify-center gap-1 px-0.5';
-          const elObj = (appState.selectedElement ? getElementById(appState.selectedElement) : null) || activeScheduledElements[0];
-          const items = elObj ? getDayItemsForElement(elObj.id, dateISO) : [];
+          const items = selectedElObj ? getDayItemsForElement(selectedElObj.id, dateISO) : [];
           if (items.length === 0) {
             content.innerHTML = `<span class="text-[10px] text-slate-600 text-center">—</span>`;
           } else {
@@ -3209,9 +3246,8 @@
           }
         } else {
           content.className = 'w-full flex flex-col items-stretch gap-1 overflow-hidden';
-          const mainEl = getElementById(appState.selectedElement) || appState.elements[0];
           if (appState.displayMode === 'el_trocas') {
-            const elementsToDisplay = mainEl ? getSwapPartnersOnDate(mainEl.id, dateISO) : [];
+            const elementsToDisplay = selectedElObj ? getSwapPartnersOnDate(selectedElObj.id, dateISO) : [];
             elementsToDisplay.forEach((el) => {
               const items = getDayItemsForElement(el.id, dateISO);
               if (items.length === 0) return;
@@ -3302,7 +3338,7 @@
     function getElementsForDateInMode(dateISO) {
       const activeScheduled = getHeaderOrderedElements();
       if (activeScheduled.length === 0) return [];
-      const mainEl = (appState.selectedElement ? getElementById(appState.selectedElement) : null) || activeScheduled[0];
+      const mainEl = appState.selectedElement ? getElementById(appState.selectedElement) : null;
       if (appState.displayMode === 'individual') {
         return mainEl ? [mainEl] : [];
       }
@@ -3643,6 +3679,7 @@
 
     function buildElementNotesHTML(dateISO, el, items, modePrefix = 'modal') {
       if (isGuest()) return '';
+      if (!el || Number(el.id) !== getCurrentUserId()) return '';
       const firstName = getFirstAndLastName(el.name);
       if (items.length > 1) {
         const legacyNote = getNote(dateISO, el.id, '');
@@ -3822,9 +3859,16 @@
           ? 'Adicione, edite, gira níveis/convidados ou exporte a listagem em PDF'
           : 'Listagem de elementos (só de leitura) • Ordene ou exporte para PDF';
       }
+      const searchInp = document.getElementById('elementsSearchInput');
+      const clearSearchBtn = document.getElementById('btnClearElementsSearch');
+      if (searchInp) searchInp.value = '';
+      if (clearSearchBtn) clearSearchBtn.classList.add('hidden');
       if (admin) resetElementForm();
       renderElementsManagementList();
       document.getElementById('elementsModal').classList.remove('hidden');
+      if (admin && searchInp) {
+        setTimeout(() => searchInp.focus(), 60);
+      }
     }
 
     function closeElementsModal() {
@@ -3872,12 +3916,21 @@
       return false;
     }
 
+    function isElementHiddenFromOthers(el) {
+      if (!el) return true;
+      if (isElementGuest(el)) return true;
+      if (Number(el.level) === 1 && !isAdmin() && Number(el.id) !== getCurrentUserId()) {
+        return true;
+      }
+      return false;
+    }
+
     function getElementsWithScheduleOrShifts(list) {
-      return (list || appState.elements).filter((el) => !isElementGuest(el) && elementHasScheduleOrShifts(el.id));
+      return (list || appState.elements).filter((el) => !isElementHiddenFromOthers(el) && elementHasScheduleOrShifts(el.id));
     }
 
     function getAllOrderedElements() {
-      const sortedByScale = getSortedElements('scaleNum').filter((el) => !isElementGuest(el));
+      const sortedByScale = getSortedElements('scaleNum').filter((el) => !isElementHiddenFromOthers(el));
       const prefId = appState.preferredElementId ? Number(appState.preferredElementId) : null;
       if (!prefId) return sortedByScale;
       const prefIdx = sortedByScale.findIndex((el) => Number(el.id) === prefId);
@@ -3894,12 +3947,6 @@
       if (prefIdx > 0) {
         const [prefEl] = sortedByScale.splice(prefIdx, 1);
         return [prefEl, ...sortedByScale];
-      }
-      if (prefIdx === -1) {
-        const prefEl = getElementById(prefId);
-        if (prefEl && !isElementGuest(prefEl)) {
-          return [prefEl, ...sortedByScale];
-        }
       }
       return sortedByScale;
     }
@@ -3936,11 +3983,20 @@
       const admin = isAdmin();
       if (sortSel) sortSel.value = appState.elementsSortMode || 'scaleNum';
 
-      const sortedElements = getSortedElements().filter((el) => admin || !isElementGuest(el));
+      const searchQuery = (document.getElementById('elementsSearchInput')?.value || '').trim().toLowerCase();
+      const sortedElements = getSortedElements().filter((el) => {
+        if (!admin && isElementHiddenFromOthers(el)) return false;
+        if (!searchQuery) return true;
+        const haystack = `${el.name || ''} ${el.scaleNum || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''} ${admin ? (el.email || '') : ''}`.toLowerCase();
+        return haystack.includes(searchQuery);
+      });
       countLbl.textContent = sortedElements.length;
 
       if (sortedElements.length === 0) {
-        list.innerHTML = `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-3 text-center">${admin ? 'Ainda não existem elementos. Preencha os campos acima ou importe um backup de elementos.' : 'Não existem elementos registados.'}</p>`;
+        const emptyMsg = searchQuery
+          ? `Nenhum elemento encontrado para "${searchQuery}".`
+          : (admin ? 'Ainda não existem elementos. Preencha os campos acima ou importe um backup de elementos.' : 'Não existem elementos registados.');
+        list.innerHTML = `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-3 text-center">${emptyMsg}</p>`;
         return;
       }
 
@@ -4016,6 +4072,18 @@
           if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = String(el.level || 2);
           if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = el.password || '';
           document.getElementById('elInputPreferred').checked = Number(appState.preferredElementId) === Number(el.id);
+
+          const modalScrollBody = document.querySelector('#elementsModal > div > div.overflow-y-auto');
+          if (modalScrollBody) {
+            modalScrollBody.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+          const nameInput = document.getElementById('elInputName');
+          if (nameInput) {
+            setTimeout(() => {
+              nameInput.focus();
+              nameInput.select();
+            }, 80);
+          }
         });
       });
 
@@ -4730,6 +4798,9 @@
       });
 
       appState.selectedElement = elementId;
+      if (!isAdmin() && Number(elementId) === getCurrentUserId()) {
+        appState.preferredElementId = elementId;
+      }
       saveState();
       resetScheduleForm();
       syncControlsUI();
@@ -6910,19 +6981,28 @@
       if (orderedHeaderElements.length === 0) {
         elSelect.innerHTML = `<option value="">Sem elementos c/ escala</option>`;
         elSelect.disabled = true;
+        appState.selectedElement = null;
         document.getElementById('subHeaderInfo').textContent = `${appState.elements.length} registado(s) • 0 com escala`;
       } else {
         elSelect.disabled = false;
-        elSelect.innerHTML = orderedHeaderElements.map((el) =>
-          `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
-        ).join('');
+        const validSelected = appState.selectedElement && orderedHeaderElements.some((e) => Number(e.id) === Number(appState.selectedElement))
+          ? getElementById(appState.selectedElement)
+          : null;
 
-        if (!appState.selectedElement || !getElementById(appState.selectedElement)) {
-          appState.selectedElement = orderedHeaderElements[0].id;
+        if (!validSelected) {
+          appState.selectedElement = null;
+          elSelect.innerHTML = `<option value="">-- Escolher elemento --</option>` + orderedHeaderElements.map((el) =>
+            `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
+          ).join('');
+          elSelect.value = '';
+          document.getElementById('subHeaderInfo').textContent = `${orderedHeaderElements.length} elemento(s) c/ escala • Sem escala própria`;
+        } else {
+          elSelect.innerHTML = orderedHeaderElements.map((el) =>
+            `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
+          ).join('');
+          elSelect.value = String(validSelected.id);
+          document.getElementById('subHeaderInfo').textContent = `${orderedHeaderElements.length} elemento(s) • ${getFirstAndLastName(validSelected.name)}`;
         }
-        elSelect.value = String(appState.selectedElement);
-        const activeEl = getElementById(appState.selectedElement);
-        document.getElementById('subHeaderInfo').textContent = `${orderedHeaderElements.length} elemento(s) • ${activeEl ? getFirstAndLastName(activeEl.name) : ''}`;
       }
 
       const btnInd = document.getElementById('btnModeIndividual');
@@ -7021,11 +7101,13 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       try {
-        const sortedOnStartup = getHeaderOrderedElements();
-        if (sortedOnStartup.length > 0) {
-          appState.selectedElement = Number(sortedOnStartup[0].id);
-          appState.displayMode = 'individual';
+        const savedSess = loadSession();
+        if (savedSess && savedSess.id && elementHasScheduleOrShifts(savedSess.id)) {
+          appState.selectedElement = Number(savedSess.id);
+        } else {
+          appState.selectedElement = null;
         }
+        appState.displayMode = 'individual';
         appState.viewMode = 'month';
         appState.focusedDate = formatDateISO(new Date());
       } catch (err) {
@@ -7345,6 +7427,20 @@
       document.getElementById('btnCloseElementsModal').addEventListener('click', closeElementsModal);
       document.getElementById('btnSaveElement').addEventListener('click', saveElementFromForm);
       document.getElementById('btnCancelEditElement').addEventListener('click', resetElementForm);
+      document.getElementById('elementsSearchInput')?.addEventListener('input', (e) => {
+        const hasText = Boolean(e.target.value.trim());
+        document.getElementById('btnClearElementsSearch')?.classList.toggle('hidden', !hasText);
+        renderElementsManagementList();
+      });
+      document.getElementById('btnClearElementsSearch')?.addEventListener('click', () => {
+        const inp = document.getElementById('elementsSearchInput');
+        if (inp) {
+          inp.value = '';
+          inp.focus();
+        }
+        document.getElementById('btnClearElementsSearch')?.classList.add('hidden');
+        renderElementsManagementList();
+      });
       document.getElementById('elementsSortSelect').addEventListener('change', (e) => {
         appState.elementsSortMode = e.target.value;
         saveState(false, true);
@@ -7598,16 +7694,35 @@
         if (typeof openScriptSyncModal === 'function') openScriptSyncModal();
       });
       document.getElementById('btnSaveFirstAdmin')?.addEventListener('click', handleFirstAdminSetup);
-      document.getElementById('btnLogout')?.addEventListener('click', () => {
+      const performLogoutOrSwitch = (isSwitch = false) => {
+        if (typeof flushPendingAppsScriptSync === 'function') {
+          try { flushPendingAppsScriptSync(); } catch (e) {}
+        }
+        appState.selectedElement = null;
+        appState.preferredElementId = null;
         saveSession(null);
         closeDrawer();
-        document.getElementById('loginEmailInput').value = '';
-        document.getElementById('loginPasswordInput').value = '';
-        document.getElementById('loginConfirmPasswordInput').value = '';
+        syncControlsUI();
+        renderActiveView();
+        const emailInp = document.getElementById('loginEmailInput');
+        if (emailInp) emailInp.value = '';
+        const passInp = document.getElementById('loginPasswordInput');
+        if (passInp) passInp.value = '';
+        const confInp = document.getElementById('loginConfirmPasswordInput');
+        if (confInp) confInp.value = '';
         resetLoginFormUI();
         refreshFirstAdminSetupUI();
-        document.getElementById('loginOverlay').classList.remove('hidden');
-      });
+        const overlay = document.getElementById('loginOverlay');
+        if (overlay) overlay.classList.remove('hidden');
+        if (isSwitch) {
+          const sub = document.getElementById('loginSubtitle');
+          if (sub) sub.textContent = 'Mudar de utilizador — introduza o novo email e palavra-passe';
+          if (emailInp) setTimeout(() => emailInp.focus(), 50);
+        }
+      };
+
+      document.getElementById('btnLogout')?.addEventListener('click', () => performLogoutOrSwitch(false));
+      document.getElementById('btnSwitchUser')?.addEventListener('click', () => performLogoutOrSwitch(true));
 
       document.getElementById('btnOpenNotifications')?.addEventListener('click', openNotificationsModal);
       document.getElementById('btnCloseNotificationsModal')?.addEventListener('click', () => {
@@ -8583,8 +8698,9 @@
       function scheduleAppsScriptAutoSync() {
         const cfg = getCfg();
         const loggedUser = typeof currentUser === 'object' ? currentUser : null;
-        // Não agendar envio automático sem sessão ativa ou para Convidado (Nível 3)
+        // Não agendar envio automático sem sessão ativa, Convidado (Nível 3) ou sem escala lançada
         if (!loggedUser || Number(loggedUser.level) === 3) return;
+        if (typeof canCurrentUserAutoSave === 'function' && !canCurrentUserAutoSave()) return;
 
         const currentState = getCurrentAppStateForSync();
         stampChangedEntriesMeta(currentState);
