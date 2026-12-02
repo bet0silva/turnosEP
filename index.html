@@ -1291,15 +1291,7 @@
     }
 
     function checkLoginOnStartup() {
-      const hasAnyEmailConfigured = appState.elements.some((el) => String(el.email || '').trim() !== '');
       const overlay = document.getElementById('loginOverlay');
-      if (!hasAnyEmailConfigured) {
-        currentUser = { id: 0, email: 'admin@local', level: 1 };
-        if (overlay) overlay.classList.add('hidden');
-        applyRoleRestrictionsUI();
-        return;
-      }
-
       const saved = loadSession();
       if (saved) {
         currentUser = saved;
@@ -1327,7 +1319,12 @@
       if (!email) return showErr('Introduza o seu email.');
 
       const el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
-      if (!el) return showErr('Email não autorizado. Contacte o Administrador (Nível 1).');
+      if (!el) {
+        if (!Array.isArray(appState.elements) || appState.elements.length === 0) {
+          return showErr('Sem dados carregados neste dispositivo. Clique em "Configurar / Ler Dados do Drive" abaixo.');
+        }
+        return showErr('Email não autorizado. Contacte o Administrador (Nível 1).');
+      }
 
       const hasPassword = Boolean(String(el.password || '').trim());
 
