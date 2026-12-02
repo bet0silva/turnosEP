@@ -1271,14 +1271,8 @@
       const status = rule.status || 'approved';
       if (status === 'rejected') return false;
       if (status === 'approved') return true;
-      if (swapVisibilityMode === 'all_with_pending') {
-        if (isAdmin()) return true;
-        const uid = getCurrentUserId();
-        if (!uid) return false;
-        const participants = rule.category === 'certas'
-          ? [Number(rule.elA), Number(rule.elB), Number(rule.elC)]
-          : [Number(rule.el1), Number(rule.el2)];
-        return participants.includes(uid);
+      if (status === 'pending' && swapVisibilityMode === 'all_with_pending') {
+        return true;
       }
       return false;
     }
@@ -1310,9 +1304,16 @@
       const uid = getCurrentUserId();
       if (!uid) return [];
       return appState.swapRules.filter((r) => {
-        if (r.status !== 'pending') return false;
-        if (!r.approvals || r.approvals[uid] === undefined) return false;
-        return r.approvals[uid] === false;
+        const waitingCreation =
+          r.status === 'pending' &&
+          r.approvals &&
+          r.approvals[uid] === false;
+        const waitingDeletion =
+          r.status === 'approved' &&
+          r.deleteRequest &&
+          r.deleteRequest.approvals &&
+          r.deleteRequest.approvals[uid] === false;
+        return waitingCreation || waitingDeletion;
       });
     }
 
@@ -1320,9 +1321,12 @@
       const uid = getCurrentUserId();
       if (!uid) return [];
       return appState.swapRules.filter((r) => {
-        if (r.status !== 'pending') return false;
+        const isPendingCreate = r.status === 'pending';
+        const isPendingDelete = r.status === 'approved' && Boolean(r.deleteRequest);
+        if (!isPendingCreate && !isPendingDelete) return false;
         if (isAdmin()) return true;
-        return getSwapParticipants(r).includes(uid) || Number(r.requestedBy) === uid;
+        const reqDel = r.deleteRequest ? Number(r.deleteRequest.requestedBy) : null;
+        return getSwapParticipants(r).includes(uid) || Number(r.requestedBy) === uid || reqDel === uid;
       });
     }
 
@@ -1339,424 +1343,9 @@
         }
       }
       if (notifyIfIncreased && count > lastNotifCount) {
-        showToast(`🔔 Tem ${count} pedido(s) de troca a aguardar a sua confirmação!`);
+        showToast(`🔔 Tem ${count} notificação(ões) de troca a aguardar a sua autorização!`);
       }
       lastNotifCount = count;
-    }
-
-    function syncSwapVisibilityFilterUI() {
-      const btnApp = document.getElementById('btnSwapFilterApproved');
-      const btnPend = document.getElementById('btnSwapFilterPending');
-      if (!btnApp || !btnPend) return;
-      if (swapVisibilityMode === 'approved') {
-        btnApp.className = 'px-2 py-1 text-[11px] font-bold rounded-md bg-emerald-600 text-white shadow-xs transition';
-        btnPend.className = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
-      } else {
-        btnPend.className = 'px-2 py-1 text-[11px] font-bold rounded-md bg-amber-500 text-slate-950 shadow-xs transition';
-        btnApp.className = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
-      }
-    }
-
-    function applyRoleRestrictionsUI() {
-      const admin = isAdmin();
-      const guest = isGuest();
-      const el = currentUser && currentUser.id ? getElementById(currentUser.id) : null;
-
-      // Backup é exclusivo do Administrador (Nível 1)
-      document.querySelectorAll('[data-nav="backup"]').forEach((btn) => {
-        btn.classList.toggle('hidden', !admin);
-      });
-
-      // Menu Elementos: acessível a Nível 1 (total) e Nível 2 (listagem só leitura); oculto para Nível 3 (Convidado)
-      document.querySelectorAll('[data-nav="elements"], #btnQuickElements').forEach((btn) => {
-        btn.classList.toggle('hidden', guest);
-      });
-      const quickElBtn = document.getElementById('btnQuickElements');
-      if (quickElBtn) {
-        quickElBtn.textContent = admin ? '+ Elementos' : 'Elementos';
-      }
-
-      // Escala, Trocas, Notificações e Filtro de Trocas Pendentes: ocultos para Convidado (Nível 3)
-      // Personalizar Cores e Siglas ([data-nav="customize"]) disponível para TODOS os níveis
-      document.querySelectorAll('[data-nav="schedule"], #btnQuickSchedule, [data-nav="swaps"], #btnQuickSwaps, #btnOpenNotifications, #swapFilterWrapper').forEach((btn) => {
-        btn.classList.toggle('hidden', guest);
-      });
-
-      const btnModeElTr = document.getElementById('btnModeElTrocas');
-      const btnModeAll = document.getElementById('btnModeAll');
-
-      // Carrega a personalização individual do elemento autenticado (todos os níveis)
-      if (el && (el.customShifts || el.customAppBgColor)) {
-        appState.shifts = el.customShifts
-          ? enforceCoreShiftDefaults(JSON.parse(JSON.stringify(el.customShifts)))
-          : JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
-        appState.appBgColor = el.customAppBgColor || '#020617';
-      } else if (guest) {
-        const guestPrefId = getGuestPreferredElementId();
-        const prefEl = guestPrefId ? getElementById(guestPrefId) : null;
-        appState.shifts = prefEl && prefEl.customShifts
-          ? enforceCoreShiftDefaults(JSON.parse(JSON.stringify(prefEl.customShifts)))
-          : JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
-        appState.appBgColor = (prefEl && prefEl.customAppBgColor) ? prefEl.customAppBgColor : '#020617';
-      } else {
-        appState.shifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
-        appState.appBgColor = '#020617';
-      }
-      applyAppBackgroundColor(appState.appBgColor);
-
-      if (guest) {
-        swapVisibilityMode = 'approved';
-        const guestPrefId = getGuestPreferredElementId();
-        if (guestPrefId) {
-          appState.preferredElementId = guestPrefId;
-          appState.selectedElement = elementHasScheduleOrShifts(guestPrefId) ? guestPrefId : null;
-          appState.displayMode = 'individual';
-          if (btnModeElTr) btnModeElTr.classList.add('hidden');
-          if (btnModeAll) btnModeAll.classList.add('hidden');
-        } else {
-          appState.preferredElementId = null;
-          if (!userManuallySelectedElement) {
-            appState.selectedElement = null;
-          }
-          if (btnModeElTr) btnModeElTr.classList.remove('hidden');
-          if (btnModeAll) btnModeAll.classList.remove('hidden');
-        }
-      } else {
-        if (btnModeElTr) btnModeElTr.classList.remove('hidden');
-        if (btnModeAll) btnModeAll.classList.remove('hidden');
-      }
-
-      // Ao entrar: se o elemento não tiver escala lançada, o calendário começa vazio
-      if (el && !guest) {
-        const uid = Number(el.id);
-        appState.preferredElementId = uid;
-        const userHasSchedule = elementHasScheduleOrShifts(uid);
-        if (!userHasSchedule) {
-          if (!userManuallySelectedElement || !appState.selectedElement || !elementHasScheduleOrShifts(appState.selectedElement) || isElementHiddenFromOthers(getElementById(appState.selectedElement))) {
-            appState.selectedElement = null;
-          }
-        } else if (!userManuallySelectedElement || !appState.selectedElement || !getElementById(appState.selectedElement) || isElementHiddenFromOthers(getElementById(appState.selectedElement))) {
-          appState.selectedElement = uid;
-        }
-        if (!admin) {
-          appState.displayMode = 'individual';
-        }
-      }
-
-      const lbl = document.getElementById('drawerUserLabel');
-      const lvl = document.getElementById('drawerUserLevel');
-      if (lbl) lbl.textContent = el ? formatElementShortLabel(el) : 'Administrador (Inicial)';
-      if (lvl) {
-        lvl.textContent = admin
-          ? 'Nível 1 — Administrador'
-          : (guest ? 'Nível 3 — Convidado (Só Leitura)' : 'Nível 2 — Utilizador');
-      }
-
-      syncSwapVisibilityFilterUI();
-      updateNotificationsBadge(false);
-    }
-
-    function resetLoginFormUI() {
-      pendingFirstLoginElId = null;
-      const errEl = document.getElementById('loginErrorText');
-      if (errEl) errEl.classList.add('hidden');
-      const sub = document.getElementById('loginSubtitle');
-      if (sub) sub.textContent = 'Introduza o seu email registado pelo Administrador';
-      const pwdLbl = document.getElementById('loginPasswordLabel');
-      if (pwdLbl) pwdLbl.textContent = 'Palavra-passe';
-      const confirmWrap = document.getElementById('loginConfirmPasswordWrap');
-      if (confirmWrap) confirmWrap.classList.add('hidden');
-      const btn = document.getElementById('btnDoLogin');
-      if (btn) btn.textContent = 'Entrar';
-    }
-
-    function hasAnyAdminWithEmail() {
-      return Array.isArray(appState.elements) && appState.elements.some(
-        (el) => Number(el.level) === 1 && String(el.email || '').trim() !== ''
-      );
-    }
-
-    function refreshFirstAdminSetupUI() {
-      const box = document.getElementById('firstAdminSetupBox');
-      if (!box) return;
-      const needsAdmin = !hasAnyAdminWithEmail();
-      box.classList.toggle('hidden', !needsAdmin);
-      if (!needsAdmin) return;
-
-      const selWrap = document.getElementById('firstAdminElementSelectWrap');
-      const sel = document.getElementById('firstAdminElementSelect');
-      const nameWrap = document.getElementById('firstAdminNameWrap');
-      const nonGuests = getSortedElements('scaleNum').filter((e) => !isElementGuest(e));
-
-      if (nonGuests.length > 0 && sel && selWrap && nameWrap) {
-        selWrap.classList.remove('hidden');
-        nameWrap.classList.add('hidden');
-        const prev = sel.value;
-        sel.innerHTML = `<option value="">-- Selecione o seu Elemento --</option>` + nonGuests.map((el) =>
-          `<option value="${el.id}">${formatElementShortLabel(el)}${el.category ? ` — ${el.category}` : ''}</option>`
-        ).join('');
-        if (prev && nonGuests.some((e) => String(e.id) === prev)) {
-          sel.value = prev;
-        } else if (appState.preferredElementId && nonGuests.some((e) => Number(e.id) === Number(appState.preferredElementId))) {
-          sel.value = String(appState.preferredElementId);
-        }
-      } else if (selWrap && nameWrap) {
-        selWrap.classList.add('hidden');
-        nameWrap.classList.remove('hidden');
-      }
-    }
-
-    function handleFirstAdminSetup() {
-      const errEl = document.getElementById('firstAdminErrorText');
-      if (errEl) errEl.classList.add('hidden');
-      const showErr = (msg) => {
-        if (errEl) {
-          errEl.textContent = msg;
-          errEl.classList.remove('hidden');
-        }
-      };
-
-      if (hasAnyAdminWithEmail()) {
-        refreshFirstAdminSetupUI();
-        return showErr('Já existe um Administrador configurado. Use o login normal acima.');
-      }
-
-      const email = (document.getElementById('firstAdminEmailInput')?.value || '').trim().toLowerCase();
-      const pass = document.getElementById('firstAdminPassInput')?.value || '';
-      const confirmPass = document.getElementById('firstAdminPassConfirmInput')?.value || '';
-
-      if (!email || !email.includes('@')) return showErr('Introduza um email válido.');
-      if (pass.length < 4) return showErr('A palavra-passe deve ter pelo menos 4 caracteres.');
-      if (pass !== confirmPass) return showErr('As palavras-passe não coincidem.');
-
-      const nonGuests = getSortedElements('scaleNum').filter((e) => !isElementGuest(e));
-      let targetEl = null;
-
-      if (nonGuests.length > 0) {
-        const selectedId = Number(document.getElementById('firstAdminElementSelect')?.value || 0);
-        if (!selectedId) return showErr('Selecione o seu Elemento na lista.');
-        targetEl = getElementById(selectedId);
-        if (!targetEl) return showErr('Elemento selecionado inválido.');
-        targetEl.email = email;
-        targetEl.level = 1;
-        targetEl.password = pass;
-      } else {
-        const name = (document.getElementById('firstAdminNameInput')?.value || '').trim();
-        if (!name) return showErr('Introduza o Nome do Administrador.');
-        targetEl = {
-          id: appState.nextElementId++,
-          name,
-          category: 'Guarda',
-          scaleNum: '',
-          scaleName: '',
-          srh: '',
-          email,
-          level: 1,
-          password: pass
-        };
-        appState.elements.push(targetEl);
-      }
-
-      appState.preferredElementId = Number(targetEl.id);
-      appState.selectedElement = Number(targetEl.id);
-      appState.displayMode = 'individual';
-      appState.viewMode = 'month';
-      appState.focusedDate = formatDateISO(new Date());
-
-      saveSession({ id: Number(targetEl.id), email: String(targetEl.email).trim(), level: 1 });
-      saveState();
-      document.getElementById('loginOverlay').classList.add('hidden');
-      resetLoginFormUI();
-      refreshFirstAdminSetupUI();
-      applyRoleRestrictionsUI();
-      syncControlsUI();
-      renderActiveView();
-      showToast(`Administrador configurado! Bem-vindo, ${getFirstAndLastName(targetEl.name)}.`);
-    }
-
-    function checkLoginOnStartup() {
-      const overlay = document.getElementById('loginOverlay');
-      if (currentUser && currentUser.id) {
-        if (overlay) overlay.classList.add('hidden');
-        applyRoleRestrictionsUI();
-      } else {
-        currentUser = null;
-        try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
-        resetLoginFormUI();
-        refreshFirstAdminSetupUI();
-        if (overlay) overlay.classList.remove('hidden');
-      }
-    }
-
-    function handleLoginSubmit() {
-      const email = (document.getElementById('loginEmailInput').value || '').trim().toLowerCase();
-      const pass = document.getElementById('loginPasswordInput').value || '';
-      const confirmPass = document.getElementById('loginConfirmPasswordInput').value || '';
-      const errEl = document.getElementById('loginErrorText');
-      errEl.classList.add('hidden');
-
-      const showErr = (msg) => {
-        errEl.textContent = msg;
-        errEl.classList.remove('hidden');
-      };
-
-      if (!email) return showErr('Introduza o seu email.');
-
-      const el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
-      if (!el) {
-        if (!Array.isArray(appState.elements) || appState.elements.length === 0) {
-          if (typeof openScriptSyncModal === 'function') openScriptSyncModal();
-          return showErr('Sem acesso/dados do Drive. Insira o URL e a Chave Secreta no Sync Drive.');
-        }
-        return showErr('Email não autorizado. Contacte o Administrador (Nível 1).');
-      }
-
-      const hasPassword = Boolean(String(el.password || '').trim());
-
-      if (!hasPassword) {
-        if (pendingFirstLoginElId !== Number(el.id)) {
-          pendingFirstLoginElId = Number(el.id);
-          document.getElementById('loginPasswordLabel').textContent = 'Definir Nova Palavra-passe (1.ª Entrada)';
-          document.getElementById('loginConfirmPasswordWrap').classList.remove('hidden');
-          document.getElementById('loginPasswordInput').value = '';
-          document.getElementById('loginConfirmPasswordInput').value = '';
-          document.getElementById('loginSubtitle').textContent = `Bem-vindo, ${getFirstAndLastName(el.name)}. Crie a sua palavra-passe de acesso.`;
-          document.getElementById('btnDoLogin').textContent = 'Guardar Palavra-passe e Entrar';
-          document.getElementById('loginPasswordInput').focus();
-          return;
-        }
-        if (pass.length < 4) return showErr('A palavra-passe deve ter pelo menos 4 caracteres.');
-        if (pass !== confirmPass) return showErr('As palavras-passe não coincidem.');
-
-        el.password = pass;
-        pendingFirstLoginElId = null;
-        // Guardar sessão ANTES do saveState para o sync saber quem é o utilizador e aplicar proteção Nível 2/3
-        saveSession({ id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) });
-        if (Number(el.level || 2) === 3) {
-          saveState(true, true);
-          if (typeof pushToAppsScript === 'function') {
-            pushToAppsScript('savePasswordOnly', true);
-          }
-        } else {
-          saveState();
-        }
-      } else {
-        if (!pass) return showErr('Introduza a sua palavra-passe.');
-        if (pass !== el.password) return showErr('Palavra-passe incorreta.');
-        saveSession({ id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) });
-      }
-
-      userManuallySelectedElement = false;
-      appState.viewMode = 'month';
-      appState.focusedDate = formatDateISO(new Date());
-      const loggedUid = Number(el.id);
-      if (Number(el.level || 2) !== 3) {
-        appState.preferredElementId = loggedUid;
-        appState.selectedElement = elementHasScheduleOrShifts(loggedUid) ? loggedUid : null;
-        appState.displayMode = 'individual';
-        saveState(true, true);
-      } else {
-        const guestPrefId = el.guestPreferredElementId ? Number(el.guestPreferredElementId) : null;
-        appState.preferredElementId = guestPrefId;
-        appState.selectedElement = (guestPrefId && elementHasScheduleOrShifts(guestPrefId)) ? guestPrefId : null;
-        appState.displayMode = 'individual';
-        saveState(true, true);
-      }
-
-      document.getElementById('loginOverlay').classList.add('hidden');
-      resetLoginFormUI();
-      applyRoleRestrictionsUI();
-      syncControlsUI();
-      renderActiveView();
-      showToast(`Sessão iniciada: ${getFirstAndLastName(el.name)}`);
-    }
-
-    function toggleChangePasswordMode(show) {
-      const loginForm = document.getElementById('loginForm');
-      const chgBox = document.getElementById('changePasswordBox');
-      const sub = document.getElementById('loginSubtitle');
-      const errEl = document.getElementById('chgPassErrorText');
-
-      if (!loginForm || !chgBox) return;
-      if (errEl) errEl.classList.add('hidden');
-
-      if (show) {
-        const typedEmail = (document.getElementById('loginEmailInput')?.value || '').trim();
-        const chgEmail = document.getElementById('chgPassEmailInput');
-        if (chgEmail && typedEmail) chgEmail.value = typedEmail;
-        if (document.getElementById('chgPassCurrentInput')) document.getElementById('chgPassCurrentInput').value = '';
-        if (document.getElementById('chgPassNewInput')) document.getElementById('chgPassNewInput').value = '';
-        if (document.getElementById('chgPassConfirmInput')) document.getElementById('chgPassConfirmInput').value = '';
-
-        loginForm.classList.add('hidden');
-        chgBox.classList.remove('hidden');
-        if (sub) sub.textContent = 'Altere a sua palavra-passe de acesso';
-        (chgEmail && !chgEmail.value ? chgEmail : document.getElementById('chgPassCurrentInput'))?.focus();
-      } else {
-        chgBox.classList.add('hidden');
-        loginForm.classList.remove('hidden');
-        resetLoginFormUI();
-      }
-    }
-
-    async function handleChangePasswordSubmit() {
-      const email = (document.getElementById('chgPassEmailInput')?.value || '').trim().toLowerCase();
-      const currentPass = document.getElementById('chgPassCurrentInput')?.value || '';
-      const newPass = document.getElementById('chgPassNewInput')?.value || '';
-      const confirmPass = document.getElementById('chgPassConfirmInput')?.value || '';
-      const errEl = document.getElementById('chgPassErrorText');
-      if (errEl) errEl.classList.add('hidden');
-
-      const showErr = (msg) => {
-        if (errEl) {
-          errEl.textContent = msg;
-          errEl.classList.remove('hidden');
-        }
-      };
-
-      if (!email) return showErr('Introduza o seu email.');
-
-      if (!Array.isArray(appState.elements) || appState.elements.length === 0) {
-        if (typeof openScriptSyncModal === 'function') openScriptSyncModal();
-        return showErr('Sem ligação/dados do Drive. Configure primeiro o Sync Drive.');
-      }
-
-      const el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
-      if (!el) return showErr('Email não encontrado. Contacte o Administrador (Nível 1).');
-
-      const existingPass = String(el.password || '');
-      if (!existingPass.trim()) {
-        return showErr('Ainda não tem palavra-passe definida. Volte ao Login e entre normalmente para criar a 1.ª palavra-passe.');
-      }
-      if (!currentPass) return showErr('Introduza a palavra-passe atual.');
-      if (currentPass !== existingPass) return showErr('A palavra-passe atual está incorreta.');
-      if (newPass.length < 4) return showErr('A nova palavra-passe deve ter pelo menos 4 caracteres.');
-      if (newPass !== confirmPass) return showErr('A confirmação da nova palavra-passe não coincide.');
-      if (newPass === currentPass) return showErr('A nova palavra-passe deve ser diferente da atual.');
-
-      el.password = newPass;
-
-      const prevUser = currentUser;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-      } catch (e) {}
-
-      try {
-        currentUser = { id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) };
-        if (typeof pushToAppsScript === 'function') {
-          await pushToAppsScript('savePasswordOnly', true);
-        }
-      } finally {
-        currentUser = prevUser;
-      }
-
-      const loginEmail = document.getElementById('loginEmailInput');
-      if (loginEmail) loginEmail.value = email;
-      const loginPass = document.getElementById('loginPasswordInput');
-      if (loginPass) loginPass.value = '';
-
-      toggleChangePasswordMode(false);
-      showToast('Palavra-passe alterada com sucesso! Já pode iniciar sessão.');
     }
 
     function openNotificationsModal() {
@@ -1773,12 +1362,15 @@
           const e2 = getElementById(r.el2);
           const c1 = r.shiftCode1 || r.shiftCode || '';
           const rawC2 = String(r.shiftCode2 || r.shiftCode || '').split('|')[0];
+          const lbl1 = e1 ? formatElementShortLabel(e1) : 'El.1';
+          const lbl2 = e2 ? formatElementShortLabel(e2) : 'El.2';
+          const isSameDay = r.startDate === r.endDate;
           return {
-            tipo: 'Troca Normal',
-            resumo: `${e1 ? formatElementShortLabel(e1) : 'El.1'} (${c1}) ↔ ${e2 ? formatElementShortLabel(e2) : 'El.2'} (${rawC2})`,
-            datas: r.startDate === r.endDate
-              ? `Data: ${formatDatePT(r.startDate)}`
-              : `Troca: ${formatDatePT(r.startDate)} • Destroca: ${formatDatePT(r.endDate)}`
+            tipo: isSameDay ? 'Troca Normal (6/7)' : 'Troca Normal',
+            resumo: `${lbl1} ↔ ${lbl2}`,
+            datas: isSameDay
+              ? `Data: ${formatDatePT(r.startDate)} • Turno pedido: ${c1} | Acumula: ${rawC2}`
+              : `Troca: ${formatDatePT(r.startDate)} (Turno: ${c1}) • Destroca: ${formatDatePT(r.endDate)} (Turno: ${rawC2})`
           };
         }
         const eA = getElementById(r.elA);
@@ -1787,16 +1379,17 @@
         return {
           tipo: r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`,
           resumo: `A: ${eA ? getFirstAndLastName(eA.name) : 'A'} | B: ${eB ? getFirstAndLastName(eB.name) : 'B'} | C: ${eC ? getFirstAndLastName(eC.name) : 'C'}`,
-          datas: `${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`
+          datas: `Período: ${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`
         };
       };
 
-      const renderApprovalsChips = (r) => {
+      const renderApprovalsChips = (r, isDeleteMode = false) => {
         const parts = getSwapParticipants(r);
+        const map = isDeleteMode ? (r.deleteRequest?.approvals || {}) : (r.approvals || {});
         return parts.map((pid) => {
           const pEl = getElementById(pid);
           const pName = pEl ? getFirstAndLastName(pEl.name) : `El.${pid}`;
-          const ok = r.approvals && r.approvals[pid] === true;
+          const ok = map[pid] === true;
           return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'}">${ok ? '✓' : '⏳'} ${pName}</span>`;
         }).join(' ');
       };
@@ -1804,34 +1397,58 @@
       let html = '';
 
       if (awaitingMe.length === 0 && allPendingMine.length === 0) {
-        html = `<p class="text-slate-400 text-center py-6">Não existem pedidos de troca pendentes.</p>`;
+        html = `<p class="text-slate-400 text-center py-6">Não existem notificações de trocas pendentes.</p>`;
       } else {
         if (awaitingMe.length > 0) {
           html += `<div class="space-y-2">
-            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">A aguardar a sua confirmação (${awaitingMe.length})</h4>`;
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">A aguardar a sua autorização (${awaitingMe.length})</h4>`;
           awaitingMe.forEach((r) => {
-            const reqEl = getElementById(r.requestedBy);
-            const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'Colega';
+            const isDelReq = r.status === 'approved' && Boolean(r.deleteRequest);
+            const reqId = isDelReq ? r.deleteRequest.requestedBy : r.requestedBy;
+            const reqEl = getElementById(reqId);
+            const reqName = reqEl ? formatElementShortLabel(reqEl) : 'Colega';
             const info = describeRule(r);
-            html += `
-              <div class="bg-slate-800/90 border border-amber-500/50 rounded-2xl p-3 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-extrabold text-amber-300 text-xs">${info.tipo}</span>
-                  <span class="text-[10px] text-slate-400">Pedido por: <strong class="text-slate-200">${reqName}</strong></span>
+            if (isDelReq) {
+              html += `
+                <div class="bg-rose-950/40 border border-rose-500/60 rounded-2xl p-3 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-extrabold text-rose-300 text-xs">🗑️ Pedido de Eliminação — ${info.tipo}</span>
+                    <span class="text-[10px] text-slate-300">Pedido por: <strong class="text-white">${reqName}</strong></span>
+                  </div>
+                  <div class="text-xs text-white font-semibold">${info.resumo}</div>
+                  <div class="text-[11px] text-slate-200">${info.datas}</div>
+                  <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r, true)}</div>
+                  <div class="flex gap-2 pt-1.5">
+                    <button type="button" data-id="${r.id}" class="btn-approve-delete-swap flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs transition">
+                      ✓ Autorizar Eliminação
+                    </button>
+                    <button type="button" data-id="${r.id}" class="btn-reject-delete-swap flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs transition">
+                      ✕ Manter Troca
+                    </button>
+                  </div>
                 </div>
-                <div class="text-xs text-white font-semibold">${info.resumo}</div>
-                <div class="text-[11px] text-slate-300">${info.datas}</div>
-                <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r)}</div>
-                <div class="flex gap-2 pt-1.5">
-                  <button type="button" data-id="${r.id}" class="btn-approve-swap flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
-                    ✓ Autorizar Troca
-                  </button>
-                  <button type="button" data-id="${r.id}" class="btn-reject-swap flex-1 py-2 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-xs transition">
-                    ✕ Recusar
-                  </button>
+              `;
+            } else {
+              html += `
+                <div class="bg-slate-800/90 border border-amber-500/50 rounded-2xl p-3 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-extrabold text-amber-300 text-xs">🔄 ${info.tipo}</span>
+                    <span class="text-[10px] text-slate-400">Pedido por: <strong class="text-slate-200">${reqName}</strong></span>
+                  </div>
+                  <div class="text-xs text-white font-semibold">${info.resumo}</div>
+                  <div class="text-[11px] text-slate-300">${info.datas}</div>
+                  <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r, false)}</div>
+                  <div class="flex gap-2 pt-1.5">
+                    <button type="button" data-id="${r.id}" class="btn-approve-swap flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
+                      ✓ Autorizar Troca
+                    </button>
+                    <button type="button" data-id="${r.id}" class="btn-reject-swap flex-1 py-2 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-xs transition">
+                      ✕ Recusar
+                    </button>
+                  </div>
                 </div>
-              </div>
-            `;
+              `;
+            }
           });
           html += `</div>`;
         }
@@ -1840,23 +1457,24 @@
           html += `<div class="space-y-2 pt-1">
             <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">Pedidos em espera de outros elementos (${allPendingMine.length})</h4>`;
           allPendingMine.forEach((r) => {
+            const isDelReq = r.status === 'approved' && Boolean(r.deleteRequest);
             const info = describeRule(r);
+            const canCancelOwnPending = !isDelReq && (Number(r.requestedBy) === uid || isAdmin());
             html += `
-              <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-3 space-y-1.5">
+              <div class="bg-slate-800/70 border ${isDelReq ? 'border-rose-500/40' : 'border-slate-700'} rounded-2xl p-3 space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="font-bold text-sky-300 text-xs">${info.tipo}</span>
-                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">⏳ Por autorizar</span>
+                  <span class="font-bold ${isDelReq ? 'text-rose-300' : 'text-sky-300'} text-xs">${isDelReq ? '🗑️ Eliminação: ' : ''}${info.tipo}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded ${isDelReq ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'} font-bold">
+                    ${isDelReq ? '⏳ Aguarda autoriz. eliminação' : '⏳ Por autorizar'}
+                  </span>
                 </div>
                 <div class="text-xs text-white font-semibold">${info.resumo}</div>
                 <div class="text-[11px] text-slate-300">${info.datas}</div>
-                <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r)}</div>
-                ${isAdmin() ? `
+                <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r, isDelReq)}</div>
+                ${canCancelOwnPending ? `
                   <div class="flex gap-2 pt-1">
-                    <button type="button" data-id="${r.id}" class="btn-admin-force-approve flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px]">
-                      ✓ Autorizar (Admin)
-                    </button>
-                    <button type="button" data-id="${r.id}" class="btn-reject-swap px-3 py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900 text-rose-200 font-bold text-[11px]">
-                      ✕ Cancelar
+                    <button type="button" data-id="${r.id}" class="btn-reject-swap flex-1 py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900 text-rose-200 font-bold text-[11px]">
+                      🗑️ Apagar Pedido
                     </button>
                   </div>
                 ` : ''}
@@ -1882,23 +1500,7 @@
           updateNotificationsBadge(false);
           renderActiveView();
           openNotificationsModal();
-          showToast(allApproved ? 'Troca autorizada por todos e aplicada no calendário!' : 'A sua confirmação foi registada. A aguardar restantes elementos.');
-        });
-      });
-
-      body.querySelectorAll('.btn-admin-force-approve').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          if (!isAdmin()) return;
-          const rule = appState.swapRules.find((r) => Number(r.id) === Number(btn.dataset.id));
-          if (!rule) return;
-          if (!rule.approvals) rule.approvals = {};
-          getSwapParticipants(rule).forEach((pid) => { rule.approvals[pid] = true; });
-          rule.status = 'approved';
-          saveState();
-          updateNotificationsBadge(false);
-          renderActiveView();
-          openNotificationsModal();
-          showToast('Troca autorizada pelo Administrador!');
+          showToast(allApproved ? 'Troca autorizada por todos e aplicada na escala!' : 'A sua confirmação foi registada. A aguardar restantes elementos.');
         });
       });
 
@@ -1912,6 +1514,42 @@
           renderActiveView();
           openNotificationsModal();
           showToast('Pedido de troca recusado e removido.');
+        });
+      });
+
+      body.querySelectorAll('.btn-approve-delete-swap').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === id);
+          if (!rule || !rule.deleteRequest) return;
+          rule.deleteRequest.approvals[uid] = true;
+          const parts = getSwapParticipants(rule);
+          const allApprovedDel = parts.every((pid) => rule.deleteRequest.approvals[pid] === true);
+          if (allApprovedDel) {
+            if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
+            appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
+            showToast('Eliminação autorizada por todos! Troca apagada e escala de serviço reposta.');
+          } else {
+            showToast('Autorização de eliminação registada. A aguardar restantes elementos.');
+          }
+          saveState();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+        });
+      });
+
+      body.querySelectorAll('.btn-reject-delete-swap').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === id);
+          if (!rule) return;
+          delete rule.deleteRequest;
+          saveState();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+          showToast('Pedido de eliminação recusado. A troca mantém-se ativa.');
         });
       });
 
@@ -3457,11 +3095,26 @@
             return;
           }
 
+          const quickViolation = validateSwapAgainstExistingRules({
+            category: 'normal',
+            startDate,
+            endDate,
+            el1: elId,
+            el2,
+            shiftCode1,
+            shiftCode2
+          });
+          if (quickViolation) {
+            showToast(quickViolation);
+            return;
+          }
+
+          const quickUid = getCurrentUserId();
           const normApprovals = {};
           [elId, el2].forEach((pid) => {
-            normApprovals[pid] = isAdmin() || Number(pid) === getCurrentUserId();
+            normApprovals[pid] = Number(pid) === quickUid;
           });
-          const normStatus = isAdmin() ? 'approved' : 'pending';
+          const normStatus = [elId, el2].every((pid) => normApprovals[pid] === true) ? 'approved' : 'pending';
 
           appState.swapRules.push({
             id: Date.now() + Math.floor(Math.random() * 1000),
@@ -6885,13 +6538,22 @@
           desc = `A: ${eA ? getFirstAndLastName(eA.name) : 'A'} | B: ${eB ? getFirstAndLastName(eB.name) : 'B'} | C: ${eC ? getFirstAndLastName(eC.name) : 'C'} • ${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`;
         }
 
+        const uid = getCurrentUserId();
         const isPending = isSwapRulePending(r);
+        const hasDelReq = !isPending && Boolean(r.deleteRequest);
         const parts = getSwapParticipants(r);
         const approvedCount = parts.filter((pid) => r.approvals && r.approvals[pid] === true).length;
+        const delApprovedCount = hasDelReq
+          ? parts.filter((pid) => r.deleteRequest.approvals && r.deleteRequest.approvals[pid] === true).length
+          : 0;
         const statusBadge = isPending
           ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-400/40">⏳ Por autorizar (${approvedCount}/${parts.length})</span>`
-          : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">✓ Autorizada</span>`;
-        const canDeleteThisSwap = isAdmin() || parts.includes(getCurrentUserId());
+          : (hasDelReq
+            ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/40">🗑️ Eliminação pendente (${delApprovedCount}/${parts.length})</span>`
+            : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">✓ Autorizada</span>`);
+        const canDeleteThisSwap = isPending
+          ? (Number(r.requestedBy) === uid || isAdmin())
+          : (parts.includes(uid) || isAdmin());
 
         return `
           <div data-id="${r.id}" class="swap-rule-card cursor-pointer bg-slate-800 hover:bg-slate-700/80 border ${isPending ? 'border-orange-400/60' : 'border-slate-700'} hover:border-amber-400/60 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs transition">
@@ -6967,17 +6629,47 @@
             `${datasTexto}\n` +
             `• Elementos: ${elementosTexto}`;
 
-          openConfirmDialog('Eliminar Troca', confirmMsg, () => {
-            if (typeof window.recordDeletedEntity === 'function') {
-              window.recordDeletedEntity('swap', id);
+          openConfirmDialog(
+            isSwapRulePending(rule) ? 'Eliminar Pedido de Troca' : 'Pedir Eliminação de Troca',
+            isSwapRulePending(rule)
+              ? confirmMsg
+              : `${confirmMsg}\n\nEsta troca já está autorizada. Será enviada uma notificação aos restantes elementos envolvidos; a troca só será eliminada e a escala reposta após todas as autorizações.`,
+            () => {
+              const uid = getCurrentUserId();
+              if (isSwapRulePending(rule)) {
+                if (Number(rule.requestedBy) !== uid && !isAdmin()) {
+                  showToast('Apenas quem criou este pedido pendente pode apagá-lo de imediato.');
+                  return;
+                }
+                if (typeof window.recordDeletedEntity === 'function') {
+                  window.recordDeletedEntity('swap', id);
+                }
+                appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
+                saveState();
+                updateNotificationsBadge(false);
+                renderActiveSwapsList();
+                renderActiveView();
+                if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();
+                showToast('Pedido de troca apagado de imediato.');
+              } else {
+                const parts = getSwapParticipants(rule);
+                const delApprovals = {};
+                parts.forEach((pid) => {
+                  delApprovals[pid] = Number(pid) === uid;
+                });
+                rule.deleteRequest = {
+                  requestedBy: uid,
+                  requestedAt: Date.now(),
+                  approvals: delApprovals
+                };
+                saveState();
+                updateNotificationsBadge(false);
+                renderActiveSwapsList();
+                renderActiveView();
+                showToast('Pedido de eliminação enviado! Aguarda autorização dos restantes elementos.');
+              }
             }
-            appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
-            saveState();
-            renderActiveSwapsList();
-            renderActiveView();
-            if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();
-            showToast('Troca removida.');
-          });
+          );
         });
       });
     }
@@ -7004,6 +6696,126 @@
           }
         ]
       });
+    }
+
+    function validateSwapAgainstExistingRules(candidate) {
+      const existingRules = Array.isArray(appState.swapRules)
+        ? appState.swapRules.filter((r) => (r.status || 'approved') !== 'rejected')
+        : [];
+      const normShift = (val) => String(val || '').split('|')[0].trim().toUpperCase();
+
+      if (candidate.category === 'normal') {
+        const cStart = candidate.startDate;
+        const cEnd = candidate.endDate;
+        const cEl1 = Number(candidate.el1);
+        const cEl2 = Number(candidate.el2);
+        const cS1 = normShift(candidate.shiftCode1);
+        const cS2 = normShift(candidate.shiftCode2);
+        const cSameDay = cStart === cEnd;
+
+        for (const rule of existingRules) {
+          if (rule.category === 'normal') {
+            const rStart = rule.startDate;
+            const rEnd = rule.endDate;
+            const rEl1 = Number(rule.el1);
+            const rEl2 = Number(rule.el2);
+            const rS1 = normShift(rule.shiftCode1 || rule.shiftCode);
+            const rS2 = normShift(rule.shiftCode2 || rule.shiftCode);
+            const rSameDay = rStart === rEnd;
+            const pendNote = rule.status === 'pending' ? ' (ainda por autorizar)' : '';
+
+            const samePairSameOrder = rEl1 === cEl1 && rEl2 === cEl2;
+            const samePairReverseOrder = rEl1 === cEl2 && rEl2 === cEl1;
+            if (
+              cSameDay &&
+              rSameDay &&
+              cStart === rStart &&
+              (samePairSameOrder || samePairReverseOrder) &&
+              cS1 === rS1 &&
+              cS2 === rS2
+            ) {
+              return `Troca bloqueada: já existe uma troca igual${pendNote} no dia ${formatDatePT(cStart)} (${cS1} / ${cS2}).`;
+            }
+
+            if (cStart === rStart && (cEl1 === rEl1 || cEl1 === rEl2) && cS1 === rS1) {
+              const elObj = getElementById(cEl1);
+              const elNome = elObj ? formatElementShortLabel(elObj) : 'Elemento';
+              return `Troca bloqueada: o elemento ${elNome} já tem uma troca${pendNote} para o turno ${cS1} no dia ${formatDatePT(cStart)}.`;
+            }
+
+            const cDates = cSameDay ? [cStart] : [cStart, cEnd];
+            const rDates = rSameDay ? [rStart] : [rStart, rEnd];
+            const sharedDates = cDates.filter((d) => rDates.includes(d));
+            if (sharedDates.length > 0) {
+              const sharedEls = [cEl1, cEl2].filter((id) => [rEl1, rEl2].includes(id));
+              if (sharedEls.length > 0) {
+                if (sharedEls.length === 2) {
+                  return `Troca bloqueada: já existe uma troca normal${pendNote} entre estes elementos na data ${formatDatePT(sharedDates[0])}.`;
+                }
+                for (const dIso of sharedDates) {
+                  const elNome = getFirstAndLastName(getElementById(sharedEls[0])?.name || 'Elemento');
+                  if (rEl2 === sharedEls[0] && dIso === rStart) {
+                    return `Troca bloqueada: ${elNome} já assume o turno ${rS1} no dia ${formatDatePT(dIso)}${pendNote}.`;
+                  }
+                  if (rEl1 === sharedEls[0] && !rSameDay && dIso === rEnd) {
+                    return `Troca bloqueada: ${elNome} já tem destroca${pendNote} no dia ${formatDatePT(dIso)} (${rS2}).`;
+                  }
+                }
+              }
+            }
+          }
+
+          if (rule.category === 'certas') {
+            const certasParticipants = [Number(rule.elA), Number(rule.elB), Number(rule.elC)];
+            const cDates = cSameDay ? [cStart] : [cStart, cEnd];
+            const pendNote = rule.status === 'pending' ? ' (ainda por autorizar)' : '';
+            for (const dIso of cDates) {
+              if (dIso >= rule.startDate && dIso <= rule.endDate) {
+                const hitEl = [cEl1, cEl2].find((id) => certasParticipants.includes(id));
+                if (hitEl) {
+                  const elNome = getFirstAndLastName(getElementById(hitEl)?.name || 'Elemento');
+                  return `Troca bloqueada: ${elNome} está abrangido por uma Troca Certa${pendNote} de ${formatDatePT(rule.startDate)} a ${formatDatePT(rule.endDate)}.`;
+                }
+              }
+            }
+          }
+        }
+        return null;
+      }
+
+      if (candidate.category === 'certas') {
+        const cStart = candidate.startDate;
+        const cEnd = candidate.endDate;
+        const cTriplet = [Number(candidate.elA), Number(candidate.elB), Number(candidate.elC)];
+
+        for (const rule of existingRules) {
+          if (rule.category === 'certas') {
+            if (!rangesOverlap(cStart, cEnd, rule.startDate, rule.endDate)) continue;
+            const rTriplet = [Number(rule.elA), Number(rule.elB), Number(rule.elC)];
+            const pendNote = rule.status === 'pending' ? ' (ainda por autorizar)' : '';
+            if (cTriplet.length === rTriplet.length && cTriplet.every((id) => rTriplet.includes(id))) {
+              return `Troca Certa bloqueada: já existe uma Troca Certa${pendNote} para os mesmos elementos no período coincidente (${formatDatePT(rule.startDate)} a ${formatDatePT(rule.endDate)}).`;
+            }
+            const overlapEl = cTriplet.find((id) => rTriplet.includes(id));
+            if (overlapEl) {
+              const elNome = getFirstAndLastName(getElementById(overlapEl)?.name || 'Elemento');
+              return `Troca Certa bloqueada: ${elNome} já tem Troca Certa${pendNote} em datas coincidentes (${formatDatePT(rule.startDate)} a ${formatDatePT(rule.endDate)}).`;
+            }
+          }
+          if (rule.category === 'normal') {
+            const rParticipants = [Number(rule.el1), Number(rule.el2)];
+            const pendNote = rule.status === 'pending' ? ' (ainda por autorizar)' : '';
+            const hitEl = cTriplet.find((id) => rParticipants.includes(id));
+            if (hitEl && ((rule.startDate >= cStart && rule.startDate <= cEnd) || (rule.endDate >= cStart && rule.endDate <= cEnd))) {
+              const elNome = getFirstAndLastName(getElementById(hitEl)?.name || 'Elemento');
+              return `Troca Certa bloqueada: ${elNome} já tem Troca Normal${pendNote} dentro do período (${formatDatePT(rule.startDate)} / ${formatDatePT(rule.endDate)}).`;
+            }
+          }
+        }
+        return null;
+      }
+
+      return null;
     }
 
     function applyNormalSwapRule() {
@@ -7069,11 +6881,26 @@
         }
       }
 
+      const normViolation = validateSwapAgainstExistingRules({
+        category: 'normal',
+        startDate,
+        endDate,
+        el1,
+        el2,
+        shiftCode1,
+        shiftCode2
+      });
+      if (normViolation) {
+        showToast(normViolation);
+        return;
+      }
+
+      const normUid = getCurrentUserId();
       const normApprovals = {};
       [el1, el2].forEach((pid) => {
-        normApprovals[pid] = isAdmin() || Number(pid) === getCurrentUserId();
+        normApprovals[pid] = Number(pid) === normUid;
       });
-      const normStatus = isAdmin() ? 'approved' : 'pending';
+      const normStatus = [el1, el2].every((pid) => normApprovals[pid] === true) ? 'approved' : 'pending';
 
       appState.swapRules.push({
         id: Date.now() + Math.floor(Math.random() * 1000),
@@ -7210,11 +7037,25 @@
           appState.swapRules = appState.swapRules.filter((r) => !conflictIds.has(Number(r.id)));
         }
 
+        const certasViolation = validateSwapAgainstExistingRules({
+          category: 'certas',
+          startDate,
+          endDate,
+          elA,
+          elB,
+          elC
+        });
+        if (certasViolation) {
+          showToast(certasViolation);
+          return;
+        }
+
+        const certasUid = getCurrentUserId();
         const certasApprovals = {};
         [elA, elB, elC].forEach((pid) => {
-          certasApprovals[pid] = isAdmin() || Number(pid) === getCurrentUserId();
+          certasApprovals[pid] = Number(pid) === certasUid;
         });
-        const certasStatus = isAdmin() ? 'approved' : 'pending';
+        const certasStatus = [elA, elB, elC].every((pid) => certasApprovals[pid] === true) ? 'approved' : 'pending';
 
         appState.swapRules.push({
           id: Date.now() + Math.floor(Math.random() * 1000),
@@ -7849,7 +7690,7 @@
       t.textContent = msg;
       t.classList.remove('hidden');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => t.classList.add('hidden'), 3400);
+      toastTimer = setTimeout(() => t.classList.add('hidden'), 5000);
     }
 
     function openConfirmDialog(title, text, onConfirm) {
