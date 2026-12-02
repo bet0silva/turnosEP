@@ -412,6 +412,9 @@
     </div>
 
     <nav class="p-3 space-y-1.5 flex-1 overflow-y-auto text-sm">
+      <button data-nav="today" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-slate-100">
+        <span>📅</span><span>Centrar no Mês Atual</span>
+      </button>
       <button data-nav="elements" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-emerald-200">
         <span>👥</span><span>Elementos (Nome, Cat., Nr, SRH)</span>
       </button>
@@ -422,7 +425,7 @@
         <span>🔄</span><span>Trocas (Normais & Certas)</span>
       </button>
       <button data-nav="customize" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-slate-100">
-        <span>🎨</span><span>Personalizar Cores e Siglas</span>
+        <span>🎨</span><span>Cores e Siglas dos Turnos</span>
       </button>
       <hr class="border-slate-800 my-2" />
       <button data-nav="backup" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-sky-200">
@@ -570,22 +573,6 @@
           </div>
         </div>
 
-        <!-- Procura no topo + Elevador rápido de Elementos (Elevador só Nível 1) -->
-        <div id="elementsTopSearchAndElevator" class="bg-slate-800/70 border border-emerald-500/40 rounded-2xl p-3 space-y-2">
-          <div class="relative flex items-center gap-1.5">
-            <input id="elementsSearchInput" type="search" placeholder="🔎 Procurar elemento por Nome, Nr. Escala, Nome Escala, SRH ou Email..."
-              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-500" />
-            <button id="btnClearElementsSearch" type="button" title="Limpar pesquisa"
-              class="hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-300 shrink-0">✕</button>
-          </div>
-          <div id="adminElementElevatorWrap">
-            <label for="adminElementElevatorSelect" class="block text-[11px] font-semibold text-emerald-300 mb-1">Selecionar Elemento (Elevador)</label>
-            <select id="adminElementElevatorSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 focus:outline-none focus:border-emerald-500">
-              <option value="">-- Selecione um elemento para editar --</option>
-            </select>
-          </div>
-        </div>
-
         <!-- Formulário de Adição / Edição de Elemento (só Nível 1) -->
         <div id="elementsFormSection" class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5 space-y-3">
           <div class="flex items-center justify-between">
@@ -596,20 +583,11 @@
           <input type="hidden" id="editElementId" value="" />
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div class="sm:col-span-2">
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nível de Acesso</label>
-              <select id="elInputLevel" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-medium">
-                <option value="2">Nível 2 — Utilizador</option>
-                <option value="1">Nível 1 — Administrador</option>
-                <option value="3">Nível 3 — Convidado (Só Leitura)</option>
-              </select>
-            </div>
-
-            <div id="elInputNameWrap">
+            <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nome *</label>
               <input id="elInputName" type="text" placeholder="Ex.: João Carlos Silva" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
-            <div id="elInputCategoryWrap">
+            <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Categoria</label>
               <select id="elInputCategory" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-medium">
                 <option value="Guarda">Guarda</option>
@@ -618,45 +596,45 @@
                 <option value="Chefe Principal">Chefe Principal</option>
                 <option value="Comissário">Comissário</option>
                 <option value="Guarda Instruendo">Guarda Instruendo</option>
-                <option value="Convidado">Convidado</option>
               </select>
             </div>
-            <div id="elInputScaleNumWrap">
+            <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nr. Escala *</label>
               <input id="elInputScaleNum" type="text" placeholder="Ex.: 1042" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
-            <div id="elInputScaleNameWrap">
+            <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nome Escala</label>
               <input id="elInputScaleName" type="text" placeholder="Ex.: Roque" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
-            <div id="elInputSRHWrap" class="sm:col-span-2">
+            <div class="sm:col-span-2">
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">SRH</label>
               <input id="elInputSRH" type="text" placeholder="Ex.: 123456" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
-
-            <div class="sm:col-span-2">
+            <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Email / Utilizador</label>
               <input id="elInputEmail" type="email" placeholder="Ex.: elemento@ep.pt" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
-
-            <div id="elInputObservationsWrap" class="sm:col-span-2 hidden">
-              <label for="elInputObservations" class="block text-[11px] font-semibold text-purple-300 mb-1">Observações</label>
-              <input id="elInputObservations" type="text" placeholder="Ex.: Familiar / Chefia / Referência do convidado" class="w-full bg-slate-900 border border-purple-500/50 rounded-xl px-3 py-2 text-slate-100" />
-            </div>
-
-            <div id="elInputGuestPreferredWrap" class="sm:col-span-2 hidden">
-              <label for="elInputGuestPreferred" class="block text-[11px] font-semibold text-purple-300 mb-1">Elemento Preferencial deste Convidado (Opcional)</label>
-              <select id="elInputGuestPreferred" class="w-full bg-slate-900 border border-purple-500/50 rounded-xl px-3 py-2 text-slate-100 font-medium">
-                <option value="">-- Nenhum (vê escala e trocas de outros elementos) --</option>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nível de Acesso</label>
+              <select id="elInputLevel" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-medium">
+                <option value="2">Nível 2 — Utilizador</option>
+                <option value="1">Nível 1 — Administrador</option>
+                <option value="3">Nível 3 — Convidado (Só Leitura)</option>
               </select>
-              <p class="text-[10px] text-slate-400 mt-1">Se definido, este Convidado só verá a escala, cores e siglas deste elemento.</p>
             </div>
-
             <div class="sm:col-span-2">
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe (deixe vazio para o utilizador definir na 1.ª entrada)</label>
               <input id="elInputPassword" type="text" placeholder="Vazio = pedir nova palavra-passe na 1.ª entrada" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
           </div>
+
+          <label class="flex items-center gap-2.5 bg-slate-900/80 border border-slate-700/80 rounded-xl px-3 py-2 cursor-pointer select-none">
+            <input id="elInputPreferred" type="checkbox" class="w-4 h-4 rounded accent-amber-400 cursor-pointer" />
+            <div>
+              <div class="text-xs font-bold text-amber-300">Elemento Preferencial (ao abrir a app)</div>
+              <div class="text-[10px] text-slate-400">Só pode haver um. Abre sempre no modo Individual neste elemento.</div>
+            </div>
+          </label>
 
           <button id="btnSaveElement" type="button" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold transition shadow">
             Guardar Elemento
@@ -670,6 +648,14 @@
             <button id="btnGoToScheduleFromElements" type="button" class="text-xs font-bold text-indigo-300 hover:text-indigo-200 underline">
               Ir para Menu Escala →
             </button>
+          </div>
+
+          <!-- Campo de Pesquisa de Elemento -->
+          <div class="relative flex items-center gap-1.5">
+            <input id="elementsSearchInput" type="search" placeholder="🔎 Procurar elemento por Nome, Nr. Escala, Nome Escala, SRH ou Email..."
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-500" />
+            <button id="btnClearElementsSearch" type="button" title="Limpar pesquisa"
+              class="hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-300 shrink-0">✕</button>
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/60 border border-slate-700/80 rounded-xl px-2.5 py-1.5">
@@ -713,16 +699,6 @@
       </div>
 
       <div class="p-4 overflow-y-auto space-y-4 text-xs sm:text-sm">
-        <!-- Procura rápida no Menu Escala -->
-        <div class="bg-slate-800/70 border border-indigo-500/40 rounded-2xl p-3">
-          <div class="relative flex items-center gap-1.5">
-            <input id="scheduleSearchInput" type="search" placeholder="🔎 Procurar elemento por Nome, Nr. Escala, Nome Escala ou SRH..."
-              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500" />
-            <button id="btnClearScheduleSearch" type="button" title="Limpar pesquisa"
-              class="hidden px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-300 shrink-0">✕</button>
-          </div>
-        </div>
-
         <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5 space-y-3">
           <div id="scheduleEditBanner" class="hidden flex items-center justify-between bg-indigo-500/15 border border-indigo-400/40 rounded-xl px-3 py-1.5">
             <span id="scheduleEditTitle" class="text-[11px] font-bold text-indigo-300 uppercase tracking-wider">A editar escala atribuída</span>
@@ -740,7 +716,7 @@
               <input id="scheduleStartDate" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">3. Data Final <span class="text-slate-400 font-normal">(opcional — vazio = +3 anos)</span></label>
+              <label class="block text-[11px] font-semibold text-slate-300 mb-1">3. Data Final</label>
               <input id="scheduleEndDate" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
           </div>
@@ -944,8 +920,8 @@
     <div class="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
         <div>
-          <h3 class="font-extrabold text-base text-white">Personalizar Cores e Siglas</h3>
-          <p class="text-xs text-slate-400">Turnos base têm Nome e Horário fixos (edite Sigla e Cores). Crie novos turnos livremente.</p>
+          <h3 class="font-extrabold text-base text-white">Cores e Siglas dos Turnos</h3>
+          <p class="text-xs text-slate-400">Edite nome, horário, sigla, cores ou apague turnos existentes</p>
         </div>
         <button id="btnCloseCustomizeModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
       </div>
@@ -1176,9 +1152,6 @@
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginElId = null;
     let lastNotifCount = 0;
-    let userManuallySelectedElement = false;
-    let isProgrammaticScroll = false;
-    let programmaticScrollTimer = null;
 
     function isAdmin() {
       return Boolean(currentUser && Number(currentUser.level) === 1);
@@ -1194,22 +1167,6 @@
 
     function getCurrentUserId() {
       return currentUser ? Number(currentUser.id) : null;
-    }
-
-    function getGuestPreferredElementId() {
-      if (!isGuest() || !currentUser || !currentUser.id) return null;
-      const me = getElementById(currentUser.id);
-      return me && me.guestPreferredElementId ? Number(me.guestPreferredElementId) : null;
-    }
-
-    function enforceCoreShiftDefaults(shiftsObj) {
-      const merged = { ...JSON.parse(JSON.stringify(DEFAULT_SHIFTS)), ...(shiftsObj || {}) };
-      CORE_SHIFT_KEYS.forEach((k) => {
-        if (!merged[k]) merged[k] = { ...DEFAULT_SHIFTS[k] };
-        merged[k].label = DEFAULT_SHIFTS[k].label;
-        merged[k].hours = DEFAULT_SHIFTS[k].hours;
-      });
-      return merged;
     }
 
     function getUserNotePrefix() {
@@ -1247,14 +1204,30 @@
     }
 
     function loadSession() {
-      // Sessão apenas em memória: qualquer refresh no browser exige novamente o Login
-      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
-      return null;
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return null;
+        const s = JSON.parse(raw);
+        if (!s || !s.email) return null;
+        const el = appState.elements.find(
+          (e) => Number(e.id) === Number(s.id) &&
+            String(e.email || '').trim().toLowerCase() === String(s.email || '').trim().toLowerCase()
+        ) || appState.elements.find(
+          (e) => String(e.email || '').trim().toLowerCase() === String(s.email || '').trim().toLowerCase()
+        );
+        if (!el) return null;
+        return { id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) };
+      } catch (e) {
+        return null;
+      }
     }
 
     function saveSession(userObj) {
       currentUser = userObj;
-      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      try {
+        if (userObj) localStorage.setItem(SESSION_KEY, JSON.stringify(userObj));
+        else localStorage.removeItem(SESSION_KEY);
+      } catch (e) {}
     }
 
     function getPendingSwapsAwaitingMe() {
@@ -1327,52 +1300,13 @@
         quickElBtn.textContent = admin ? '+ Elementos' : 'Elementos';
       }
 
-      // Escala, Trocas, Personalizar Cores e Siglas, Notificações e Filtro de Trocas Pendentes: ocultos para Convidado (Nível 3 - só leitura)
-      document.querySelectorAll('[data-nav="schedule"], #btnQuickSchedule, [data-nav="swaps"], #btnQuickSwaps, [data-nav="customize"], #btnOpenNotifications, #swapFilterWrapper').forEach((btn) => {
+      // Escala, Trocas, Notificações e Filtro de Trocas Pendentes: ocultos para Convidado (Nível 3 - só leitura)
+      document.querySelectorAll('[data-nav="schedule"], #btnQuickSchedule, [data-nav="swaps"], #btnQuickSwaps, #btnOpenNotifications, #swapFilterWrapper').forEach((btn) => {
         btn.classList.toggle('hidden', guest);
       });
 
-      const btnModeElTr = document.getElementById('btnModeElTrocas');
-      const btnModeAll = document.getElementById('btnModeAll');
-
       if (guest) {
         swapVisibilityMode = 'approved';
-        const guestPrefId = getGuestPreferredElementId();
-        if (guestPrefId) {
-          const prefEl = getElementById(guestPrefId);
-          appState.preferredElementId = guestPrefId;
-          appState.selectedElement = elementHasScheduleOrShifts(guestPrefId) ? guestPrefId : null;
-          appState.displayMode = 'individual';
-          if (btnModeElTr) btnModeElTr.classList.add('hidden');
-          if (btnModeAll) btnModeAll.classList.add('hidden');
-
-          // Assume as cores e siglas do Elemento Preferencial (caso tenha), senão assume por defeito
-          appState.shifts = prefEl && prefEl.customShifts
-            ? enforceCoreShiftDefaults(JSON.parse(JSON.stringify(prefEl.customShifts)))
-            : JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
-          appState.appBgColor = (prefEl && prefEl.customAppBgColor) ? prefEl.customAppBgColor : '#020617';
-        } else {
-          appState.preferredElementId = null;
-          if (!userManuallySelectedElement) {
-            appState.selectedElement = null;
-          }
-          if (btnModeElTr) btnModeElTr.classList.remove('hidden');
-          if (btnModeAll) btnModeAll.classList.remove('hidden');
-          // Sem Elemento Preferencial: assume cores e siglas por defeito
-          appState.shifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
-          appState.appBgColor = '#020617';
-        }
-        applyAppBackgroundColor(appState.appBgColor);
-      } else {
-        if (btnModeElTr) btnModeElTr.classList.remove('hidden');
-        if (btnModeAll) btnModeAll.classList.remove('hidden');
-        if (el && el.customShifts) {
-          appState.shifts = enforceCoreShiftDefaults(JSON.parse(JSON.stringify(el.customShifts)));
-          if (el.customAppBgColor) {
-            appState.appBgColor = el.customAppBgColor;
-            applyAppBackgroundColor(appState.appBgColor);
-          }
-        }
       }
 
       // Ao entrar: se o elemento não tiver escala lançada, o calendário começa vazio
@@ -1381,10 +1315,10 @@
         appState.preferredElementId = uid;
         const userHasSchedule = elementHasScheduleOrShifts(uid);
         if (!userHasSchedule) {
-          if (!userManuallySelectedElement || !appState.selectedElement || !elementHasScheduleOrShifts(appState.selectedElement) || isElementHiddenFromOthers(getElementById(appState.selectedElement))) {
+          if (!appState.selectedElement || !elementHasScheduleOrShifts(appState.selectedElement) || isElementHiddenFromOthers(getElementById(appState.selectedElement))) {
             appState.selectedElement = null;
           }
-        } else if (!userManuallySelectedElement || !appState.selectedElement || !getElementById(appState.selectedElement) || isElementHiddenFromOthers(getElementById(appState.selectedElement))) {
+        } else if (!appState.selectedElement || !getElementById(appState.selectedElement) || isElementHiddenFromOthers(getElementById(appState.selectedElement))) {
           appState.selectedElement = uid;
         }
         if (!admin) {
@@ -1509,8 +1443,6 @@
       appState.preferredElementId = Number(targetEl.id);
       appState.selectedElement = Number(targetEl.id);
       appState.displayMode = 'individual';
-      appState.viewMode = 'month';
-      appState.focusedDate = formatDateISO(new Date());
 
       saveSession({ id: Number(targetEl.id), email: String(targetEl.email).trim(), level: 1 });
       saveState();
@@ -1525,12 +1457,13 @@
 
     function checkLoginOnStartup() {
       const overlay = document.getElementById('loginOverlay');
-      if (currentUser && currentUser.id) {
+      const saved = loadSession();
+      if (saved) {
+        currentUser = saved;
         if (overlay) overlay.classList.add('hidden');
         applyRoleRestrictionsUI();
       } else {
         currentUser = null;
-        try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
         resetLoginFormUI();
         refreshFirstAdminSetupUI();
         if (overlay) overlay.classList.remove('hidden');
@@ -1594,9 +1527,6 @@
         saveSession({ id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) });
       }
 
-      userManuallySelectedElement = false;
-      appState.viewMode = 'month';
-      appState.focusedDate = formatDateISO(new Date());
       const loggedUid = Number(el.id);
       if (Number(el.level || 2) !== 3) {
         appState.preferredElementId = loggedUid;
@@ -1604,9 +1534,8 @@
         appState.displayMode = 'individual';
         saveState(true, true);
       } else {
-        const guestPrefId = el.guestPreferredElementId ? Number(el.guestPreferredElementId) : null;
-        appState.preferredElementId = guestPrefId;
-        appState.selectedElement = (guestPrefId && elementHasScheduleOrShifts(guestPrefId)) ? guestPrefId : null;
+        appState.preferredElementId = null;
+        appState.selectedElement = null;
         appState.displayMode = 'individual';
         saveState(true, true);
       }
@@ -1816,7 +1745,7 @@
         nextElementId: Math.max(Number(parsed.nextElementId) || 1, maxElemId + 1),
         appBgColor: parsed.appBgColor || '#020617',
         t1Minus1: Boolean(parsed.t1Minus1),
-        shifts: enforceCoreShiftDefaults(parsed.shifts || {}),
+        shifts: { ...DEFAULT_SHIFTS, ...(parsed.shifts || {}) },
         elements,
         schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
         swapRules: Array.isArray(parsed.swapRules) ? parsed.swapRules : [],
@@ -2013,13 +1942,6 @@
       });
     }
 
-    function getEffectiveScheduleEndDate(sch) {
-      if (sch && sch.endDate) return sch.endDate;
-      const d = new Date();
-      d.setFullYear(d.getFullYear() + 3);
-      return formatDateISO(d);
-    }
-
     function isAbsenceScheduleCode(code) {
       const c = String(code || '').toUpperCase();
       return c === 'FER' || c === 'FLT';
@@ -2055,15 +1977,14 @@
       for (let i = appState.schedules.length - 1; i >= 0; i--) {
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
-        const effEnd = getEffectiveScheduleEndDate(sch);
-        if (dateISO >= sch.startDate && dateISO <= effEnd) {
+        if (dateISO >= sch.startDate && dateISO <= sch.endDate) {
           const code = String(sch.startCycleIndex || '').toUpperCase();
           if (code === 'FER' || code === 'FLT') {
             return {
               code,
               label: code === 'FLT' ? 'Falta' : 'Férias',
               startDate: sch.startDate,
-              endDate: effEnd,
+              endDate: sch.endDate,
               isManual: false
             };
           }
@@ -2097,7 +2018,7 @@
       for (let i = appState.schedules.length - 1; i >= 0; i--) {
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
-        if (dateISO >= sch.startDate && dateISO <= getEffectiveScheduleEndDate(sch)) {
+        if (dateISO >= sch.startDate && dateISO <= sch.endDate) {
           if (isAbsenceScheduleCode(sch.startCycleIndex)) {
             return String(sch.startCycleIndex).toUpperCase();
           }
@@ -2353,7 +2274,7 @@
       for (let i = appState.schedules.length - 1; i >= 0; i--) {
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
-        if (dateISO >= sch.startDate && dateISO <= getEffectiveScheduleEndDate(sch)) {
+        if (dateISO >= sch.startDate && dateISO <= sch.endDate) {
           if (isAbsenceScheduleCode(sch.startCycleIndex)) continue;
           const d = diffDays(sch.startDate, dateISO);
           const idx = mod(Number(sch.startCycleIndex) + d, 6);
@@ -2388,7 +2309,7 @@
       for (let i = appState.schedules.length - 1; i >= 0; i--) {
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
-        if (dateISO >= sch.startDate && dateISO <= getEffectiveScheduleEndDate(sch)) {
+        if (dateISO >= sch.startDate && dateISO <= sch.endDate) {
           if (isAbsenceScheduleCode(sch.startCycleIndex)) continue;
           const d = diffDays(sch.startDate, dateISO);
           const idx = mod(Number(sch.startCycleIndex) + d, 6);
@@ -2910,35 +2831,6 @@
 
     /* ==================== MODAL CLIQUE PROLONGADO (ALTERAR / ADICIONAR TURNO) ==================== */
 
-    function canShiftsAccumulate(codeA, codeB) {
-      const a = String(codeA || '').toUpperCase();
-      const b = String(codeB || '').toUpperCase();
-      if (!a || !b) return true;
-      if (a === b) return false;
-      if (a === 'T3' || b === 'T3') {
-        return (a === 'T3' && b === 'T1') || (b === 'T3' && a === 'T1');
-      }
-      return true;
-    }
-
-    function getCompatibleDestrocaShifts(el1Id, el2Id, destrocaDate) {
-      const el2Shifts = getWorkShiftsForElementOnDate(el2Id, destrocaDate);
-      if (el2Shifts.length === 0) return [];
-      const el1ShiftsOnDestroca = getWorkShiftsForElementOnDate(el1Id, destrocaDate);
-      if (el1ShiftsOnDestroca.length === 0) return el2Shifts;
-
-      return el2Shifts.filter((s2) =>
-        el1ShiftsOnDestroca.every((s1) => canShiftsAccumulate(s1.code, s2.code))
-      );
-    }
-
-    function canElementAssumeShiftOnDate(targetElId, shiftCode, dateISO) {
-      if (!shiftCode || !dateISO) return true;
-      const existingWorkShifts = getWorkShiftsForElementOnDate(targetElId, dateISO);
-      if (existingWorkShifts.length === 0) return true;
-      return existingWorkShifts.every((s) => canShiftsAccumulate(shiftCode, s.code));
-    }
-
     function openQuickShiftEditModal(dateISO) {
       if (isGuest()) {
         showToast('Modo só de leitura (Convidado — Nível 3).');
@@ -2954,20 +2846,15 @@
       const wdName = WEEKDAY_SHORT[(dObj.getDay() + 6) % 7];
       const holidayName = getHolidayName(dateISO);
       document.getElementById('quickEditTitle').textContent = `${wdName}, ${formatDatePT(dateISO)}${holidayName ? ` • 🎉 ${holidayName}` : ''}`;
-      document.getElementById('quickEditSubtitle').textContent = 'Toque num turno ativo para o retirar, noutro para acrescentar ou faça uma Troca Normal';
+      document.getElementById('quickEditSubtitle').textContent = 'Toque num turno ativo para o retirar ou noutro turno para acrescentar';
 
       const body = document.getElementById('quickEditBody');
-      const targetElId = (!isAdmin() && getCurrentUserId())
-        ? getCurrentUserId()
-        : Number(appState.preferredElementId || appState.selectedElement || appState.elements[0].id);
+      const targetElId = (!isAdmin() && getCurrentUserId()) ? getCurrentUserId() : Number(appState.selectedElement || appState.elements[0].id);
 
       const renderForm = (elId) => {
         const currentItems = getDayItemsForElement(elId, dateISO);
         const manualKey = `${dateISO}|${elId}`;
         const hasManual = Boolean(appState.manualOverrides && appState.manualOverrides[manualKey]);
-        const reqElObj = getElementById(elId);
-        const reqElLabel = reqElObj ? formatElementShortLabel(reqElObj) : 'Elemento';
-        const el1WorkShiftsToday = getWorkShiftsForElementOnDate(elId, dateISO);
 
         const elOptions = getAllOrderedElements().map((el) =>
           `<option value="${el.id}" ${Number(el.id) === Number(elId) ? 'selected' : ''}>${formatElementShortLabel(el)}</option>`
@@ -2990,12 +2877,15 @@
           `;
         }).join('');
 
-        const el1ShiftOptions = el1WorkShiftsToday.length === 0
-          ? `<option value="">Sem turno de serviço nesta data</option>`
-          : el1WorkShiftsToday.map((it) => {
-              const cfg = getShiftConfig(it.code);
-              return `<option value="${it.code}">${cfg.code}${cfg.hours ? ` — ${cfg.hours}` : ''}</option>`;
-            }).join('');
+        const addShiftButtons = allKeys.map((code) => {
+          const cfg = getShiftConfig(code);
+          return `
+            <button type="button" data-code="${code}" class="btn-add-extra-shift py-2 px-2 rounded-xl font-extrabold text-xs shadow active:scale-95 transition border border-white/15"
+              style="background-color:${cfg.bg};color:${cfg.text};">
+              + ${cfg.code}
+            </button>
+          `;
+        }).join('');
 
         body.innerHTML = `
           <div>
@@ -3014,72 +2904,27 @@
 
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
-              <label class="block text-[11px] font-bold text-sky-300 uppercase tracking-wider">Acrescentar/alterar turnos/eventos/ações</label>
+              <label class="block text-[11px] font-bold text-sky-300 uppercase tracking-wider">1. Alterar Turnos (Ativar / Retirar)</label>
               <span class="text-[10px] text-slate-400">✓ = já está no dia</span>
             </div>
             <div class="grid grid-cols-6 gap-1.5">
               ${toggleShiftButtons}
             </div>
-            <p class="text-[11px] text-slate-400">Clicar num turno marcado (<span class="text-amber-300 font-bold">✓</span>) retira-o; clicar noutro acrescenta-o.</p>
+            <p class="text-[11px] text-slate-400">Clicar num turno marcado (<span class="text-amber-300 font-bold">✓</span>) retira-o sem apagar os restantes; clicar noutro acrescenta-o.</p>
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="block text-[11px] font-bold text-amber-300 uppercase tracking-wider">2. Acrescentar Turno (Mesmo Repetido)</label>
+            <div class="grid grid-cols-6 gap-1.5">
+              ${addShiftButtons}
+            </div>
           </div>
 
           ${hasManual ? `
-            <button id="btnResetManualDay" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-600">
+            <button id="btnResetManualDay" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-600">
               Repor Turno Original da Escala / Trocas
             </button>
           ` : ''}
-
-          <!-- TROCA NORMAL RÁPIDA -->
-          <div class="bg-slate-800/80 border border-amber-500/40 rounded-2xl p-3 space-y-2.5">
-            <h4 class="font-bold text-amber-300 text-xs uppercase tracking-wider">🔄 Troca Normal</h4>
-
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Data da Troca</label>
-                <input id="quickSwapStartDate" type="date" value="${dateISO}" readonly
-                  class="w-full bg-slate-900/70 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-300" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Data da Destroca</label>
-                <input id="quickSwapEndDate" type="date"
-                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-400" />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento que pede</label>
-                <input type="text" value="${reqElLabel.replace(/"/g, '&quot;')}" readonly
-                  class="w-full bg-slate-900/70 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-amber-200" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Turno na Data da Troca</label>
-                <select id="quickSwapShift1" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100">
-                  ${el1ShiftOptions}
-                </select>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento da Destroca</label>
-                <select id="quickSwapEl2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100">
-                  <option value="">-- Selecione a Data da Destroca --</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Turno da Destroca</label>
-                <select id="quickSwapShift2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100">
-                  <option value="">-- Selecione o Turno --</option>
-                </select>
-              </div>
-            </div>
-
-            <button id="btnQuickApplyNormalSwap" type="button" disabled
-              class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold text-xs transition shadow">
-              Aplicar Troca Normal
-            </button>
-          </div>
         `;
 
         document.getElementById('quickEditElSelect').addEventListener('change', (e) => {
@@ -3127,6 +2972,35 @@
           });
         });
 
+        body.querySelectorAll('.btn-add-extra-shift').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!isAdmin() && Number(elId) !== getCurrentUserId()) {
+              showToast('Só pode acrescentar turnos a si próprio.');
+              return;
+            }
+            const code = btn.dataset.code;
+            const existing = getDayItemsForElement(elId, dateISO).map((it) => ({
+              code: it.code,
+              swapped: Boolean(it.swapped),
+              note: it.note || '',
+              isManual: true
+            }));
+            const filtered = code === 'F' ? existing : existing.filter((it) => it.code !== 'F');
+            filtered.push({
+              code,
+              swapped: true,
+              note: 'Turno adicional no dia',
+              isManual: true
+            });
+            const prevSnap = snapshotCalendarDiffState(appState);
+            appState.manualOverrides[manualKey] = filtered;
+            saveState();
+            applyCalendarUpdateAfterDiff(prevSnap);
+            renderForm(elId);
+            showToast(`Turno ${getShiftConfig(code).code} acrescentado ao dia ${formatDatePT(dateISO)}.`);
+          });
+        });
+
         const resetBtn = document.getElementById('btnResetManualDay');
         if (resetBtn) {
           resetBtn.addEventListener('click', () => {
@@ -3142,157 +3016,6 @@
             showToast('Turno original reposto.');
           });
         }
-
-        const endDateInp = document.getElementById('quickSwapEndDate');
-        const shift1Sel = document.getElementById('quickSwapShift1');
-        const el2Sel = document.getElementById('quickSwapEl2');
-        const shift2Sel = document.getElementById('quickSwapShift2');
-        const btnApplyQuickSwap = document.getElementById('btnQuickApplyNormalSwap');
-
-        const updateQuickSwapBtnState = () => {
-          btnApplyQuickSwap.disabled = !(
-            dateISO &&
-            endDateInp.value &&
-            shift1Sel.value &&
-            el2Sel.value &&
-            shift2Sel.value
-          );
-        };
-
-        const populateQuickShift2 = () => {
-          const destrocaDate = endDateInp.value;
-          const el2Id = Number(el2Sel.value);
-          if (!destrocaDate || !el2Id) {
-            shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
-            updateQuickSwapBtnState();
-            return;
-          }
-          const compatibleShifts = getCompatibleDestrocaShifts(elId, el2Id, destrocaDate);
-          if (compatibleShifts.length === 0) {
-            shift2Sel.innerHTML = `<option value="">Sem turno compatível nesta data</option>`;
-            updateQuickSwapBtnState();
-            return;
-          }
-          const isSameDay = destrocaDate === dateISO;
-          shift2Sel.innerHTML = (compatibleShifts.length > 1 ? `<option value="">-- Selecione o Turno --</option>` : '') +
-            compatibleShifts.map((it) => {
-              const cfg = getShiftConfig(it.code);
-              return `<option value="${it.code}|${isSameDay ? 'TROCA' : 'DESTROCA'}">${cfg.code}${cfg.hours ? ` — ${cfg.hours}` : ''}</option>`;
-            }).join('');
-          updateQuickSwapBtnState();
-        };
-
-        const refreshQuickEligibleEl2 = () => {
-          const destrocaDate = endDateInp.value;
-          const shift1Code = shift1Sel.value;
-          const prevEl2 = el2Sel.value;
-
-          if (!destrocaDate) {
-            el2Sel.innerHTML = `<option value="">-- Selecione a Data da Destroca --</option>`;
-            shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
-            updateQuickSwapBtnState();
-            return;
-          }
-
-          const isSameDay = destrocaDate === dateISO;
-          const eligibleEl2 = getAllOrderedElements().filter((el) => {
-            if (Number(el.id) === Number(elId)) return false;
-            if (getCompatibleDestrocaShifts(elId, el.id, destrocaDate).length === 0) return false;
-            if (!isSameDay && shift1Code && !canElementAssumeShiftOnDate(el.id, shift1Code, dateISO)) {
-              return false;
-            }
-            return true;
-          });
-
-          if (eligibleEl2.length === 0) {
-            el2Sel.innerHTML = `<option value="">Sem elementos compatíveis nesta data</option>`;
-            shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
-          } else {
-            el2Sel.innerHTML = `<option value="">-- Selecione o Elemento --</option>` +
-              eligibleEl2.map((el) => `<option value="${el.id}">${formatElementShortLabel(el)}</option>`).join('');
-            if (prevEl2 && eligibleEl2.some((el) => String(el.id) === prevEl2)) {
-              el2Sel.value = prevEl2;
-              populateQuickShift2();
-            } else {
-              shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
-            }
-          }
-          updateQuickSwapBtnState();
-        };
-
-        endDateInp.addEventListener('change', refreshQuickEligibleEl2);
-        shift1Sel.addEventListener('change', refreshQuickEligibleEl2);
-        el2Sel.addEventListener('change', populateQuickShift2);
-        shift2Sel.addEventListener('change', updateQuickSwapBtnState);
-
-        btnApplyQuickSwap.addEventListener('click', () => {
-          const startDate = dateISO;
-          const endDate = endDateInp.value;
-          const el2 = Number(el2Sel.value);
-          const shiftCode1 = shift1Sel.value;
-          const shiftCode2 = shift2Sel.value;
-
-          if (!startDate || !endDate || !el2 || !shiftCode1 || !shiftCode2) return;
-
-          const absenceConflicts = [];
-          const checkDates = startDate === endDate
-            ? [{ date: startDate, label: `Data da Troca (${formatDatePT(startDate)})` }]
-            : [
-                { date: startDate, label: `Data da Troca (${formatDatePT(startDate)})` },
-                { date: endDate, label: `Data da Destroca (${formatDatePT(endDate)})` }
-              ];
-
-          for (const checkElId of [elId, el2]) {
-            const elObj = getElementById(checkElId);
-            const elName = elObj ? formatElementShortLabel(elObj) : 'Elemento';
-            for (const item of checkDates) {
-              const abs = getAbsenceScheduleOnDate(checkElId, item.date);
-              if (abs) {
-                absenceConflicts.push({
-                  elementName: elName,
-                  code: abs.code,
-                  startDate: abs.startDate,
-                  endDate: abs.endDate,
-                  context: item.label
-                });
-              }
-            }
-          }
-
-          if (absenceConflicts.length > 0) {
-            showSwapAbsenceConflictDialog(absenceConflicts);
-            return;
-          }
-
-          const normApprovals = {};
-          [elId, el2].forEach((pid) => {
-            normApprovals[pid] = isAdmin() || Number(pid) === getCurrentUserId();
-          });
-          const normStatus = isAdmin() ? 'approved' : 'pending';
-
-          appState.swapRules.push({
-            id: Date.now() + Math.floor(Math.random() * 1000),
-            category: 'normal',
-            startDate,
-            endDate,
-            el1: elId,
-            el2,
-            shiftCode1,
-            shiftCode2,
-            shiftCode: shiftCode1,
-            status: normStatus,
-            requestedBy: getCurrentUserId(),
-            approvals: normApprovals
-          });
-
-          saveState();
-          updateNotificationsBadge(false);
-          renderActiveView();
-          closeQuickShiftEditModal();
-          showToast(normStatus === 'pending'
-            ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento.'
-            : 'Troca Normal aplicada no calendário!');
-        });
       };
 
       renderForm(targetElId);
@@ -3551,44 +3274,12 @@
       return wrapper;
     }
 
-    function scrollTargetIntoCalendarContainer(target, behavior = 'auto') {
-      const scrollContainer = document.getElementById('calendarScrollContainer');
-      if (!scrollContainer || !target) return;
-
-      isProgrammaticScroll = true;
-      clearTimeout(programmaticScrollTimer);
-
-      const alignNow = () => {
-        if (!target.isConnected) return;
-        const containerRect = scrollContainer.getBoundingClientRect();
-        const targetRect = target.getBoundingClientRect();
-        const topPos = Math.max(0, scrollContainer.scrollTop + (targetRect.top - containerRect.top));
-        if (behavior === 'smooth') {
-          scrollContainer.scrollTo({ top: topPos, behavior: 'smooth' });
-        } else {
-          scrollContainer.scrollTop = topPos;
-        }
-      };
-
-      alignNow();
-      requestAnimationFrame(() => {
-        alignNow();
-        programmaticScrollTimer = setTimeout(() => {
-          isProgrammaticScroll = false;
-        }, 180);
-      });
-    }
-
     function initContinuousMonths(centerDateISO) {
-      isProgrammaticScroll = true;
-      clearTimeout(programmaticScrollTimer);
-
       const container = document.getElementById('monthContinuousView');
       container.innerHTML = '';
       renderedMonths = [];
 
-      const safeISO = centerDateISO || formatDateISO(new Date());
-      const center = parseDateISO(safeISO);
+      const center = parseDateISO(centerDateISO);
       const baseYear = center.getFullYear();
       const baseMonth = center.getMonth();
 
@@ -3638,7 +3329,7 @@
       const container = document.getElementById('monthContinuousView');
       const target = container.querySelector(`.month-block[data-year="${year}"][data-month="${monthIndex}"]`);
       if (target) {
-        scrollTargetIntoCalendarContainer(target, behavior);
+        target.scrollIntoView({ behavior, block: 'start' });
       }
     }
 
@@ -3771,14 +3462,11 @@
     }
 
     function initContinuousWeeks(centerDateISO) {
-      isProgrammaticScroll = true;
-      clearTimeout(programmaticScrollTimer);
-
       const container = document.getElementById('weekViewContainer');
       container.innerHTML = '';
       renderedWeeks = [];
 
-      const centerMonday = getMondayOfWeek(centerDateISO || formatDateISO(new Date()));
+      const centerMonday = getMondayOfWeek(centerDateISO);
       for (let offset = -3; offset <= 4; offset++) {
         const mon = addDaysISO(centerMonday, offset * 7);
         renderedWeeks.push(mon);
@@ -3786,7 +3474,7 @@
       }
 
       const target = container.querySelector(`.week-block[data-monday="${centerMonday}"]`);
-      if (target) scrollTargetIntoCalendarContainer(target, 'auto');
+      if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' });
     }
 
     function prependEarlierWeeks(count = 2) {
@@ -3946,22 +3634,18 @@
     }
 
     function initContinuousDays(centerDateISO) {
-      isProgrammaticScroll = true;
-      clearTimeout(programmaticScrollTimer);
-
       const container = document.getElementById('dayViewContainer');
       container.innerHTML = '';
       renderedDays = [];
 
-      const safeISO = centerDateISO || formatDateISO(new Date());
       for (let offset = -10; offset <= 14; offset++) {
-        const dISO = addDaysISO(safeISO, offset);
+        const dISO = addDaysISO(centerDateISO, offset);
         renderedDays.push(dISO);
         container.appendChild(buildDayBlock(dISO));
       }
 
-      const target = container.querySelector(`.day-block[data-date="${safeISO}"]`);
-      if (target) scrollTargetIntoCalendarContainer(target, 'auto');
+      const target = container.querySelector(`.day-block[data-date="${centerDateISO}"]`);
+      if (target) target.scrollIntoView({ behavior: 'auto', block: 'start' });
     }
 
     function prependEarlierDays(count = 7) {
@@ -4051,7 +3735,7 @@
         const prefEl = prefId ? getElementById(prefId) : null;
 
         const visibleModalElements = appState.elements.filter((el) =>
-          !isElementHiddenFromOthers(el) && (elementHasScheduleOrShifts(el.id) || hasAnyNoteForElementOnDate(dateISO, el.id))
+          elementHasScheduleOrShifts(el.id) || hasAnyNoteForElementOnDate(dateISO, el.id)
         );
         const validPrefEl = prefEl && visibleModalElements.some((el) => Number(el.id) === Number(prefEl.id)) ? prefEl : null;
 
@@ -4136,109 +3820,9 @@
       document.getElementById('elInputScaleName').value = '';
       document.getElementById('elInputSRH').value = '';
       if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = '';
-      if (document.getElementById('elInputObservations')) document.getElementById('elInputObservations').value = '';
       if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = '2';
-      if (document.getElementById('elInputGuestPreferred')) document.getElementById('elInputGuestPreferred').value = '';
-      if (typeof toggleGuestPreferredFieldUI === 'function') toggleGuestPreferredFieldUI();
       if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = '';
-      const elevSel = document.getElementById('adminElementElevatorSelect');
-      if (elevSel) elevSel.value = '';
-    }
-
-    function populateGuestPreferredDropdown(selectedId = '') {
-      const sel = document.getElementById('elInputGuestPreferred');
-      if (!sel) return;
-      const nonGuests = getSortedElements('scaleNum').filter((e) => !isElementGuest(e));
-      sel.innerHTML = `<option value="">-- Nenhum (vê escala e trocas de outros elementos) --</option>` +
-        nonGuests.map((el) => `<option value="${el.id}">${formatElementShortLabel(el)}</option>`).join('');
-      sel.value = selectedId ? String(selectedId) : '';
-    }
-
-    function toggleGuestPreferredFieldUI() {
-      const lvl = Number(document.getElementById('elInputLevel')?.value || 2);
-      const isLvl3 = lvl === 3;
-
-      document.getElementById('elInputGuestPreferredWrap')?.classList.toggle('hidden', !isLvl3);
-      document.getElementById('elInputObservationsWrap')?.classList.toggle('hidden', !isLvl3);
-
-      const nameWrap = document.getElementById('elInputNameWrap');
-      if (nameWrap) {
-        nameWrap.classList.remove('hidden');
-        nameWrap.classList.toggle('sm:col-span-2', isLvl3);
-      }
-
-      ['elInputCategoryWrap', 'elInputScaleNumWrap', 'elInputScaleNameWrap', 'elInputSRHWrap'].forEach((id) => {
-        document.getElementById(id)?.classList.toggle('hidden', isLvl3);
-      });
-
-      if (isLvl3) {
-        const catSel = document.getElementById('elInputCategory');
-        if (catSel) catSel.value = 'Convidado';
-        const curVal = document.getElementById('elInputGuestPreferred')?.value || '';
-        populateGuestPreferredDropdown(curVal);
-      } else {
-        const catSel = document.getElementById('elInputCategory');
-        if (catSel && catSel.value === 'Convidado') catSel.value = 'Guarda';
-      }
-    }
-
-    function populateAdminElementElevator(filteredList) {
-      const sel = document.getElementById('adminElementElevatorSelect');
-      if (!sel) return;
-      const prev = sel.value;
-      sel.innerHTML = `<option value="">-- Selecionar elemento (${filteredList.length}) --</option>` +
-        filteredList.map((el) => `<option value="${el.id}">${formatElementShortLabel(el)}${el.category ? ` — ${el.category}` : ''}</option>`).join('');
-      if (prev && filteredList.some((e) => String(e.id) === prev)) {
-        sel.value = prev;
-      } else {
-        sel.value = '';
-      }
-    }
-
-    function loadElementIntoFormForEdit(elId) {
-      const el = getElementById(elId);
-      if (!el) return;
-      document.getElementById('editElementId').value = String(el.id);
-      document.getElementById('elementFormTitle').textContent = `Editar Elemento: ${el.name || el.email || ''}`;
-      document.getElementById('btnCancelEditElement').classList.remove('hidden');
-
-      if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = String(el.level || 2);
-      toggleGuestPreferredFieldUI();
-
-      document.getElementById('elInputName').value = el.name || '';
-      const catSelect = document.getElementById('elInputCategory');
-      if (el.category && !Array.from(catSelect.options).some((o) => o.value === el.category)) {
-        const opt = document.createElement('option');
-        opt.value = el.category;
-        opt.textContent = el.category;
-        catSelect.appendChild(opt);
-      }
-      catSelect.value = Number(el.level) === 3 ? 'Convidado' : (el.category || 'Guarda');
-      document.getElementById('elInputScaleNum').value = el.scaleNum || '';
-      document.getElementById('elInputScaleName').value = el.scaleName || '';
-      document.getElementById('elInputSRH').value = el.srh || '';
-      if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
-      if (document.getElementById('elInputObservations')) document.getElementById('elInputObservations').value = el.observations || '';
-      if (Number(el.level) === 3) {
-        populateGuestPreferredDropdown(el.guestPreferredElementId || '');
-      }
-      if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = el.password || '';
-      const elevSel = document.getElementById('adminElementElevatorSelect');
-      if (elevSel && Array.from(elevSel.options).some((o) => String(o.value) === String(el.id))) {
-        elevSel.value = String(el.id);
-      }
-
-      const modalScrollBody = document.querySelector('#elementsModal > div > div.overflow-y-auto');
-      if (modalScrollBody) {
-        modalScrollBody.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-      const focusTarget = document.getElementById('elInputName');
-      if (focusTarget) {
-        setTimeout(() => {
-          focusTarget.focus();
-          focusTarget.select();
-        }, 60);
-      }
+      document.getElementById('elInputPreferred').checked = false;
     }
 
     function setPreferredElement(elementId) {
@@ -4267,11 +3851,9 @@
       const admin = isAdmin();
       const backupSec = document.getElementById('elementsBackupSection');
       const formSec = document.getElementById('elementsFormSection');
-      const elevWrap = document.getElementById('adminElementElevatorWrap');
       const subEl = document.getElementById('elementsModalSubtitle');
       if (backupSec) backupSec.classList.toggle('hidden', !admin);
       if (formSec) formSec.classList.toggle('hidden', !admin);
-      if (elevWrap) elevWrap.classList.toggle('hidden', !admin);
       if (subEl) {
         subEl.textContent = admin
           ? 'Adicione, edite, gira níveis/convidados ou exporte a listagem em PDF'
@@ -4337,9 +3919,8 @@
     function isElementHiddenFromOthers(el) {
       if (!el) return true;
       if (isElementGuest(el)) return true;
-      if (isGuest()) {
-        const guestPrefId = getGuestPreferredElementId();
-        if (guestPrefId && Number(el.id) !== guestPrefId) return true;
+      if (Number(el.level) === 1 && !isAdmin() && Number(el.id) !== getCurrentUserId()) {
+        return true;
       }
       return false;
     }
@@ -4406,11 +3987,10 @@
       const sortedElements = getSortedElements().filter((el) => {
         if (!admin && isElementHiddenFromOthers(el)) return false;
         if (!searchQuery) return true;
-        const haystack = `${el.name || ''} ${el.scaleNum || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''} ${el.observations || ''} ${admin ? (el.email || '') : ''}`.toLowerCase();
+        const haystack = `${el.name || ''} ${el.scaleNum || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''} ${admin ? (el.email || '') : ''}`.toLowerCase();
         return haystack.includes(searchQuery);
       });
       countLbl.textContent = sortedElements.length;
-      if (admin) populateAdminElementElevator(sortedElements);
 
       if (sortedElements.length === 0) {
         const emptyMsg = searchQuery
@@ -4432,23 +4012,23 @@
         return `
           <div class="bg-slate-800/80 border ${isPref ? 'border-amber-400/70' : (lvlNum === 3 ? 'border-purple-500/40' : 'border-slate-700')} rounded-xl p-3 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
+              ${admin && lvlNum !== 3 ? `<input type="checkbox" data-id="${el.id}" ${isPref ? 'checked' : ''} title="Elemento preferencial ao abrir a app" class="chk-pref-el w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" />` : ''}
               <div class="min-w-0">
                 <div class="font-bold text-white text-xs sm:text-sm truncate flex items-center gap-1.5">
                   <span class="truncate">${el.name}</span>
+                  ${isPref ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">Preferencial</span>' : ''}
                   ${lvlNum === 3 ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/40 shrink-0">Convidado</span>' : ''}
                 </div>
                 <div class="text-[11px] text-slate-300 mt-0.5">
-                  ${lvlNum === 3
-                    ? `Categoria: <span class="text-purple-300 font-medium">Convidado</span>${el.observations ? ` • Obs.: <span class="text-slate-100">${el.observations}</span>` : ''}`
-                    : `Categoria: <span class="text-slate-100 font-medium">${el.category || '—'}</span> • Nr. Escala: <span class="text-emerald-300 font-bold">${el.scaleNum || '—'}</span>${el.scaleName ? ` • Nome Escala: <span class="text-amber-200 font-semibold">${el.scaleName}</span>` : ''} • SRH: <span class="text-slate-100 font-medium">${el.srh || '—'}</span>`
-                  }
+                  Categoria: <span class="text-slate-100 font-medium">${el.category || '—'}</span> •
+                  Nr. Escala: <span class="text-emerald-300 font-bold">${el.scaleNum || '—'}</span>${el.scaleName ? ` • Nome Escala: <span class="text-amber-200 font-semibold">${el.scaleName}</span>` : ''} •
+                  SRH: <span class="text-slate-100 font-medium">${el.srh || '—'}</span>
                 </div>
                 ${admin ? `
                   <div class="text-[10px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
                     <span>Email: <strong class="text-sky-300">${el.email || 'Não definido'}</strong></span> •
                     ${lvlBadge} •
                     <span>${el.password ? '🔑 Pass definida' : '🔓 1.ª entrada'}</span>
-                    ${lvlNum === 3 ? `• <span>Preferencial: <strong class="text-purple-300">${el.guestPreferredElementId && getElementById(el.guestPreferredElementId) ? formatElementShortLabel(getElementById(el.guestPreferredElementId)) : 'Todos'}</strong></span>` : ''}
                   </div>
                 ` : ''}
               </div>
@@ -4463,9 +4043,47 @@
         `;
       }).join('');
 
+      list.querySelectorAll('.chk-pref-el').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          setPreferredElement(Number(chk.dataset.id));
+        });
+      });
+
       list.querySelectorAll('.btn-edit-el').forEach((btn) => {
         btn.addEventListener('click', () => {
-          loadElementIntoFormForEdit(Number(btn.dataset.id));
+          const el = getElementById(btn.dataset.id);
+          if (!el) return;
+          document.getElementById('editElementId').value = String(el.id);
+          document.getElementById('elementFormTitle').textContent = `Editar Elemento: ${el.name}`;
+          document.getElementById('btnCancelEditElement').classList.remove('hidden');
+          document.getElementById('elInputName').value = el.name || '';
+          const catSelect = document.getElementById('elInputCategory');
+          if (el.category && !Array.from(catSelect.options).some((o) => o.value === el.category)) {
+            const opt = document.createElement('option');
+            opt.value = el.category;
+            opt.textContent = el.category;
+            catSelect.appendChild(opt);
+          }
+          catSelect.value = el.category || 'Guarda';
+          document.getElementById('elInputScaleNum').value = el.scaleNum || '';
+          document.getElementById('elInputScaleName').value = el.scaleName || '';
+          document.getElementById('elInputSRH').value = el.srh || '';
+          if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
+          if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = String(el.level || 2);
+          if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = el.password || '';
+          document.getElementById('elInputPreferred').checked = Number(appState.preferredElementId) === Number(el.id);
+
+          const modalScrollBody = document.querySelector('#elementsModal > div > div.overflow-y-auto');
+          if (modalScrollBody) {
+            modalScrollBody.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+          const nameInput = document.getElementById('elInputName');
+          if (nameInput) {
+            setTimeout(() => {
+              nameInput.focus();
+              nameInput.select();
+            }, 80);
+          }
         });
       });
 
@@ -4473,124 +4091,78 @@
         btn.addEventListener('click', () => {
           const el = getElementById(btn.dataset.id);
           if (!el) return;
-          const delId = Number(el.id);
-
           openConfirmDialog(
             'Remover Elemento',
-            `Deseja remover "${el.name}"?\n\nSerão apagados automaticamente todos os dados deste elemento (Escalas, Trocas Normais/Certas, Turnos avulsos e Notas) e revertidas nos restantes elementos todas as trocas em que participava.`,
+            `Deseja remover "${el.name}" e as respetivas escalas atribuídas?`,
             () => {
-              // 1. Remover o elemento e limpar referências em Convidados (Nível 3)
-              appState.elements = appState.elements.filter((item) => Number(item.id) !== delId);
-              appState.elements.forEach((item) => {
-                if (Number(item.guestPreferredElementId) === delId) {
-                  item.guestPreferredElementId = null;
-                }
-              });
-
-              // 2. Apagar todas as Escalas do elemento
+              appState.elements = appState.elements.filter((item) => Number(item.id) !== Number(el.id));
               appState.schedules.forEach((s) => {
-                if (Number(s.elementId) === delId && typeof window.recordDeletedEntity === 'function') {
+                if (Number(s.elementId) === Number(el.id) && typeof window.recordDeletedEntity === 'function') {
                   window.recordDeletedEntity('schedule', s.id);
                 }
               });
-              appState.schedules = appState.schedules.filter((s) => Number(s.elementId) !== delId);
-
-              // 3. Apagar todas as Trocas (Normais e Certas) onde participe — reverte automaticamente os outros elementos
-              appState.swapRules.forEach((r) => {
-                const participants = getSwapParticipants(r);
-                if ((participants.includes(delId) || Number(r.requestedBy) === delId) && typeof window.recordDeletedEntity === 'function') {
-                  window.recordDeletedEntity('swap', r.id);
-                }
-              });
-              appState.swapRules = appState.swapRules.filter((r) => {
-                const participants = getSwapParticipants(r);
-                return !participants.includes(delId) && Number(r.requestedBy) !== delId;
-              });
-
-              // 4. Apagar Turnos avulsos (manualOverrides: "YYYY-MM-DD|elementId")
-              if (appState.manualOverrides && typeof appState.manualOverrides === 'object') {
-                Object.keys(appState.manualOverrides).forEach((key) => {
-                  const parts = key.split('|');
-                  if (Number(parts[1]) === delId) {
-                    delete appState.manualOverrides[key];
-                  }
-                });
-              }
-
-              // 5. Apagar Notas / Observações do elemento (criadas por ele ou associadas a ele)
-              if (appState.notes && typeof appState.notes === 'object') {
-                const userPrefix = `u${delId}|`;
-                Object.keys(appState.notes).forEach((key) => {
-                  const parts = key.split('|');
-                  const isOwnPrefix = key.startsWith(userPrefix);
-                  const targetElId = parts[0].startsWith('u') ? Number(parts[2]) : Number(parts[1]);
-                  if (isOwnPrefix || targetElId === delId) {
-                    delete appState.notes[key];
-                  }
-                });
-              }
-
-              // 6. Atualizar seleção atual e interface
-              if (Number(appState.preferredElementId) === delId) {
+              appState.schedules = appState.schedules.filter((s) => Number(s.elementId) !== Number(el.id));
+              if (Number(appState.preferredElementId) === Number(el.id)) {
                 appState.preferredElementId = null;
               }
-              if (Number(appState.selectedElement) === delId) {
-                const remaining = getHeaderOrderedElements();
-                appState.selectedElement = remaining[0] ? remaining[0].id : null;
+              if (Number(appState.selectedElement) === Number(el.id)) {
+                appState.selectedElement = appState.elements[0] ? appState.elements[0].id : null;
               }
-
               saveState();
-              updateNotificationsBadge(false);
               syncControlsUI();
               renderElementsManagementList();
               renderActiveView();
-              showToast('Elemento e respetivos dados removidos; trocas revertidas.');
+              showToast('Elemento removido.');
             }
           );
         });
       });
     }
 
-    function commitSaveElement(editId, name, category, scaleNum, scaleName, srh, email = '', level = 2, password = '', guestPreferredElementId = null, observations = '') {
-      const cleanLevel = [1, 2, 3].includes(Number(level)) ? Number(level) : 2;
-      const cleanGuestPref = cleanLevel === 3 && guestPreferredElementId ? Number(guestPreferredElementId) : null;
-      const finalCategory = cleanLevel === 3 ? 'Convidado' : category;
-      const finalScaleNum = cleanLevel === 3 ? '' : scaleNum;
-      const finalScaleName = cleanLevel === 3 ? '' : scaleName;
-      const finalSRH = cleanLevel === 3 ? '' : srh;
-      const finalName = name;
-
+    function commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred = false, email = '', level = 2, password = '') {
+      let savedId = null;
       if (editId) {
         const el = getElementById(editId);
         if (el) {
-          el.name = finalName;
-          el.category = finalCategory;
-          el.scaleNum = finalScaleNum;
-          el.scaleName = finalScaleName;
-          el.srh = finalSRH;
+          el.name = name;
+          el.category = category;
+          el.scaleNum = scaleNum;
+          el.scaleName = scaleName;
+          el.srh = srh;
           el.email = email;
-          el.observations = cleanLevel === 3 ? observations : '';
-          el.level = cleanLevel;
-          el.guestPreferredElementId = cleanGuestPref;
+          el.level = [1, 2, 3].includes(Number(level)) ? Number(level) : 2;
           el.password = password;
+          savedId = Number(el.id);
         }
         showToast('Elemento atualizado.');
       } else {
         const newEl = {
           id: appState.nextElementId++,
-          name: finalName,
-          category: finalCategory,
-          scaleNum: finalScaleNum,
-          scaleName: finalScaleName,
-          srh: finalSRH,
+          name,
+          category,
+          scaleNum,
+          scaleName,
+          srh,
           email,
-          observations: cleanLevel === 3 ? observations : '',
-          level: cleanLevel,
-          guestPreferredElementId: cleanGuestPref,
+          level: [1, 2, 3].includes(Number(level)) ? Number(level) : 2,
           password
         };
         appState.elements.push(newEl);
+        savedId = Number(newEl.id);
+        if (!appState.selectedElement) {
+          appState.selectedElement = newEl.id;
+        }
         showToast('Elemento adicionado.');
+      }
+
+      if (savedId !== null) {
+        if (isPreferred) {
+          appState.preferredElementId = savedId;
+          appState.selectedElement = savedId;
+          appState.displayMode = 'individual';
+        } else if (Number(appState.preferredElementId) === savedId) {
+          appState.preferredElementId = null;
+        }
       }
 
       saveState();
@@ -4602,25 +4174,18 @@
 
     function saveElementFromForm() {
       const editId = document.getElementById('editElementId').value;
-      const level = Number(document.getElementById('elInputLevel')?.value || 2);
-      const isLvl3 = level === 3;
-
       const name = document.getElementById('elInputName').value.trim();
-      const category = isLvl3 ? 'Convidado' : document.getElementById('elInputCategory').value;
-      const scaleNum = isLvl3 ? '' : document.getElementById('elInputScaleNum').value.trim();
-      const scaleName = isLvl3 ? '' : document.getElementById('elInputScaleName').value.trim();
-      const srh = isLvl3 ? '' : document.getElementById('elInputSRH').value.trim();
+      const category = document.getElementById('elInputCategory').value;
+      const scaleNum = document.getElementById('elInputScaleNum').value.trim();
+      const scaleName = document.getElementById('elInputScaleName').value.trim();
+      const srh = document.getElementById('elInputSRH').value.trim();
       const email = (document.getElementById('elInputEmail')?.value || '').trim().toLowerCase();
-      const observations = isLvl3 ? (document.getElementById('elInputObservations')?.value || '').trim() : '';
-      const guestPreferredElementId = isLvl3 ? (Number(document.getElementById('elInputGuestPreferred')?.value) || null) : null;
+      const level = Number(document.getElementById('elInputLevel')?.value || 2);
       const password = (document.getElementById('elInputPassword')?.value || '').trim();
+      const isPreferred = document.getElementById('elInputPreferred').checked;
 
       if (!name) {
-        showToast(isLvl3 ? 'Introduza o Nome do Convidado.' : 'Introduza o Nome do elemento.');
-        return;
-      }
-      if (isLvl3 && !email) {
-        showToast('Introduza o Email / Utilizador do Convidado.');
+        showToast('Introduza o Nome do elemento.');
         return;
       }
 
@@ -4634,7 +4199,7 @@
         }
       }
 
-      if (!isLvl3 && scaleNum) {
+      if (scaleNum) {
         const duplicateEl = appState.elements.find(
           (el) => String(el.scaleNum || '').trim() === scaleNum && String(el.id) !== String(editId)
         );
@@ -4668,7 +4233,7 @@
                     }
                   }
                   duplicateEl.scaleNum = newOtherScaleNum || '';
-                  commitSaveElement(editId, name, category, scaleNum, scaleName, srh, email, level, password, guestPreferredElementId, observations);
+                  commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred, email, level, password);
                   return true;
                 }
               }
@@ -4678,7 +4243,7 @@
         }
       }
 
-      commitSaveElement(editId, name, category, scaleNum, scaleName, srh, email, level, password, guestPreferredElementId, observations);
+      commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred, email, level, password);
     }
 
     function exportElementsOnlyJSON() {
@@ -4912,7 +4477,7 @@
       const startVal = document.getElementById('scheduleStartDate').value;
       const endVal = document.getElementById('scheduleEndDate').value;
       const cycleVal = document.getElementById('scheduleStartCycleSelect').value;
-      const isReady = Boolean(elVal && startVal && cycleVal !== '' && (!endVal || endVal >= startVal));
+      const isReady = Boolean(elVal && startVal && endVal && cycleVal !== '' && endVal >= startVal);
       const applyBtn = document.getElementById('btnApplyElementSchedule');
       if (applyBtn) applyBtn.disabled = !isReady;
     }
@@ -5010,17 +4575,11 @@
 
       document.getElementById('editScheduleId').value = String(sch.id);
       const sel = document.getElementById('scheduleElementSelect');
-      if (!Array.from(sel.options).some((o) => Number(o.value) === Number(sch.elementId))) {
-        const schSearch = document.getElementById('scheduleSearchInput');
-        if (schSearch) schSearch.value = '';
-        document.getElementById('btnClearScheduleSearch')?.classList.add('hidden');
-        populateScheduleElementDropdown('');
-      }
       if (Array.from(sel.options).some((o) => Number(o.value) === Number(sch.elementId))) {
         sel.value = String(sch.elementId);
       }
       document.getElementById('scheduleStartDate').value = sch.startDate;
-      document.getElementById('scheduleEndDate').value = sch.endDate || '';
+      document.getElementById('scheduleEndDate').value = sch.endDate;
 
       const cycleSel = document.getElementById('scheduleStartCycleSelect');
       const cycleVal = String(sch.startCycleIndex);
@@ -5043,57 +4602,6 @@
       if (modalBody) modalBody.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function populateScheduleElementDropdown(searchQuery = '') {
-      const sel = document.getElementById('scheduleElementSelect');
-      if (!sel) return;
-
-      const allElements = getAllOrderedElements();
-
-      if (!isAdmin() && getCurrentUserId()) {
-        const uid = String(getCurrentUserId());
-        sel.innerHTML = allElements.map((el) =>
-          `<option value="${el.id}">${el.scaleNum ? `[${el.scaleNum}] ` : ''}${getFirstAndLastName(el.name)}${el.category ? ` — ${el.category}` : ''}</option>`
-        ).join('');
-        sel.value = uid;
-        sel.disabled = true;
-        updateScheduleApplyButtonState();
-        return;
-      }
-
-      const prevVal = sel.value;
-      const q = String(searchQuery || '').trim().toLowerCase();
-      const filtered = q
-        ? allElements.filter((el) => {
-            const hay = `${el.name || ''} ${el.scaleNum || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''}`.toLowerCase();
-            return hay.includes(q);
-          })
-        : allElements;
-
-      sel.disabled = false;
-
-      if (filtered.length === 0) {
-        sel.innerHTML = `<option value="">-- Nenhum elemento encontrado --</option>`;
-        sel.value = '';
-      } else {
-        const placeholder = q
-          ? `-- Selecione o Elemento (${filtered.length} encontrado${filtered.length > 1 ? 's' : ''}) --`
-          : `-- Selecione o Elemento --`;
-        sel.innerHTML = `<option value="">${placeholder}</option>` + filtered.map((el) =>
-          `<option value="${el.id}">${el.scaleNum ? `[${el.scaleNum}] ` : ''}${getFirstAndLastName(el.name)}${el.category ? ` — ${el.category}` : ''}</option>`
-        ).join('');
-
-        if (q && filtered.length === 1) {
-          sel.value = String(filtered[0].id);
-        } else if (prevVal && filtered.some((el) => String(el.id) === prevVal)) {
-          sel.value = prevVal;
-        } else {
-          sel.value = '';
-        }
-      }
-
-      updateScheduleApplyButtonState();
-    }
-
     function openScheduleModal() {
       if (isGuest()) {
         showToast('Modo só de leitura (Convidado — Nível 3).');
@@ -5111,19 +4619,18 @@
       syncScheduleFilterBarUI();
 
       syncScheduleCycleDropdown('');
-      const schSearch = document.getElementById('scheduleSearchInput');
-      if (schSearch) schSearch.value = '';
-      document.getElementById('btnClearScheduleSearch')?.classList.add('hidden');
-      populateScheduleElementDropdown('');
+      const sel = document.getElementById('scheduleElementSelect');
+      sel.innerHTML = `<option value="">-- Selecione o Elemento --</option>` + getAllOrderedElements().map((el) =>
+        `<option value="${el.id}">${el.scaleNum ? `[${el.scaleNum}] ` : ''}${getFirstAndLastName(el.name)}${el.category ? ` — ${el.category}` : ''}</option>`
+      ).join('');
+      sel.disabled = false;
+      sel.value = '';
 
       resetScheduleForm();
       if (!isAdmin() && getCurrentUserId()) {
         const uid = getCurrentUserId();
-        const sel = document.getElementById('scheduleElementSelect');
-        if (sel) {
-          sel.value = String(uid);
-          sel.disabled = true;
-        }
+        sel.value = String(uid);
+        sel.disabled = true;
         scheduleFilterElementId = uid;
         scheduleFilterMode = 'individual';
         syncScheduleFilterBarUI();
@@ -5140,26 +4647,14 @@
 
     function renderAssignedSchedulesList() {
       const container = document.getElementById('assignedSchedulesList');
-      const baseFiltered = scheduleFilterMode === 'individual' && scheduleFilterElementId
+      const filteredSchedules = scheduleFilterMode === 'individual' && scheduleFilterElementId
         ? appState.schedules.filter((s) => Number(s.elementId) === Number(scheduleFilterElementId))
         : appState.schedules;
 
-      const schQuery = (document.getElementById('scheduleSearchInput')?.value || '').trim().toLowerCase();
-      const filteredSchedules = schQuery
-        ? baseFiltered.filter((s) => {
-            const el = getElementById(s.elementId);
-            if (!el) return false;
-            const hay = `${el.name || ''} ${el.scaleNum || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''}`.toLowerCase();
-            return hay.includes(schQuery);
-          })
-        : baseFiltered;
-
       if (filteredSchedules.length === 0) {
-        const emptyMsg = schQuery
-          ? `Nenhuma escala encontrada para "${schQuery}".`
-          : (scheduleFilterMode === 'individual'
-            ? 'Nenhuma escala atribuída para este elemento.'
-            : 'Nenhuma escala atribuída. Selecione um elemento acima e aplique entre Data Inicial e Data Final.');
+        const emptyMsg = scheduleFilterMode === 'individual'
+          ? 'Nenhuma escala atribuída para este elemento.'
+          : 'Nenhuma escala atribuída. Selecione um elemento acima e aplique entre Data Inicial e Data Final.';
         container.innerHTML = `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-3 text-center">${emptyMsg}</p>`;
         return;
       }
@@ -5200,7 +4695,7 @@
                 <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${isBeingEdited ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'}">${isBeingEdited ? 'Em edição' : 'Editar'}</span>
               </div>
               <div class="text-[11px] text-slate-300">
-                ${formatDatePT(sch.startDate)} → ${sch.endDate ? formatDatePT(sch.endDate) : 'Sem data fim (+3 anos)'} • ${isAbs ? 'Período:' : 'Início:'} <span class="${badgeColorClass} font-semibold">${startLabel}</span>
+                ${formatDatePT(sch.startDate)} → ${formatDatePT(sch.endDate)} • ${isAbs ? 'Período:' : 'Início:'} <span class="${badgeColorClass} font-semibold">${startLabel}</span>
               </div>
             </div>
             ${(isAdmin() || Number(sch.elementId) === getCurrentUserId()) ? `<button type="button" data-id="${sch.id}" class="btn-del-schedule px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold shrink-0">✕</button>` : ''}
@@ -5236,7 +4731,7 @@
             `Tem a certeza que pretende eliminar esta Escala?\n\n` +
             `• Elemento: ${elLabel}\n` +
             `• Data Início: ${formatDatePT(sch.startDate)}\n` +
-            `• Data Fim: ${sch.endDate ? formatDatePT(sch.endDate) : 'Sem data fim (+3 anos)'}\n` +
+            `• Data Fim: ${formatDatePT(sch.endDate)}\n` +
             `• ${isAbs ? 'Período' : 'Turno Inicial'}: ${startLabel}`;
 
           openConfirmDialog('Eliminar Escala', confirmMsg, () => {
@@ -5268,11 +4763,9 @@
           for (let i = 0; i < appState.schedules.length; i++) {
             const sch = appState.schedules[i];
             if (Number(sch.elementId) !== Number(elementId)) continue;
-            const effSchEnd = getEffectiveScheduleEndDate(sch);
-            const effFinalEnd = finalEnd || getEffectiveScheduleEndDate(null);
             const isTouchingOrOverlapping =
-              addDaysISO(effSchEnd, 1) >= finalStart &&
-              addDaysISO(effFinalEnd, 1) >= sch.startDate;
+              addDaysISO(sch.endDate, 1) >= finalStart &&
+              addDaysISO(finalEnd, 1) >= sch.startDate;
 
             const existingAbs = isAbsenceScheduleCode(sch.startCycleIndex) ? String(sch.startCycleIndex).toUpperCase() : 'CYCLE';
             const newAbs = isAbsenceScheduleCode(finalCycleIdx) ? String(finalCycleIdx).toUpperCase() : 'CYCLE';
@@ -5282,9 +4775,7 @@
                 finalStart = sch.startDate;
                 finalCycleIdx = sch.startCycleIndex;
               }
-              if (!sch.endDate || !finalEnd) {
-                finalEnd = '';
-              } else if (sch.endDate > finalEnd) {
+              if (sch.endDate > finalEnd) {
                 finalEnd = sch.endDate;
               }
               if (typeof window.recordDeletedEntity === 'function') {
@@ -5327,35 +4818,33 @@
       const isEditing = Boolean(editScheduleId);
       const elementId = Number(document.getElementById('scheduleElementSelect').value);
       const startDate = document.getElementById('scheduleStartDate').value;
-      const endDate = document.getElementById('scheduleEndDate').value || '';
+      const endDate = document.getElementById('scheduleEndDate').value;
       const rawCycleVal = document.getElementById('scheduleStartCycleSelect').value;
       const startCycleIndex = isAbsenceScheduleCode(rawCycleVal) ? String(rawCycleVal).toUpperCase() : Number(rawCycleVal);
 
-      if (!elementId || !startDate || rawCycleVal === '') {
-        showToast('Preencha o Elemento, Data Inicial e Turno na Data Inicial.');
+      if (!elementId || !startDate || !endDate || rawCycleVal === '') {
+        showToast('Preencha o Elemento, Data Inicial, Data Final e Turno na Data Inicial.');
         return;
       }
       if (!isAdmin() && Number(elementId) !== getCurrentUserId()) {
         showToast('Só pode introduzir ou alterar a sua própria escala.');
         return;
       }
-      if (endDate && endDate < startDate) {
+      if (endDate < startDate) {
         showToast('A Data Final deve ser igual ou posterior à Data Inicial.');
         return;
       }
 
-      const effEndDate = endDate || getEffectiveScheduleEndDate(null);
       const overlapping = appState.schedules.filter(
-        (s) => Number(s.id) !== Number(editScheduleId) && Number(s.elementId) === elementId && rangesOverlap(startDate, effEndDate, s.startDate, getEffectiveScheduleEndDate(s))
+        (s) => Number(s.id) !== Number(editScheduleId) && Number(s.elementId) === elementId && rangesOverlap(startDate, endDate, s.startDate, s.endDate)
       );
 
       if (overlapping.length > 0) {
         const elObj = getElementById(elementId);
         const elName = elObj ? getFirstAndLastName(elObj.name) : 'este elemento';
-        const ovEndLabel = overlapping[0].endDate ? formatDatePT(overlapping[0].endDate) : 'Contínua (+3 anos)';
         openChoiceDialog({
           title: 'Escala Coincidente Detetada',
-          text: `${elName} já tem escala registada em datas coincidentes (${formatDatePT(overlapping[0].startDate)} a ${ovEndLabel}). Deseja substituir as datas coincidentes?`,
+          text: `${elName} já tem escala registada em datas coincidentes (${formatDatePT(overlapping[0].startDate)} a ${formatDatePT(overlapping[0].endDate)}). Deseja substituir as datas coincidentes?`,
           buttons: [
             {
               label: 'Cancelar',
@@ -5373,8 +4862,7 @@
                     }
                     return;
                   }
-                  const schEffEnd = getEffectiveScheduleEndDate(sch);
-                  if (Number(sch.elementId) !== elementId || !rangesOverlap(startDate, effEndDate, sch.startDate, schEffEnd)) {
+                  if (Number(sch.elementId) !== elementId || !rangesOverlap(startDate, endDate, sch.startDate, sch.endDate)) {
                     updated.push(sch);
                     return;
                   }
@@ -5388,14 +4876,13 @@
                       endDate: addDaysISO(startDate, -1)
                     });
                   }
-                  if (endDate && schEffEnd > endDate) {
+                  if (sch.endDate > endDate) {
                     const newStart = addDaysISO(endDate, 1);
                     const shiftOffset = diffDays(sch.startDate, newStart);
                     updated.push({
                       ...sch,
                       id: sch.id + 2,
                       startDate: newStart,
-                      endDate: sch.endDate || '',
                       startCycleIndex: isAbsenceScheduleCode(sch.startCycleIndex) ? String(sch.startCycleIndex).toUpperCase() : mod(Number(sch.startCycleIndex) + shiftOffset, 6)
                     });
                   }
@@ -5451,7 +4938,7 @@
       return appState.schedules.some((sch) =>
         Number(sch.elementId) === elId &&
         dateISO >= sch.startDate &&
-        dateISO <= getEffectiveScheduleEndDate(sch)
+        dateISO <= sch.endDate
       );
     }
 
@@ -5469,7 +4956,7 @@
       for (let i = appState.schedules.length - 1; i >= 0; i--) {
         const sch = appState.schedules[i];
         if (Number(sch.elementId) !== elId) continue;
-        if (dateISO >= sch.startDate && dateISO <= getEffectiveScheduleEndDate(sch)) {
+        if (dateISO >= sch.startDate && dateISO <= sch.endDate) {
           if (isAbsenceScheduleCode(sch.startCycleIndex)) return String(sch.startCycleIndex).toUpperCase();
           const d = diffDays(sch.startDate, dateISO);
           const idx = mod(Number(sch.startCycleIndex) + d, 6);
@@ -5649,7 +5136,6 @@
     function updateNormalEl2ShiftsDropdown(preferredCode = '') {
       const dataTroca = document.getElementById('swapStartDate').value;
       const dataDestroca = document.getElementById('swapEndDate').value;
-      const el1Id = Number(document.getElementById('normalEl1').value);
       const el2Id = Number(document.getElementById('normalEl2').value);
       const shift2Sel = document.getElementById('normalShiftCode2');
       if (!dataDestroca || !el2Id) {
@@ -5659,9 +5145,7 @@
       }
 
       const isSameDay = dataTroca && dataDestroca === dataTroca;
-      const shiftsDestroca = el1Id
-        ? getCompatibleDestrocaShifts(el1Id, el2Id, dataDestroca)
-        : getWorkShiftsForElementOnDate(el2Id, dataDestroca);
+      const shiftsDestroca = getWorkShiftsForElementOnDate(el2Id, dataDestroca);
 
       const options = shiftsDestroca.map((it) => {
         const cfg = getShiftConfig(it.code);
@@ -5673,7 +5157,7 @@
       });
 
       if (options.length === 0) {
-        shift2Sel.innerHTML = `<option value="">Sem turno compatível na Data da Destroca</option>`;
+        shift2Sel.innerHTML = `<option value="">Sem turno na Data da Destroca</option>`;
         updateSwapButtonsDisabledState();
         return;
       }
@@ -5692,49 +5176,9 @@
       updateSwapButtonsDisabledState();
     }
 
-    function refreshNormalEl2Dropdown(prevEl2 = '', prevShift2 = '') {
-      const dataTroca = document.getElementById('swapStartDate').value;
-      const dataDestroca = document.getElementById('swapEndDate').value;
-      const el1Id = Number(document.getElementById('normalEl1').value);
-      const shift1Code = document.getElementById('normalShiftCode1').value;
-      const el2Sel = document.getElementById('normalEl2');
-      const shift2Sel = document.getElementById('normalShiftCode2');
-
-      if (!dataDestroca) {
-        el2Sel.innerHTML = `<option value="">-- Selecione a Data da Destroca --</option>`;
-        shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
-        updateSwapButtonsDisabledState();
-        return;
-      }
-
-      const isSameDay = Boolean(dataTroca && dataDestroca === dataTroca);
-      const eligibleEl2 = getAllOrderedElements().filter((el) => {
-        if (el1Id && Number(el.id) === el1Id) return false;
-        const compatShifts = el1Id
-          ? getCompatibleDestrocaShifts(el1Id, el.id, dataDestroca)
-          : getWorkShiftsForElementOnDate(el.id, dataDestroca);
-        if (compatShifts.length === 0) return false;
-        if (!isSameDay && dataTroca && shift1Code && !canElementAssumeShiftOnDate(el.id, shift1Code, dataTroca)) {
-          return false;
-        }
-        return true;
-      });
-
-      if (eligibleEl2.length === 0) {
-        el2Sel.innerHTML = `<option value="">Sem elementos compatíveis na Data da Destroca</option>`;
-        shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
-      } else {
-        el2Sel.innerHTML = `<option value="">-- Selecione o Elemento 2 --</option>` + eligibleEl2.map((el) =>
-          `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
-        ).join('');
-        el2Sel.value = eligibleEl2.some((el) => String(el.id) === String(prevEl2)) ? String(prevEl2) : '';
-        updateNormalEl2ShiftsDropdown(el2Sel.value ? prevShift2 : '');
-      }
-      updateSwapButtonsDisabledState();
-    }
-
     function refreshNormalSwapSelectors() {
       const dataTroca = document.getElementById('swapStartDate').value;
+      const dataDestroca = document.getElementById('swapEndDate').value;
       const el1Sel = document.getElementById('normalEl1');
       const shift1Sel = document.getElementById('normalShiftCode1');
       const el2Sel = document.getElementById('normalEl2');
@@ -5762,7 +5206,23 @@
         }
       }
 
-      refreshNormalEl2Dropdown(prevEl2, prevShift2);
+      if (!dataDestroca) {
+        el2Sel.innerHTML = `<option value="">-- Selecione a Data da Destroca --</option>`;
+        shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
+      } else {
+        const eligibleEl2 = getAllOrderedElements().filter((el) => getWorkShiftsForElementOnDate(el.id, dataDestroca).length > 0);
+        if (eligibleEl2.length === 0) {
+          el2Sel.innerHTML = `<option value="">Sem elementos com turno na Data da Destroca</option>`;
+          shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
+        } else {
+          el2Sel.innerHTML = `<option value="">-- Selecione o Elemento 2 --</option>` + eligibleEl2.map((el) =>
+            `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
+          ).join('');
+          el2Sel.value = eligibleEl2.some((el) => String(el.id) === prevEl2) ? prevEl2 : '';
+          updateNormalEl2ShiftsDropdown(prevShift2);
+        }
+      }
+
       updateSwapButtonsDisabledState();
     }
 
@@ -7086,10 +6546,6 @@
     /* ==================== MODAL CORES E SIGLAS (EDITAR & APAGAR TURNOS) ==================== */
 
     function removeShiftFromCalendarAndState(key) {
-      if (CORE_SHIFT_KEYS.includes(key)) {
-        showToast('Os turnos base (T1, T2, T3, T4, Folga, Férias e Falta) não podem ser apagados.');
-        return;
-      }
       let removedManualCount = 0;
       let removedSwapCount = 0;
 
@@ -7134,19 +6590,14 @@
     }
 
     function openCustomizeModal() {
-      if (isGuest()) {
-        showToast('Modo só de leitura (Convidado — Nível 3).');
-        return;
-      }
       const body = document.getElementById('customizeModalBody');
       const allKeys = getAllShiftKeys();
 
       const existingRowsHtml = allKeys.map((key) => {
         const cfg = getShiftConfig(key);
         const isCore = CORE_SHIFT_KEYS.includes(key);
-        const baseCfg = isCore ? DEFAULT_SHIFTS[key] : cfg;
-        const safeLabel = String(baseCfg.label || '').replace(/"/g, '&quot;');
-        const safeHours = String(baseCfg.hours || '').replace(/"/g, '&quot;');
+        const safeLabel = String(cfg.label || '').replace(/"/g, '&quot;');
+        const safeHours = String(cfg.hours || '').replace(/"/g, '&quot;');
         const safeCode = String(cfg.code || '').replace(/"/g, '&quot;');
 
         return `
@@ -7159,24 +6610,22 @@
                   ${isCore ? `Turno Base (${key})` : 'Turno Personalizado'}
                 </span>
               </div>
-              ${!isCore ? `
-                <button type="button" data-key="${key}" title="Apagar turno"
-                  class="btn-delete-shift-type px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/60 text-rose-300 font-bold text-xs shrink-0 transition">
-                  🗑️ Apagar
-                </button>
-              ` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-700 text-slate-300 shrink-0">🔒 Fixo</span>`}
+              <button type="button" data-key="${key}" title="Apagar turno"
+                class="btn-delete-shift-type px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/60 text-rose-300 font-bold text-xs shrink-0 transition">
+                🗑️ Apagar
+              </button>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
-                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Nome do Turno${isCore ? ' (fixo)' : ''}</label>
-                <input type="text" data-key="${key}" value="${safeLabel}" ${isCore ? 'disabled' : ''} placeholder="Ex.: 1.º Turno / Reforço"
-                  class="shift-label-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-60 disabled:cursor-not-allowed" />
+                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Nome do Turno</label>
+                <input type="text" data-key="${key}" value="${safeLabel}" placeholder="Ex.: 1.º Turno / Reforço"
+                  class="shift-label-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white" />
               </div>
               <div>
-                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Horário${isCore ? ' (fixo)' : ''}</label>
-                <input type="text" data-key="${key}" value="${safeHours}" ${isCore ? 'disabled' : ''} placeholder="Ex.: 08:00 - 16:00"
-                  class="shift-hours-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-60 disabled:cursor-not-allowed" />
+                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Horário</label>
+                <input type="text" data-key="${key}" value="${safeHours}" placeholder="Ex.: 08:00 - 16:00"
+                  class="shift-hours-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white" />
               </div>
             </div>
 
@@ -7224,7 +6673,7 @@
         </div>
 
         <div class="bg-slate-800/80 border border-emerald-500/40 rounded-2xl p-3.5 space-y-2.5">
-          <h4 class="font-bold text-emerald-300 text-xs uppercase tracking-wider">+ Criar Novo Turno/Evento/Ação</h4>
+          <h4 class="font-bold text-emerald-300 text-xs uppercase tracking-wider">+ Criar Novo Turno</h4>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nome do Turno *</label>
@@ -7362,13 +6811,13 @@
       });
       body.querySelectorAll('.shift-label-input').forEach((inp) => {
         const key = inp.dataset.key;
-        if (!appState.shifts[key] || CORE_SHIFT_KEYS.includes(key)) return;
+        if (!appState.shifts[key]) return;
         const val = inp.value.trim();
         if (val) appState.shifts[key].label = val;
       });
       body.querySelectorAll('.shift-hours-input').forEach((inp) => {
         const key = inp.dataset.key;
-        if (!appState.shifts[key] || CORE_SHIFT_KEYS.includes(key)) return;
+        if (!appState.shifts[key]) return;
         appState.shifts[key].hours = inp.value.trim();
       });
       body.querySelectorAll('.shift-bg-input').forEach((inp) => {
@@ -7381,13 +6830,7 @@
         if (!appState.shifts[key]) return;
         appState.shifts[key].text = inp.value;
       });
-      appState.shifts = enforceCoreShiftDefaults(appState.shifts);
-      const meEl = getCurrentUserId() ? getElementById(getCurrentUserId()) : null;
-      if (meEl) {
-        meEl.customShifts = JSON.parse(JSON.stringify(appState.shifts));
-        meEl.customAppBgColor = appState.appBgColor || '#020617';
-      }
-      saveState(false, false);
+      saveState(false, !isAdmin());
       syncControlsUI();
       renderActiveView();
       closeCustomizeModal();
@@ -7677,9 +7120,6 @@
       const scrollContainer = document.getElementById('calendarScrollContainer');
 
       function updateFocusedDateFromScroll() {
-        if (isProgrammaticScroll) return;
-        const loginEl = document.getElementById('loginOverlay');
-        if (loginEl && !loginEl.classList.contains('hidden')) return;
         const containerRect = scrollContainer.getBoundingClientRect();
         const anchorY = containerRect.top + 36;
 
@@ -7777,14 +7217,10 @@
 
       let scrollDebounce = null;
       scrollContainer.addEventListener('scroll', () => {
-        if (isProgrammaticScroll) return;
-        const loginEl = document.getElementById('loginOverlay');
-        if (loginEl && !loginEl.classList.contains('hidden')) return;
         updateFocusedDateFromScroll();
         if (scrollDebounce) return;
         scrollDebounce = setTimeout(() => {
           scrollDebounce = null;
-          if (isProgrammaticScroll) return;
           const { scrollTop, scrollHeight, clientHeight } = scrollContainer;
 
           if (appState.viewMode === 'month') {
@@ -7802,9 +7238,7 @@
       });
 
       document.getElementById('elementSelect').addEventListener('change', (e) => {
-        const chosenId = e.target.value ? Number(e.target.value) : null;
-        appState.selectedElement = chosenId;
-        userManuallySelectedElement = Boolean(chosenId);
+        appState.selectedElement = Number(e.target.value);
         saveState(false, true);
         syncControlsUI();
         renderActiveView();
@@ -7852,18 +7286,8 @@
       });
 
       const jumpToToday = () => {
-        const uid = getCurrentUserId();
-        const currentUserHasSchedule = isGuest()
-          ? Boolean(getGuestPreferredElementId() && elementHasScheduleOrShifts(getGuestPreferredElementId()))
-          : Boolean(uid && elementHasScheduleOrShifts(uid));
-
-        if (!currentUserHasSchedule && !userManuallySelectedElement) {
-          appState.selectedElement = null;
-        }
-
         appState.focusedDate = formatDateISO(new Date());
         saveState(false, true);
-        syncControlsUI();
         renderActiveView();
         closeDrawer();
       };
@@ -7904,7 +7328,9 @@
           const action = btn.dataset.nav;
           closeDrawer();
           if (action === 'today') {
-            jumpToToday();
+            appState.focusedDate = formatDateISO(new Date());
+            saveState(false, true);
+            renderActiveView();
           } else if (action === 'elements') {
             openElementsModal();
           } else if (action === 'schedule') {
@@ -8001,12 +7427,6 @@
       document.getElementById('btnCloseElementsModal').addEventListener('click', closeElementsModal);
       document.getElementById('btnSaveElement').addEventListener('click', saveElementFromForm);
       document.getElementById('btnCancelEditElement').addEventListener('click', resetElementForm);
-      document.getElementById('elInputLevel')?.addEventListener('change', toggleGuestPreferredFieldUI);
-      document.getElementById('adminElementElevatorSelect')?.addEventListener('change', (e) => {
-        if (e.target.value) {
-          loadElementIntoFormForEdit(Number(e.target.value));
-        }
-      });
       document.getElementById('elementsSearchInput')?.addEventListener('input', (e) => {
         const hasText = Boolean(e.target.value.trim());
         document.getElementById('btnClearElementsSearch')?.classList.toggle('hidden', !hasText);
@@ -8040,23 +7460,6 @@
       document.getElementById('scheduleStartDate').addEventListener('change', updateScheduleApplyButtonState);
       document.getElementById('scheduleEndDate').addEventListener('change', updateScheduleApplyButtonState);
       document.getElementById('scheduleStartCycleSelect').addEventListener('change', updateScheduleApplyButtonState);
-
-      document.getElementById('scheduleSearchInput')?.addEventListener('input', (e) => {
-        const query = e.target.value;
-        document.getElementById('btnClearScheduleSearch')?.classList.toggle('hidden', !query.trim());
-        populateScheduleElementDropdown(query);
-        renderAssignedSchedulesList();
-      });
-      document.getElementById('btnClearScheduleSearch')?.addEventListener('click', () => {
-        const inp = document.getElementById('scheduleSearchInput');
-        if (inp) {
-          inp.value = '';
-          inp.focus();
-        }
-        document.getElementById('btnClearScheduleSearch')?.classList.add('hidden');
-        populateScheduleElementDropdown('');
-        renderAssignedSchedulesList();
-      });
 
       document.getElementById('scheduleFilterElementSelect').addEventListener('change', (e) => {
         scheduleFilterElementId = Number(e.target.value);
@@ -8145,17 +7548,9 @@
       });
       document.getElementById('normalEl1').addEventListener('change', () => {
         updateNormalEl1ShiftsDropdown('');
-        refreshNormalEl2Dropdown(
-          document.getElementById('normalEl2').value,
-          document.getElementById('normalShiftCode2').value
-        );
         updateSwapButtonsDisabledState();
       });
       document.getElementById('normalShiftCode1').addEventListener('change', () => {
-        refreshNormalEl2Dropdown(
-          document.getElementById('normalEl2').value,
-          document.getElementById('normalShiftCode2').value
-        );
         updateSwapButtonsDisabledState();
       });
       document.getElementById('normalEl2').addEventListener('change', () => {
@@ -8210,11 +7605,6 @@
       document.getElementById('btnResetShiftColors').addEventListener('click', () => {
         appState.shifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
         appState.appBgColor = '#020617';
-        const meEl = getCurrentUserId() ? getElementById(getCurrentUserId()) : null;
-        if (meEl) {
-          meEl.customShifts = JSON.parse(JSON.stringify(appState.shifts));
-          meEl.customAppBgColor = '#020617';
-        }
         applyAppBackgroundColor('#020617');
         saveState();
         openCustomizeModal();
@@ -8239,8 +7629,7 @@
         'swapElA',
         'swapElB',
         'swapElC',
-        'quickEditElSelect',
-        'adminElementElevatorSelect'
+        'quickEditElSelect'
       ]);
       let typeaheadBuffer = '';
       let typeaheadTimer = null;
@@ -8309,7 +7698,6 @@
         if (typeof flushPendingAppsScriptSync === 'function') {
           try { flushPendingAppsScriptSync(); } catch (e) {}
         }
-        userManuallySelectedElement = false;
         appState.selectedElement = null;
         appState.preferredElementId = null;
         saveSession(null);
@@ -8835,11 +8223,11 @@
 
         return {
           ...basePick,
-          focusedDate: normLocal.focusedDate || formatDateISO(new Date()),
-          viewMode: normLocal.viewMode || 'month',
-          displayMode: normLocal.displayMode || 'individual',
-          selectedElement: normLocal.selectedElement ?? null,
-          preferredElementId: normLocal.preferredElementId ?? null,
+          focusedDate: normLocal.focusedDate || basePick.focusedDate,
+          viewMode: normLocal.viewMode || basePick.viewMode,
+          displayMode: normLocal.displayMode || basePick.displayMode,
+          selectedElement: normLocal.selectedElement || basePick.selectedElement,
+          preferredElementId: normLocal.preferredElementId !== undefined ? normLocal.preferredElementId : basePick.preferredElementId,
           t1Minus1: Boolean(normLocal.t1Minus1),
           appBgColor: normLocal.appBgColor || basePick.appBgColor,
           elements: Array.isArray(normRemote.elements) && normRemote.elements.length > 0
@@ -9044,10 +8432,7 @@
                   if (typeof renderElementsManagementList === 'function') renderElementsManagementList();
                 }
 
-                if (!currentUser) {
-                  appState.focusedDate = formatDateISO(new Date());
-                  if (typeof renderActiveView === 'function') renderActiveView();
-                } else if (scrollContainer && savedScrollTop > 0) {
+                if (scrollContainer) {
                   scrollContainer.scrollTop = savedScrollTop;
                 }
               }
