@@ -7722,12 +7722,18 @@ A troca terá de adequar as datas, uma vez que o Elemento encontra-se de Falta, 
     }
 
     let toastTimer = null;
+    window.showToast = function (msg) {
+      try {
+        const t = document.getElementById('toastMessage') || document.getElementById('syncToast');
+        if (!t) return;
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.add('hidden'), 5000);
+      } catch (e) {}
+    };
     function showToast(msg) {
-      const t = document.getElementById('toastMessage');
-      t.textContent = msg;
-      t.classList.remove('hidden');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => t.classList.add('hidden'), 5000);
+      return window.showToast(msg);
     }
 
     function openConfirmDialog(title, text, onConfirm) {
@@ -8827,9 +8833,12 @@ A troca terá de adequar as datas, uma vez que o Elemento encontra-se de Falta, 
             ? parsed.data
             : (parsed && Array.isArray(parsed.elements) ? parsed : null);
 
+          let emptyDriveFile = false;
           if (remoteData) {
             const prevSnap = snapshotCalendarDiffState(appState);
-            const prevNotifCount = getPendingSwapsAwaitingMe().length;
+            const prevNotifCount = typeof getPendingSwapsAwaitingMe === 'function'
+              ? getPendingSwapsAwaitingMe().length
+              : 0;
             const merged = mergeStatesChronologically(appState, remoteData);
 
             const hasElements = Array.isArray(merged.elements) && merged.elements.length > 0;
@@ -8840,49 +8849,70 @@ A troca terá de adequar as datas, uma vez que o Elemento encontra-se de Falta, 
             const hasAnyData = hasElements || hasSchedules || hasSwaps || hasManual || hasNotes;
 
             if (!hasAnyData) {
-              if (!silent) {
-                setSyncStatus('Drive sem dados guardados ainda (escalas_drive_data.json vazio).', false);
-                showToast('O ficheiro no Drive ainda não tem dados guardados.');
+              emptyDriveFile = true;
+            } else {
+              appState = merged;
+              if (currentUser && currentUser.id) {
+                const refreshedMe = getElementById(currentUser.id);
+                if (refreshedMe) {
+                  currentUser.level = Number(refreshedMe.level || currentUser.level || 2);
+                  currentUser.email = refreshedMe.email || currentUser.email;
+                  saveSession(currentUser);
+                }
               }
-              return true;
-            }
+              if (!appState.selectedElement && getHeaderOrderedElements().length > 0) {
+                appState.selectedElement = getHeaderOrderedElements()[0].id;
+              }
+              try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                lastLocalStorageError = '';
+              } catch (e) {}
 
-            appState = merged;
-            if (currentUser && currentUser.id) {
-              const refreshedMe = getElementById(currentUser.id);
-              if (refreshedMe) {
-                currentUser.level = Number(refreshedMe.level || currentUser.level || 2);
-                currentUser.email = refreshedMe.email || currentUser.email;
-                saveSession(currentUser);
+              const safeUiCall = (fn) => {
+                try { if (typeof fn === 'function') fn(); } catch (uiErr) { console.warn('[Turnos EP] UI sync:', uiErr); }
+              };
+              safeUiCall(() => {
                 if (typeof refreshLoggedInUserUI === 'function') refreshLoggedInUserUI();
-              }
+              });
+              safeUiCall(syncControlsUI);
+              safeUiCall(() => applyCalendarUpdateAfterDiff(prevSnap));
+              safeUiCall(() => {
+                if (typeof renderElementsManagementList === 'function') renderElementsManagementList();
+              });
+              safeUiCall(() => {
+                if (typeof renderAssignedSchedulesList === 'function') renderAssignedSchedulesList();
+              });
+              safeUiCall(() => {
+                if (typeof renderActiveSwapsList === 'function') renderActiveSwapsList();
+              });
+              safeUiCall(() => {
+                if (typeof updateNotificationsBadge === 'function') {
+                  lastNotifCount = prevNotifCount;
+                  updateNotificationsBadge(true);
+                }
+              });
+              safeUiCall(() => {
+                if (typeof refreshLoginUI === 'function') refreshLoginUI();
+              });
             }
-            if (!appState.selectedElement && getHeaderOrderedElements().length > 0) {
-              appState.selectedElement = getHeaderOrderedElements()[0].id;
-            }
-            try {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-              lastLocalStorageError = '';
-            } catch (e) {}
-            syncControlsUI();
-            applyCalendarUpdateAfterDiff(prevSnap);
-            if (typeof renderElementsManagementList === 'function') renderElementsManagementList();
-            if (typeof renderAssignedSchedulesList === 'function') renderAssignedSchedulesList();
-            if (typeof renderActiveSwapsList === 'function') renderActiveSwapsList();
-            if (typeof updateNotificationsBadge === 'function') {
-              lastNotifCount = prevNotifCount;
-              updateNotificationsBadge(true);
-            }
-            if (typeof refreshLoginUI === 'function') refreshLoginUI();
           }
 
           const nowStr = new Date().toLocaleString('pt-PT');
           const updatedCfg = { ...cfg, lastSyncAt: nowStr };
           saveScriptConfig(updatedCfg);
           lastRemoteSyncAt = Date.now();
-          if (!silent) {
+          if (emptyDriveFile) {
+            if (!silent) {
+              setSyncStatus('Drive sem dados guardados ainda (escalas_drive_data.json vazio).', false, nowStr);
+              if (typeof window.showToast === 'function') {
+                window.showToast('O ficheiro no Drive ainda não tem dados guardados.');
+              }
+            }
+          } else if (!silent) {
             setSyncStatus('Dados carregados do Google Drive com sucesso!', false, nowStr);
-            showToast('Dados atualizados a partir do Google Drive!');
+            if (typeof window.showToast === 'function') {
+              window.showToast('Dados atualizados a partir do Google Drive!');
+            }
           } else {
             setSyncStatus('Sincronizado automaticamente com o Drive.', false, nowStr);
           }
