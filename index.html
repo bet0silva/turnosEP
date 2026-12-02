@@ -212,7 +212,7 @@
 <body class="bg-slate-950 text-slate-100 flex flex-col h-[100dvh] overflow-hidden select-none">
 
   <!-- ==================== ECRÃ DE LOGIN ==================== -->
-  <div id="loginOverlay" class="fixed inset-0 bg-slate-950 z-[90] flex items-center justify-center p-4">
+  <div id="loginOverlay" class="fixed inset-0 bg-slate-950 z-[90] flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl">
       <div class="text-center space-y-1">
         <h1 class="font-extrabold text-xl text-white">Turnos EP</h1>
@@ -254,6 +254,48 @@
           ☁️ Configurar / Ler Dados do Drive
         </button>
       </form>
+
+      <!-- Configuração Inicial de Administrador (aparece apenas se nenhum elemento tiver Email de Admin Nível 1 configurado) -->
+      <div id="firstAdminSetupBox" class="hidden border-t border-slate-700 pt-4 space-y-2.5">
+        <div class="bg-amber-500/10 border border-amber-400/40 rounded-2xl p-3 space-y-1">
+          <div class="text-xs font-extrabold text-amber-300">🔑 1.º Acesso — Configurar Administrador (Nível 1)</div>
+          <p class="text-[11px] text-slate-300 leading-snug">
+            Nenhum Administrador tem email/palavra-passe definidos neste backup. Selecione o seu elemento (ou crie o 1.º Admin), defina o email e a 1.ª palavra-passe para entrar.
+          </p>
+        </div>
+
+        <div id="firstAdminElementSelectWrap">
+          <label for="firstAdminElementSelect" class="block text-[11px] font-semibold text-slate-300 mb-1">Selecionar o seu Elemento (Nível 1)</label>
+          <select id="firstAdminElementSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-semibold focus:outline-none focus:border-amber-400"></select>
+        </div>
+
+        <div id="firstAdminNameWrap" class="hidden">
+          <label for="firstAdminNameInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Nome do Administrador</label>
+          <input id="firstAdminNameInput" type="text" placeholder="Ex.: Humberto" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+        </div>
+
+        <div>
+          <label for="firstAdminEmailInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Email do Administrador *</label>
+          <input id="firstAdminEmailInput" type="email" placeholder="admin@email.pt" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label for="firstAdminPassInput" class="block text-[11px] font-semibold text-amber-300 mb-1">1.ª Palavra-passe *</label>
+            <input id="firstAdminPassInput" type="password" placeholder="Mín. 4 caracteres" class="w-full bg-slate-950 border border-amber-500/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label for="firstAdminPassConfirmInput" class="block text-[11px] font-semibold text-amber-300 mb-1">Confirmar *</label>
+            <input id="firstAdminPassConfirmInput" type="password" placeholder="Repita a pass" class="w-full bg-slate-950 border border-amber-500/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
+        <p id="firstAdminErrorText" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-xl px-3 py-2"></p>
+
+        <button id="btnSaveFirstAdmin" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow transition">
+          Guardar 1.ª Palavra-passe e Entrar (Admin)
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1254,13 +1296,15 @@
         swapVisibilityMode = 'approved';
       }
 
-      // Para utilizador Nível 2: define-se automaticamente como Elemento Preferencial na sessão
-      if (el && !admin && !guest) {
+      // Ao entrar, o elemento preferencial é sempre o elemento a que o email diz respeito (Nível 1 ou Nível 2)
+      if (el && !guest) {
         appState.preferredElementId = Number(el.id);
-        if (!appState.selectedElement || Number(appState.selectedElement) !== Number(el.id)) {
+        if (!appState.selectedElement || !getElementById(appState.selectedElement) || !admin) {
           appState.selectedElement = Number(el.id);
         }
-        appState.displayMode = 'individual';
+        if (!admin) {
+          appState.displayMode = 'individual';
+        }
       }
 
       const lbl = document.getElementById('drawerUserLabel');
@@ -1290,6 +1334,108 @@
       if (btn) btn.textContent = 'Entrar';
     }
 
+    function hasAnyAdminWithEmail() {
+      return Array.isArray(appState.elements) && appState.elements.some(
+        (el) => Number(el.level) === 1 && String(el.email || '').trim() !== ''
+      );
+    }
+
+    function refreshFirstAdminSetupUI() {
+      const box = document.getElementById('firstAdminSetupBox');
+      if (!box) return;
+      const needsAdmin = !hasAnyAdminWithEmail();
+      box.classList.toggle('hidden', !needsAdmin);
+      if (!needsAdmin) return;
+
+      const selWrap = document.getElementById('firstAdminElementSelectWrap');
+      const sel = document.getElementById('firstAdminElementSelect');
+      const nameWrap = document.getElementById('firstAdminNameWrap');
+      const nonGuests = getSortedElements('scaleNum').filter((e) => !isElementGuest(e));
+
+      if (nonGuests.length > 0 && sel && selWrap && nameWrap) {
+        selWrap.classList.remove('hidden');
+        nameWrap.classList.add('hidden');
+        const prev = sel.value;
+        sel.innerHTML = `<option value="">-- Selecione o seu Elemento --</option>` + nonGuests.map((el) =>
+          `<option value="${el.id}">${formatElementShortLabel(el)}${el.category ? ` — ${el.category}` : ''}</option>`
+        ).join('');
+        if (prev && nonGuests.some((e) => String(e.id) === prev)) {
+          sel.value = prev;
+        } else if (appState.preferredElementId && nonGuests.some((e) => Number(e.id) === Number(appState.preferredElementId))) {
+          sel.value = String(appState.preferredElementId);
+        }
+      } else if (selWrap && nameWrap) {
+        selWrap.classList.add('hidden');
+        nameWrap.classList.remove('hidden');
+      }
+    }
+
+    function handleFirstAdminSetup() {
+      const errEl = document.getElementById('firstAdminErrorText');
+      if (errEl) errEl.classList.add('hidden');
+      const showErr = (msg) => {
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.classList.remove('hidden');
+        }
+      };
+
+      if (hasAnyAdminWithEmail()) {
+        refreshFirstAdminSetupUI();
+        return showErr('Já existe um Administrador configurado. Use o login normal acima.');
+      }
+
+      const email = (document.getElementById('firstAdminEmailInput')?.value || '').trim().toLowerCase();
+      const pass = document.getElementById('firstAdminPassInput')?.value || '';
+      const confirmPass = document.getElementById('firstAdminPassConfirmInput')?.value || '';
+
+      if (!email || !email.includes('@')) return showErr('Introduza um email válido.');
+      if (pass.length < 4) return showErr('A palavra-passe deve ter pelo menos 4 caracteres.');
+      if (pass !== confirmPass) return showErr('As palavras-passe não coincidem.');
+
+      const nonGuests = getSortedElements('scaleNum').filter((e) => !isElementGuest(e));
+      let targetEl = null;
+
+      if (nonGuests.length > 0) {
+        const selectedId = Number(document.getElementById('firstAdminElementSelect')?.value || 0);
+        if (!selectedId) return showErr('Selecione o seu Elemento na lista.');
+        targetEl = getElementById(selectedId);
+        if (!targetEl) return showErr('Elemento selecionado inválido.');
+        targetEl.email = email;
+        targetEl.level = 1;
+        targetEl.password = pass;
+      } else {
+        const name = (document.getElementById('firstAdminNameInput')?.value || '').trim();
+        if (!name) return showErr('Introduza o Nome do Administrador.');
+        targetEl = {
+          id: appState.nextElementId++,
+          name,
+          category: 'Guarda',
+          scaleNum: '',
+          scaleName: '',
+          srh: '',
+          email,
+          level: 1,
+          password: pass
+        };
+        appState.elements.push(targetEl);
+      }
+
+      appState.preferredElementId = Number(targetEl.id);
+      appState.selectedElement = Number(targetEl.id);
+      appState.displayMode = 'individual';
+
+      saveSession({ id: Number(targetEl.id), email: String(targetEl.email).trim(), level: 1 });
+      saveState();
+      document.getElementById('loginOverlay').classList.add('hidden');
+      resetLoginFormUI();
+      refreshFirstAdminSetupUI();
+      applyRoleRestrictionsUI();
+      syncControlsUI();
+      renderActiveView();
+      showToast(`Administrador configurado! Bem-vindo, ${getFirstAndLastName(targetEl.name)}.`);
+    }
+
     function checkLoginOnStartup() {
       const overlay = document.getElementById('loginOverlay');
       const saved = loadSession();
@@ -1300,6 +1446,7 @@
       } else {
         currentUser = null;
         resetLoginFormUI();
+        refreshFirstAdminSetupUI();
         if (overlay) overlay.classList.remove('hidden');
       }
     }
@@ -1345,13 +1492,29 @@
 
         el.password = pass;
         pendingFirstLoginElId = null;
-        saveState();
+        // Guardar sessão ANTES do saveState para o sync saber quem é o utilizador e aplicar proteção Nível 2/3
+        saveSession({ id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) });
+        if (Number(el.level || 2) === 3) {
+          saveState(true, true);
+          if (typeof pushToAppsScript === 'function') {
+            pushToAppsScript('savePasswordOnly', true);
+          }
+        } else {
+          saveState();
+        }
       } else {
         if (!pass) return showErr('Introduza a sua palavra-passe.');
         if (pass !== el.password) return showErr('Palavra-passe incorreta.');
+        saveSession({ id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) });
       }
 
-      saveSession({ id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) });
+      if (Number(el.level || 2) !== 3) {
+        appState.preferredElementId = Number(el.id);
+        appState.selectedElement = Number(el.id);
+        appState.displayMode = 'individual';
+        saveState(true, true);
+      }
+
       document.getElementById('loginOverlay').classList.add('hidden');
       resetLoginFormUI();
       applyRoleRestrictionsUI();
@@ -2733,6 +2896,10 @@
 
         body.querySelectorAll('.btn-toggle-shift').forEach((btn) => {
           btn.addEventListener('click', () => {
+            if (!isAdmin() && Number(elId) !== getCurrentUserId()) {
+              showToast('Só pode alterar os seus próprios turnos.');
+              return;
+            }
             const code = btn.dataset.code;
             const existing = getDayItemsForElement(elId, dateISO).map((it) => ({
               code: it.code,
@@ -2770,6 +2937,10 @@
 
         body.querySelectorAll('.btn-add-extra-shift').forEach((btn) => {
           btn.addEventListener('click', () => {
+            if (!isAdmin() && Number(elId) !== getCurrentUserId()) {
+              showToast('Só pode acrescentar turnos a si próprio.');
+              return;
+            }
             const code = btn.dataset.code;
             const existing = getDayItemsForElement(elId, dateISO).map((it) => ({
               code: it.code,
@@ -2796,6 +2967,10 @@
         const resetBtn = document.getElementById('btnResetManualDay');
         if (resetBtn) {
           resetBtn.addEventListener('click', () => {
+            if (!isAdmin() && Number(elId) !== getCurrentUserId()) {
+              showToast('Só pode repor os seus próprios turnos.');
+              return;
+            }
             const prevSnap = snapshotCalendarDiffState(appState);
             delete appState.manualOverrides[manualKey];
             saveState();
@@ -3017,13 +3192,13 @@
         const content = document.createElement('div');
         content.style.padding = '4px';
 
-        const activeScheduledElements = getElementsWithScheduleOrShifts();
+        const activeScheduledElements = getHeaderOrderedElements();
         if (activeScheduledElements.length === 0) {
           content.className = 'w-full flex-1 flex flex-col items-center justify-center';
           content.innerHTML = `<span class="text-[10px] text-slate-600">—</span>`;
         } else if (appState.displayMode === 'individual') {
           content.className = 'w-full flex-1 flex flex-col items-stretch justify-center gap-1 px-0.5';
-          const elObj = (appState.selectedElement && elementHasScheduleOrShifts(appState.selectedElement) ? getElementById(appState.selectedElement) : null) || activeScheduledElements[0];
+          const elObj = (appState.selectedElement ? getElementById(appState.selectedElement) : null) || activeScheduledElements[0];
           const items = elObj ? getDayItemsForElement(elObj.id, dateISO) : [];
           if (items.length === 0) {
             content.innerHTML = `<span class="text-[10px] text-slate-600 text-center">—</span>`;
@@ -3125,9 +3300,9 @@
     /* ==================== VISTA SEMANA (ROLO VERTICAL CONTÍNUO) ==================== */
 
     function getElementsForDateInMode(dateISO) {
-      const activeScheduled = getElementsWithScheduleOrShifts();
+      const activeScheduled = getHeaderOrderedElements();
       if (activeScheduled.length === 0) return [];
-      const mainEl = (appState.selectedElement && elementHasScheduleOrShifts(appState.selectedElement) ? getElementById(appState.selectedElement) : null) || activeScheduled[0];
+      const mainEl = (appState.selectedElement ? getElementById(appState.selectedElement) : null) || activeScheduled[0];
       if (appState.displayMode === 'individual') {
         return mainEl ? [mainEl] : [];
       }
@@ -3716,9 +3891,17 @@
       const prefId = appState.preferredElementId ? Number(appState.preferredElementId) : null;
       if (!prefId) return sortedByScale;
       const prefIdx = sortedByScale.findIndex((el) => Number(el.id) === prefId);
-      if (prefIdx <= 0) return sortedByScale;
-      const [prefEl] = sortedByScale.splice(prefIdx, 1);
-      return [prefEl, ...sortedByScale];
+      if (prefIdx > 0) {
+        const [prefEl] = sortedByScale.splice(prefIdx, 1);
+        return [prefEl, ...sortedByScale];
+      }
+      if (prefIdx === -1) {
+        const prefEl = getElementById(prefId);
+        if (prefEl && !isElementGuest(prefEl)) {
+          return [prefEl, ...sortedByScale];
+        }
+      }
+      return sortedByScale;
     }
 
     function getSortedElements(mode = appState.elementsSortMode || 'scaleNum') {
@@ -4465,6 +4648,10 @@
           const id = Number(btn.dataset.id);
           const sch = appState.schedules.find((s) => Number(s.id) === id);
           if (!sch) return;
+          if (!isAdmin() && Number(sch.elementId) !== getCurrentUserId()) {
+            showToast('Só pode eliminar a sua própria escala.');
+            return;
+          }
 
           const el = getElementById(sch.elementId);
           const elLabel = el ? formatElementShortLabel(el) : 'Elemento';
@@ -5932,6 +6119,10 @@
           const id = Number(btn.dataset.id);
           const rule = appState.swapRules.find((r) => Number(r.id) === id);
           if (!rule) return;
+          if (!isAdmin() && !getSwapParticipants(rule).includes(getCurrentUserId())) {
+            showToast('Só pode eliminar trocas em que esteja envolvido.');
+            return;
+          }
 
           let tipoLabel = '';
           let elementosTexto = '';
@@ -6568,7 +6759,7 @@
         if (!appState.shifts[key]) return;
         appState.shifts[key].text = inp.value;
       });
-      saveState();
+      saveState(false, !isAdmin());
       syncControlsUI();
       renderActiveView();
       closeCustomizeModal();
@@ -7023,7 +7214,7 @@
 
       document.getElementById('btnToggleT1Minus1').addEventListener('click', () => {
         appState.t1Minus1 = !appState.t1Minus1;
-        saveState();
+        saveState(false, !isAdmin());
         syncControlsUI();
         renderActiveView();
         showToast(
@@ -7406,6 +7597,7 @@
       document.getElementById('btnLoginOpenSync')?.addEventListener('click', () => {
         if (typeof openScriptSyncModal === 'function') openScriptSyncModal();
       });
+      document.getElementById('btnSaveFirstAdmin')?.addEventListener('click', handleFirstAdminSetup);
       document.getElementById('btnLogout')?.addEventListener('click', () => {
         saveSession(null);
         closeDrawer();
@@ -7413,6 +7605,7 @@
         document.getElementById('loginPasswordInput').value = '';
         document.getElementById('loginConfirmPasswordInput').value = '';
         resetLoginFormUI();
+        refreshFirstAdminSetupUI();
         document.getElementById('loginOverlay').classList.remove('hidden');
       });
 
@@ -8097,6 +8290,7 @@
                 const savedScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
 
                 if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup();
+                if (typeof refreshFirstAdminSetupUI === 'function' && !currentUser) refreshFirstAdminSetupUI();
                 if (typeof applyRoleRestrictionsUI === 'function' && currentUser) applyRoleRestrictionsUI();
                 if (typeof updateNotificationsBadge === 'function') updateNotificationsBadge(true);
                 if (typeof syncControlsUI === 'function') syncControlsUI();
@@ -8152,10 +8346,140 @@
         }
       }
 
+      function buildScopedStateForNonAdminPush(localState, remoteState, uid, levelNum, action) {
+        const normLocal = typeof normalizeAppState === 'function' ? normalizeAppState(localState || {}) : (localState || {});
+        const normRemote = typeof normalizeAppState === 'function' ? normalizeAppState(remoteState || {}) : (remoteState || {});
+        const lMeta = ensureEntryMetaObj(normLocal);
+        const rMeta = ensureEntryMetaObj(normRemote);
+        const nowTs = Math.max(Date.now(), getStateUpdatedAt(normRemote) + 1, getStateUpdatedAt(normLocal) + 1);
+
+        // Começar SEMPRE a partir do estado remoto (Drive) para nunca apagar dados de outros elementos!
+        const result = JSON.parse(JSON.stringify(normRemote));
+        const resMeta = ensureEntryMetaObj(result);
+
+        // 1. Elements: apenas atualizar a palavra-passe do próprio elemento (nunca apagar nem alterar outros)
+        const localSelf = (normLocal.elements || []).find((e) => Number(e.id) === Number(uid));
+        if (localSelf && String(localSelf.password || '').trim()) {
+          const remoteSelf = (result.elements || []).find((e) => Number(e.id) === Number(uid));
+          if (remoteSelf) {
+            remoteSelf.password = String(localSelf.password).trim();
+          }
+        }
+
+        // Convidado (Nível 3) ou ação só de palavra-passe: não toca em escalas, trocas, turnos nem notas
+        if (levelNum === 3 || action === 'savePasswordOnly') {
+          result._updatedAt = nowTs;
+          return result;
+        }
+
+        // 2. Schedules: manter TODAS as escalas dos outros elementos intactas; substituir apenas as do próprio uid
+        const otherSchedules = (normRemote.schedules || []).filter((s) => Number(s.elementId) !== Number(uid));
+        const ownLocalSchedules = (normLocal.schedules || []).filter((s) => Number(s.elementId) === Number(uid));
+        result.schedules = [...otherSchedules, ...ownLocalSchedules];
+
+        const ownLocalSchIds = new Set(ownLocalSchedules.map((s) => String(s.id)));
+        const ownRemoteSchIds = new Set((normRemote.schedules || []).filter((s) => Number(s.elementId) === Number(uid)).map((s) => String(s.id)));
+        ownRemoteSchIds.forEach((idKey) => {
+          if (!ownLocalSchIds.has(idKey)) {
+            resMeta.deletedSchedules[idKey] = Math.max(Number(lMeta.deletedSchedules[idKey] || 0), nowTs);
+            delete resMeta.schedules[idKey];
+          }
+        });
+        ownLocalSchIds.forEach((idKey) => {
+          resMeta.schedules[idKey] = Math.max(Number(lMeta.schedules[idKey] || 0), nowTs);
+          delete resMeta.deletedSchedules[idKey];
+        });
+
+        // 3. SwapRules: manter TODAS as trocas onde uid NÃO participa intactas; atualizar apenas as que envolvem uid
+        const involvesUid = (r) => {
+          if (!r) return false;
+          if (r.category === 'certas') {
+            return Number(r.elA) === Number(uid) || Number(r.elB) === Number(uid) || Number(r.elC) === Number(uid);
+          }
+          return Number(r.el1) === Number(uid) || Number(r.el2) === Number(uid);
+        };
+
+        const otherSwaps = (normRemote.swapRules || []).filter((r) => !involvesUid(r));
+        const remoteOwnSwaps = (normRemote.swapRules || []).filter((r) => involvesUid(r));
+        const localOwnSwaps = (normLocal.swapRules || []).filter((r) => involvesUid(r));
+
+        const ownSwapsMerged = mergeItemsByIdWithMeta(
+          localOwnSwaps,
+          remoteOwnSwaps,
+          lMeta.swaps,
+          rMeta.swaps,
+          getStateUpdatedAt(normLocal),
+          getStateUpdatedAt(normRemote),
+          lMeta.deletedSwaps,
+          rMeta.deletedSwaps
+        );
+        result.swapRules = [...otherSwaps, ...ownSwapsMerged.merged];
+        Object.assign(resMeta.swaps, ownSwapsMerged.mergedTs);
+        Object.assign(resMeta.deletedSwaps, ownSwapsMerged.mergedDeleted);
+
+        // 4. ManualOverrides: manter todos os turnos manuais dos outros elementos; atualizar apenas `|${uid}`
+        const ownManualSuffix = `|${uid}`;
+        const nextManual = {};
+        Object.entries(normRemote.manualOverrides || {}).forEach(([k, v]) => {
+          if (!k.endsWith(ownManualSuffix)) nextManual[k] = v;
+        });
+        Object.entries(normLocal.manualOverrides || {}).forEach(([k, v]) => {
+          if (k.endsWith(ownManualSuffix)) {
+            nextManual[k] = v;
+            resMeta.manualOverrides[k] = Math.max(Number(lMeta.manualOverrides[k] || 0), nowTs);
+          }
+        });
+        result.manualOverrides = nextManual;
+
+        // 5. Notes: manter todas as notas privadas dos outros utilizadores; atualizar apenas `u${uid}|`
+        const ownNotePrefix = `u${uid}|`;
+        const nextNotes = {};
+        Object.entries(normRemote.notes || {}).forEach(([k, v]) => {
+          if (!k.startsWith(ownNotePrefix)) nextNotes[k] = v;
+        });
+        Object.entries(normLocal.notes || {}).forEach(([k, v]) => {
+          if (k.startsWith(ownNotePrefix)) {
+            nextNotes[k] = v;
+            resMeta.notes[k] = Math.max(Number(lMeta.notes[k] || 0), nowTs);
+          }
+        });
+        result.notes = nextNotes;
+
+        result._updatedAt = nowTs;
+        return result;
+      }
+
+      async function fetchRemoteStateRaw(cfg) {
+        const sep = cfg.execUrl.includes('?') ? '&' : '?';
+        const url = `${cfg.execUrl}${sep}key=${encodeURIComponent(cfg.secret)}&_t=${Date.now()}`;
+        const res = await fetch(url, { method: 'GET' });
+        const json = await parseAppsScriptResponse(res);
+        return extractAppStateFromScriptResponse(json);
+      }
+
       async function pushToAppsScript(action = 'saveAll', silent = false) {
         const cfg = getCfg();
         if (!cfg.execUrl || !cfg.secret) {
           if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
+          return false;
+        }
+
+        // Bloquear envios sem utilizador autenticado
+        const loggedUser = typeof currentUser === 'object' ? currentUser : null;
+        if (!loggedUser) {
+          cfg.pendingPush = false;
+          saveScriptSyncCfg();
+          return false;
+        }
+
+        const userLevel = Number(loggedUser.level || 2);
+        const userUid = Number(loggedUser.id || 0);
+
+        // Convidado (Nível 3): só pode guardar a sua palavra-passe na 1.ª entrada
+        if (userLevel === 3 && action !== 'savePasswordOnly') {
+          cfg.pendingPush = false;
+          saveScriptSyncCfg();
+          if (!silent) showSyncToast('Modo só de leitura (Convidado — Nível 3).');
           return false;
         }
 
@@ -8176,10 +8500,54 @@
 
         try {
           const currentState = getCurrentAppStateForSync();
+          let stateToPush = currentState;
+
+          // PROTEÇÃO ANTI-APAGAMENTO:
+          // Para Nível 2 (e Nível 3 na 1.ª pass): ler SEMPRE primeiro o Drive e fundir APENAS os dados autorizados do utilizador!
+          if (userLevel !== 1) {
+            const remoteState = await fetchRemoteStateRaw(cfg);
+            if (!remoteState || !Array.isArray(remoteState.elements) || remoteState.elements.length === 0) {
+              throw new Error('Não foi possível validar os dados atuais no Drive. Envio cancelado por segurança.');
+            }
+            stateToPush = buildScopedStateForNonAdminPush(currentState, remoteState, userUid, userLevel, action);
+
+            // Atualizar estado local em memória com os dados completos dos colegas + alterações do próprio
+            if (typeof appState === 'object' && appState !== null) {
+              const preservedPref = appState.preferredElementId;
+              const preservedSel = appState.selectedElement;
+              const preservedMode = appState.displayMode;
+              const preservedView = appState.viewMode;
+              const preservedDate = appState.focusedDate;
+              const preservedT1 = appState.t1Minus1;
+              const preservedBg = appState.appBgColor;
+
+              const normMerged = typeof normalizeAppState === 'function' ? normalizeAppState(stateToPush) : stateToPush;
+              Object.keys(appState).forEach((k) => { delete appState[k]; });
+              Object.assign(appState, normMerged, {
+                preferredElementId: preservedPref,
+                selectedElement: preservedSel,
+                displayMode: preservedMode,
+                viewMode: preservedView,
+                focusedDate: preservedDate,
+                t1Minus1: preservedT1,
+                appBgColor: preservedBg
+              });
+              lastStampedSnapshot = captureSimpleStateSnapshot(appState);
+              try { localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState)); } catch (e) {}
+            }
+          } else {
+            // Segurança adicional para Nível 1: impedir auto-sync de sobrescrever Drive com lista vazia de elementos
+            if (silent && (!Array.isArray(currentState.elements) || currentState.elements.length === 0)) {
+              cfg.pendingPush = false;
+              saveScriptSyncCfg();
+              return false;
+            }
+          }
+
           const bodyObj = {
             key: cfg.secret,
-            action: action,
-            data: buildAppsScriptPayload(currentState)
+            action: action === 'savePasswordOnly' ? 'saveAll' : action,
+            data: buildAppsScriptPayload(stateToPush)
           };
 
           const res = await fetch(cfg.execUrl, {
@@ -8214,6 +8582,10 @@
 
       function scheduleAppsScriptAutoSync() {
         const cfg = getCfg();
+        const loggedUser = typeof currentUser === 'object' ? currentUser : null;
+        // Não agendar envio automático sem sessão ativa ou para Convidado (Nível 3)
+        if (!loggedUser || Number(loggedUser.level) === 3) return;
+
         const currentState = getCurrentAppStateForSync();
         stampChangedEntriesMeta(currentState);
         if (!cfg.execUrl || !cfg.secret) return;
@@ -8361,13 +8733,8 @@
         });
 
         if (cfg.execUrl && cfg.secret) {
-          if (cfg.pendingPush && cfg.autoSync) {
-            pushToAppsScript('saveAll', true).then(() => {
-              pullFromAppsScript(true);
-            });
-          } else {
-            pullFromAppsScript(false);
-          }
+          // Ler sempre primeiro do Drive ao iniciar (nunca sobrescrever o Drive antes de autenticar/sincronizar)
+          pullFromAppsScript(true);
         } else {
           showSyncToast('Sync Drive: configure a APP_SECRET no menu lateral quando pretender sincronizar.');
         }
