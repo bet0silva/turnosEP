@@ -303,7 +303,7 @@
         <button id="btnViewDay" type="button" class="px-2 py-1 text-[11px] font-semibold rounded-md transition">Dia</button>
       </div>
 
-      <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700 shrink-0" title="Mostrar apenas trocas autorizadas por todos ou incluir trocas por autorizar">
+      <div id="swapFilterWrapper" class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700 shrink-0" title="Mostrar apenas trocas autorizadas por todos ou incluir trocas por autorizar">
         <button id="btnSwapFilterApproved" type="button" class="px-2 py-1 text-[11px] font-bold rounded-md bg-emerald-600 text-white shadow-xs transition">
           Autoriz.
         </button>
@@ -507,14 +507,14 @@
       <div class="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
         <div>
           <h3 class="font-extrabold text-base text-white">Menu Elementos</h3>
-          <p class="text-xs text-slate-400">Adicione, edite ou importe/exporte os elementos</p>
+          <p id="elementsModalSubtitle" class="text-xs text-slate-400">Adicione, edite ou importe/exporte os elementos</p>
         </div>
         <button id="btnCloseElementsModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
       </div>
 
       <div class="p-4 overflow-y-auto space-y-4 text-xs sm:text-sm">
-        <!-- Backup / Importação rápida apenas dos Elementos -->
-        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/50 border border-slate-700/80 rounded-2xl px-3 py-2">
+        <!-- Backup / Importação rápida apenas dos Elementos (só Nível 1) -->
+        <div id="elementsBackupSection" class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/50 border border-slate-700/80 rounded-2xl px-3 py-2">
           <span class="text-[11px] font-semibold text-slate-300">Backup de Elementos:</span>
           <div class="flex items-center gap-2">
             <button id="btnExportElementsOnly" type="button" class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs transition">
@@ -526,8 +526,8 @@
           </div>
         </div>
 
-        <!-- Formulário de Adição / Edição de Elemento -->
-        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5 space-y-3">
+        <!-- Formulário de Adição / Edição de Elemento (só Nível 1) -->
+        <div id="elementsFormSection" class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5 space-y-3">
           <div class="flex items-center justify-between">
             <h4 id="elementFormTitle" class="font-bold text-emerald-300 text-xs uppercase tracking-wider">Novo Elemento</h4>
             <button id="btnCancelEditElement" type="button" class="hidden text-xs text-slate-400 hover:text-white underline">Cancelar edição</button>
@@ -572,6 +572,7 @@
               <select id="elInputLevel" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-medium">
                 <option value="2">Nível 2 — Utilizador</option>
                 <option value="1">Nível 1 — Administrador</option>
+                <option value="3">Nível 3 — Convidado (Só Leitura)</option>
               </select>
             </div>
             <div class="sm:col-span-2">
@@ -602,13 +603,18 @@
             </button>
           </div>
 
-          <div class="flex items-center justify-between gap-2 bg-slate-800/60 border border-slate-700/80 rounded-xl px-2.5 py-1.5">
-            <label for="elementsSortSelect" class="text-[11px] font-semibold text-slate-300 shrink-0">Ordenar por:</label>
-            <select id="elementsSortSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-100 focus:outline-none focus:border-emerald-500">
-              <option value="scaleNum">Nr. Escala (Ordem Numérica)</option>
-              <option value="alpha">Ordem Alfabética (Nome)</option>
-              <option value="category">Categoria (Hierarquia + Nr. Escala)</option>
-            </select>
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/60 border border-slate-700/80 rounded-xl px-2.5 py-1.5">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <label for="elementsSortSelect" class="text-[11px] font-semibold text-slate-300 shrink-0">Ordenar:</label>
+              <select id="elementsSortSelect" class="flex-1 min-w-[140px] bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-100 focus:outline-none focus:border-emerald-500">
+                <option value="scaleNum">Nr. Escala (Ordem Numérica)</option>
+                <option value="alpha">Ordem Alfabética (Nome)</option>
+                <option value="category">Categoria (Hierarquia + Nr. Escala)</option>
+              </select>
+            </div>
+            <button id="btnExportElementsPdf" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs shadow transition shrink-0 flex items-center gap-1">
+              <span>📄</span><span>Listagem PDF</span>
+            </button>
           </div>
 
           <div id="elementsManagementList" class="space-y-2"></div>
@@ -1096,6 +1102,14 @@
       return Boolean(currentUser && Number(currentUser.level) === 1);
     }
 
+    function isGuest() {
+      return Boolean(currentUser && Number(currentUser.level) === 3);
+    }
+
+    function isElementGuest(el) {
+      return Boolean(el && Number(el.level) === 3);
+    }
+
     function getCurrentUserId() {
       return currentUser ? Number(currentUser.id) : null;
     }
@@ -1214,15 +1228,34 @@
 
     function applyRoleRestrictionsUI() {
       const admin = isAdmin();
+      const guest = isGuest();
       const el = currentUser && currentUser.id ? getElementById(currentUser.id) : null;
 
-      // Menus exclusivos do Administrador (Nível 1)
-      document.querySelectorAll('[data-nav="elements"], #btnQuickElements, [data-nav="backup"]').forEach((btn) => {
+      // Backup é exclusivo do Administrador (Nível 1)
+      document.querySelectorAll('[data-nav="backup"]').forEach((btn) => {
         btn.classList.toggle('hidden', !admin);
       });
 
+      // Menu Elementos: acessível a Nível 1 (total) e Nível 2 (listagem só leitura); oculto para Nível 3 (Convidado)
+      document.querySelectorAll('[data-nav="elements"], #btnQuickElements').forEach((btn) => {
+        btn.classList.toggle('hidden', guest);
+      });
+      const quickElBtn = document.getElementById('btnQuickElements');
+      if (quickElBtn) {
+        quickElBtn.textContent = admin ? '+ Elementos' : 'Elementos';
+      }
+
+      // Escala, Trocas, Notificações e Filtro de Trocas Pendentes: ocultos para Convidado (Nível 3 - só leitura)
+      document.querySelectorAll('[data-nav="schedule"], #btnQuickSchedule, [data-nav="swaps"], #btnQuickSwaps, #btnOpenNotifications, #swapFilterWrapper').forEach((btn) => {
+        btn.classList.toggle('hidden', guest);
+      });
+
+      if (guest) {
+        swapVisibilityMode = 'approved';
+      }
+
       // Para utilizador Nível 2: define-se automaticamente como Elemento Preferencial na sessão
-      if (el && !admin) {
+      if (el && !admin && !guest) {
         appState.preferredElementId = Number(el.id);
         if (!appState.selectedElement || Number(appState.selectedElement) !== Number(el.id)) {
           appState.selectedElement = Number(el.id);
@@ -1233,7 +1266,11 @@
       const lbl = document.getElementById('drawerUserLabel');
       const lvl = document.getElementById('drawerUserLevel');
       if (lbl) lbl.textContent = el ? formatElementShortLabel(el) : 'Administrador (Inicial)';
-      if (lvl) lvl.textContent = admin ? 'Nível 1 — Administrador' : 'Nível 2 — Utilizador';
+      if (lvl) {
+        lvl.textContent = admin
+          ? 'Nível 1 — Administrador'
+          : (guest ? 'Nível 3 — Convidado (Só Leitura)' : 'Nível 2 — Utilizador');
+      }
 
       syncSwapVisibilityFilterUI();
       updateNotificationsBadge(false);
@@ -2483,6 +2520,7 @@
     }
 
     function setNote(dateISO, elementId, text, shiftKey = '') {
+      if (isGuest()) return;
       const prevSnap = snapshotCalendarDiffState(appState);
       const u = getUserNotePrefix();
       const key = shiftKey ? `${u}${dateISO}|${elementId}|${shiftKey}` : `${u}${dateISO}|${elementId}`;
@@ -2597,6 +2635,10 @@
     /* ==================== MODAL CLIQUE PROLONGADO (ALTERAR / ADICIONAR TURNO) ==================== */
 
     function openQuickShiftEditModal(dateISO) {
+      if (isGuest()) {
+        showToast('Modo só de leitura (Convidado — Nível 3).');
+        return;
+      }
       if (appState.elements.length === 0) {
         showToast('Registe primeiro elementos no menu Elementos.');
         openElementsModal();
@@ -2823,6 +2865,7 @@
     function getOrderedElementsForTodos(dateISO) {
       const enriched = [];
       for (const el of appState.elements) {
+        if (isElementGuest(el)) continue;
         const items = getDayItemsForElement(el.id, dateISO);
         if (!items || items.length === 0) continue;
         // Não mostrar elementos de folga
@@ -3427,6 +3470,7 @@
     /* ==================== MODAL DETALHE DO DIA ==================== */
 
     function buildElementNotesHTML(dateISO, el, items, modePrefix = 'modal') {
+      if (isGuest()) return '';
       const firstName = getFirstAndLastName(el.name);
       if (items.length > 1) {
         const legacyNote = getNote(dateISO, el.id, '');
@@ -3591,11 +3635,22 @@
     }
 
     function openElementsModal() {
-      if (!isAdmin()) {
-        showToast('Acesso reservado ao Administrador (Nível 1).');
+      if (isGuest()) {
+        showToast('Modo só de leitura (Convidado — Nível 3).');
         return;
       }
-      resetElementForm();
+      const admin = isAdmin();
+      const backupSec = document.getElementById('elementsBackupSection');
+      const formSec = document.getElementById('elementsFormSection');
+      const subEl = document.getElementById('elementsModalSubtitle');
+      if (backupSec) backupSec.classList.toggle('hidden', !admin);
+      if (formSec) formSec.classList.toggle('hidden', !admin);
+      if (subEl) {
+        subEl.textContent = admin
+          ? 'Adicione, edite, gira níveis/convidados ou exporte a listagem em PDF'
+          : 'Listagem de elementos (só de leitura) • Ordene ou exporte para PDF';
+      }
+      if (admin) resetElementForm();
       renderElementsManagementList();
       document.getElementById('elementsModal').classList.remove('hidden');
     }
@@ -3646,11 +3701,11 @@
     }
 
     function getElementsWithScheduleOrShifts(list) {
-      return (list || appState.elements).filter((el) => elementHasScheduleOrShifts(el.id));
+      return (list || appState.elements).filter((el) => !isElementGuest(el) && elementHasScheduleOrShifts(el.id));
     }
 
     function getAllOrderedElements() {
-      const sortedByScale = getSortedElements('scaleNum');
+      const sortedByScale = getSortedElements('scaleNum').filter((el) => !isElementGuest(el));
       const prefId = appState.preferredElementId ? Number(appState.preferredElementId) : null;
       if (!prefId) return sortedByScale;
       const prefIdx = sortedByScale.findIndex((el) => Number(el.id) === prefId);
@@ -3698,43 +3753,56 @@
       const list = document.getElementById('elementsManagementList');
       const countLbl = document.getElementById('elementsCountLabel');
       const sortSel = document.getElementById('elementsSortSelect');
+      const admin = isAdmin();
       if (sortSel) sortSel.value = appState.elementsSortMode || 'scaleNum';
-      countLbl.textContent = appState.elements.length;
 
-      if (appState.elements.length === 0) {
-        list.innerHTML = `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-3 text-center">Ainda não existem elementos. Preencha os campos acima ou importe um backup de elementos.</p>`;
+      const sortedElements = getSortedElements().filter((el) => admin || !isElementGuest(el));
+      countLbl.textContent = sortedElements.length;
+
+      if (sortedElements.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-3 text-center">${admin ? 'Ainda não existem elementos. Preencha os campos acima ou importe um backup de elementos.' : 'Não existem elementos registados.'}</p>`;
         return;
       }
 
-      const sortedElements = getSortedElements();
-
       list.innerHTML = sortedElements.map((el) => {
         const isPref = Number(appState.preferredElementId) === Number(el.id);
+        const lvlNum = Number(el.level || 2);
+        const lvlBadge = lvlNum === 1
+          ? '<span class="px-1.5 py-0.5 rounded font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">Nível 1 (Admin)</span>'
+          : (lvlNum === 3
+            ? '<span class="px-1.5 py-0.5 rounded font-bold bg-purple-500/20 text-purple-300 border border-purple-400/40">Nível 3 (Convidado)</span>'
+            : '<span class="px-1.5 py-0.5 rounded font-bold bg-slate-700 text-slate-200">Nível 2</span>');
+
         return `
-          <div class="bg-slate-800/80 border ${isPref ? 'border-amber-400/70' : 'border-slate-700'} rounded-xl p-3 flex items-center justify-between gap-2">
+          <div class="bg-slate-800/80 border ${isPref ? 'border-amber-400/70' : (lvlNum === 3 ? 'border-purple-500/40' : 'border-slate-700')} rounded-xl p-3 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-              <input type="checkbox" data-id="${el.id}" ${isPref ? 'checked' : ''} title="Elemento preferencial ao abrir a app" class="chk-pref-el w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" />
+              ${admin && lvlNum !== 3 ? `<input type="checkbox" data-id="${el.id}" ${isPref ? 'checked' : ''} title="Elemento preferencial ao abrir a app" class="chk-pref-el w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" />` : ''}
               <div class="min-w-0">
                 <div class="font-bold text-white text-xs sm:text-sm truncate flex items-center gap-1.5">
                   <span class="truncate">${el.name}</span>
                   ${isPref ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">Preferencial</span>' : ''}
+                  ${lvlNum === 3 ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/40 shrink-0">Convidado</span>' : ''}
                 </div>
                 <div class="text-[11px] text-slate-300 mt-0.5">
                   Categoria: <span class="text-slate-100 font-medium">${el.category || '—'}</span> •
                   Nr. Escala: <span class="text-emerald-300 font-bold">${el.scaleNum || '—'}</span>${el.scaleName ? ` • Nome Escala: <span class="text-amber-200 font-semibold">${el.scaleName}</span>` : ''} •
                   SRH: <span class="text-slate-100 font-medium">${el.srh || '—'}</span>
                 </div>
-                <div class="text-[10px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
-                  <span>Email: <strong class="text-sky-300">${el.email || 'Não definido'}</strong></span> •
-                  <span class="px-1.5 py-0.5 rounded font-bold ${Number(el.level) === 1 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-700 text-slate-200'}">Nível ${Number(el.level) === 1 ? '1 (Admin)' : '2'}</span> •
-                  <span>${el.password ? '🔑 Pass definida' : '🔓 1.ª entrada'}</span>
-                </div>
+                ${admin ? `
+                  <div class="text-[10px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
+                    <span>Email: <strong class="text-sky-300">${el.email || 'Não definido'}</strong></span> •
+                    ${lvlBadge} •
+                    <span>${el.password ? '🔑 Pass definida' : '🔓 1.ª entrada'}</span>
+                  </div>
+                ` : ''}
               </div>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" data-id="${el.id}" class="btn-edit-el px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Editar</button>
-              <button type="button" data-id="${el.id}" class="btn-del-el px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs font-bold">✕</button>
-            </div>
+            ${admin ? `
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-id="${el.id}" class="btn-edit-el px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Editar</button>
+                <button type="button" data-id="${el.id}" class="btn-del-el px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs font-bold">✕</button>
+              </div>
+            ` : ''}
           </div>
         `;
       }).join('');
@@ -3814,7 +3882,7 @@
           el.scaleName = scaleName;
           el.srh = srh;
           el.email = email;
-          el.level = Number(level) === 1 ? 1 : 2;
+          el.level = [1, 2, 3].includes(Number(level)) ? Number(level) : 2;
           el.password = password;
           savedId = Number(el.id);
         }
@@ -3828,7 +3896,7 @@
           scaleName,
           srh,
           email,
-          level: Number(level) === 1 ? 1 : 2,
+          level: [1, 2, 3].includes(Number(level)) ? Number(level) : 2,
           password
         };
         appState.elements.push(newEl);
@@ -3952,6 +4020,135 @@
       showToast(`${appState.elements.length} elemento(s) exportado(s)!`);
     }
 
+    function exportElementsListPDF() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('Biblioteca PDF a carregar. Tente novamente dentro de instantes.');
+        return;
+      }
+
+      const sortMode = appState.elementsSortMode || 'scaleNum';
+      const sortLabels = {
+        scaleNum: 'Nr. Escala (Ordem Numérica)',
+        alpha: 'Ordem Alfabética (Nome)',
+        category: 'Categoria (Hierarquia + Nr. Escala)'
+      };
+      const sortLabel = sortLabels[sortMode] || sortLabels.scaleNum;
+
+      // Listagem operacional exclui convidados (Nível 3)
+      const list = getSortedElements(sortMode).filter((el) => !isElementGuest(el));
+      if (list.length === 0) {
+        showToast('Não existem elementos para exportar em PDF.');
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageW = 210;
+      const pageH = 297;
+      const marginL = 12;
+      const marginR = 12;
+      const usableW = pageW - marginL - marginR;
+
+      const cols = [
+        { label: 'Nr. Escala', width: 22, align: 'center' },
+        { label: 'Nome Completo', width: 72, align: 'left' },
+        { label: 'Nome Escala', width: 32, align: 'left' },
+        { label: 'Categoria', width: 38, align: 'left' },
+        { label: 'SRH', width: 22, align: 'center' }
+      ];
+
+      const nowStr = new Date().toLocaleString('pt-PT');
+
+      const drawPageHeader = () => {
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(14);
+        doc.text('Listagem de Elementos — Turnos EP', pageW / 2, 15, { align: 'center' });
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(71, 85, 105);
+        doc.text(`Ordenação: ${sortLabel}   •   Total: ${list.length} elemento(s)`, pageW / 2, 21, { align: 'center' });
+        doc.setFontSize(8);
+        doc.text(`Emitido em: ${nowStr}`, pageW - marginR, 26, { align: 'right' });
+
+        // Cabeçalho da tabela
+        let cx = marginL;
+        const yHdr = 29;
+        const hHdr = 7.5;
+        doc.setFillColor(15, 23, 42);
+        doc.setDrawColor(15, 23, 42);
+        doc.rect(marginL, yHdr, usableW, hHdr, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        cols.forEach((c) => {
+          const tx = c.align === 'center' ? cx + c.width / 2 : cx + 2;
+          doc.text(c.label, tx, yHdr + 5, { align: c.align });
+          cx += c.width;
+        });
+        return yHdr + hHdr;
+      };
+
+      let curY = drawPageHeader();
+      const rowH = 6.8;
+
+      list.forEach((el, idx) => {
+        if (curY + rowH > pageH - 15) {
+          doc.addPage('a4', 'portrait');
+          curY = drawPageHeader();
+        }
+
+        if (idx % 2 === 1) {
+          doc.setFillColor(241, 245, 249);
+          doc.rect(marginL, curY, usableW, rowH, 'F');
+        }
+
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.2);
+        doc.rect(marginL, curY, usableW, rowH);
+
+        const rowVals = [
+          String(el.scaleNum || '—'),
+          String(el.name || '—'),
+          String(el.scaleName || '—'),
+          String(el.category || '—'),
+          String(el.srh || '—')
+        ];
+
+        doc.setTextColor(15, 23, 42);
+        doc.setFontSize(8.5);
+        let cx = marginL;
+        cols.forEach((c, ci) => {
+          doc.setFont('helvetica', ci === 0 ? 'bold' : 'normal');
+          const maxW = c.width - 3.5;
+          let txt = rowVals[ci];
+          while (txt.length > 3 && doc.getTextWidth(txt) > maxW) {
+            txt = txt.slice(0, -2) + '…';
+          }
+          const tx = c.align === 'center' ? cx + c.width / 2 : cx + 2;
+          doc.text(txt, tx, curY + 4.7, { align: c.align });
+          cx += c.width;
+        });
+
+        curY += rowH;
+      });
+
+      const totalPages = doc.internal.getNumberOfPages();
+      for (let p = 1; p <= totalPages; p++) {
+        doc.setPage(p);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text(`Página ${p} / ${totalPages}`, pageW / 2, pageH - 8, { align: 'center' });
+      }
+
+      const fileSuffix = sortMode === 'alpha' ? 'Alfabetica' : (sortMode === 'category' ? 'Categoria' : 'Numerica');
+      const fileName = `Listagem_Elementos_${fileSuffix}_${formatDateISO(new Date())}.pdf`;
+      doc.save(fileName);
+      showToast(`PDF gerado: ${fileName}`);
+    }
+
     function importElementsOnlyJSON(file) {
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -3977,7 +4174,7 @@
             const scaleName = String(rawEl?.scaleName || rawEl?.nomeEscala || '').trim();
             const srh = String(rawEl?.srh || '').trim();
             const email = String(rawEl?.email || '').trim().toLowerCase();
-            const level = Number(rawEl?.level) === 1 ? 1 : 2;
+            const level = [1, 2, 3].includes(Number(rawEl?.level)) ? Number(rawEl.level) : 2;
             const password = String(rawEl?.password || '').trim();
 
             const existing = appState.elements.find((cur) =>
@@ -4158,6 +4355,10 @@
     }
 
     function openScheduleModal() {
+      if (isGuest()) {
+        showToast('Modo só de leitura (Convidado — Nível 3).');
+        return;
+      }
       if (appState.elements.length === 0) {
         showToast('Adicione primeiro os elementos no menu Elementos.');
         openElementsModal();
@@ -4857,6 +5058,10 @@
     }
 
     function openSwapsModal() {
+      if (isGuest()) {
+        showToast('Modo só de leitura (Convidado — Nível 3).');
+        return;
+      }
       if (appState.elements.length < 2) {
         showToast('Registe pelo menos 2 elementos no menu Elementos para efetuar trocas.');
         openElementsModal();
@@ -6592,6 +6797,10 @@
     }
 
     function openBackupModal() {
+      if (!isAdmin()) {
+        showToast('Backup reservado ao Administrador (Nível 1).');
+        return;
+      }
       document.getElementById('backupModal').classList.remove('hidden');
     }
 
@@ -6950,9 +7159,10 @@
       document.getElementById('btnCancelEditElement').addEventListener('click', resetElementForm);
       document.getElementById('elementsSortSelect').addEventListener('change', (e) => {
         appState.elementsSortMode = e.target.value;
-        saveState();
+        saveState(false, true);
         renderElementsManagementList();
       });
+      document.getElementById('btnExportElementsPdf')?.addEventListener('click', exportElementsListPDF);
       document.getElementById('btnGoToScheduleFromElements').addEventListener('click', () => {
         closeElementsModal();
         openScheduleModal();
