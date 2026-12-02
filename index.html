@@ -253,6 +253,11 @@
         <button id="btnToggleChangePassword" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold text-xs border border-slate-700 transition">
           🔑 Alterar palavra-passe
         </button>
+
+        <button type="button" onclick="if(typeof openScriptSyncModal==='function')openScriptSyncModal();"
+          class="w-full py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-emerald-300 font-bold text-xs border border-emerald-500/30 transition flex items-center justify-center gap-1.5">
+          <span>☁️</span><span>Configurar Sync Drive (Script)</span>
+        </button>
       </form>
 
       <!-- Formulário de Alteração de Palavra-passe -->
@@ -2244,8 +2249,9 @@
               if (!hasOtherWork) {
                 items = [{
                   code: 'F',
-                  swapped: false,
-                  note: `Troca normal: ${name2} faz ${turnoEl1}`
+                  swapped: true,
+                  pending: rulePending,
+                  note: `${pendPrefix}Folga por troca: ${name2} faz ${turnoEl1}`
                 }];
               } else {
                 items = items.filter((it) => it.code !== 'F');
@@ -2688,23 +2694,36 @@
 
     /* ==================== MODAL CLIQUE PROLONGADO (ALTERAR / ADICIONAR TURNO) ==================== */
 
-    function isShiftAllowedForSwapRule(referenceShift, candidateShift) {
+    function isPreferredRequesterElement(el1Id) {
+      const prefId = appState.preferredElementId ? Number(appState.preferredElementId) : null;
+      return Boolean(prefId && el1Id && Number(el1Id) === prefId);
+    }
+
+    function isShiftAllowedForSwapRule(referenceShift, candidateShift, strictDestrocaForPreferred = false) {
       const ref = String(referenceShift || '').toUpperCase();
       const cand = String(candidateShift || '').toUpperCase();
 
       if (isAbsenceScheduleCode(ref) || isAbsenceScheduleCode(cand)) return false;
 
-      // Se o turno de referência for Folga (ou sem turno), qualquer turno de serviço ou Folga é compatível
+      if (strictDestrocaForPreferred) {
+        if (!WORK_SHIFT_CODES.includes(cand)) return false;
+        if (ref === 'T3') {
+          return cand === 'T1';
+        }
+        if (WORK_SHIFT_CODES.includes(ref)) {
+          return cand !== ref;
+        }
+        return true;
+      }
+
       if (!ref || ref === 'F') {
         return WORK_SHIFT_CODES.includes(cand) || cand === 'F';
       }
 
-      // Regra T3: só pode com Folga (F) ou T1
       if (ref === 'T3') {
         return cand === 'F' || cand === 'T1';
       }
 
-      // Regra T1, T2, T4: só pode com Folga (F) ou outro turno de {T1, T2, T4} (nunca o mesmo nem T3)
       if (WORK_SHIFT_CODES.includes(ref)) {
         if (cand === 'F') return true;
         if (cand === 'T3' || cand === ref) return false;
@@ -2714,7 +2733,7 @@
       return false;
     }
 
-    function getElementSwapShiftsOnDate(elementId, dateISO) {
+    function getElementSwapShiftsOnDate(elementId, dateISO, onlyWork = false) {
       if (!elementId || !dateISO) return [];
       const abs = getAbsenceScheduleOnDate(elementId, dateISO);
       if (abs && isAbsenceScheduleCode(abs.code)) return [];
@@ -2722,6 +2741,7 @@
       const items = getDayItemsForElement(elementId, dateISO);
       const work = items.filter((it) => WORK_SHIFT_CODES.includes(String(it.code || '').toUpperCase()));
       if (work.length > 0) return work;
+      if (onlyWork) return [];
 
       const folga = items.find((it) => String(it.code || '').toUpperCase() === 'F');
       if (folga) return [{ code: 'F', swapped: false, note: folga.note || '' }];
@@ -2737,7 +2757,7 @@
       const targetShifts = getElementSwapShiftsOnDate(targetElId, dateISO);
       if (targetShifts.length === 0) return false;
 
-      return targetShifts.every((s) => isShiftAllowedForSwapRule(shiftCode, s.code));
+      return targetShifts.every((s) => isShiftAllowedForSwapRule(shiftCode, s.code, false));
     }
 
     function getCompatibleDestrocaShifts(el1Id, el2Id, destrocaDate) {
@@ -2745,7 +2765,8 @@
       const absEl2 = getAbsenceScheduleOnDate(el2Id, destrocaDate);
       if (absEl2 && isAbsenceScheduleCode(absEl2.code)) return [];
 
-      const el2Shifts = getElementSwapShiftsOnDate(el2Id, destrocaDate);
+      const prefReq = isPreferredRequesterElement(el1Id);
+      const el2Shifts = getElementSwapShiftsOnDate(el2Id, destrocaDate, prefReq);
       if (el2Shifts.length === 0) return [];
 
       if (!el1Id) return el2Shifts;
@@ -2756,10 +2777,12 @@
       const el1ShiftsOnDestroca = getElementSwapShiftsOnDate(el1Id, destrocaDate);
       const el1WorkShifts = el1ShiftsOnDestroca.filter((s) => WORK_SHIFT_CODES.includes(s.code));
 
-      if (el1WorkShifts.length === 0) return el2Shifts;
+      if (el1WorkShifts.length === 0) {
+        return prefReq ? [] : el2Shifts;
+      }
 
       return el2Shifts.filter((s2) =>
-        el1WorkShifts.every((s1) => isShiftAllowedForSwapRule(s1.code, s2.code))
+        el1WorkShifts.every((s1) => isShiftAllowedForSwapRule(s1.code, s2.code, prefReq))
       );
     }
 
@@ -6735,6 +6758,12 @@
               cS2 === rS2
             ) {
               return `Troca bloqueada: já existe uma troca igual${pendNote} no dia ${formatDatePT(cStart)} (${cS1} / ${cS2}).`;
+            }
+
+            if (cStart === rStart && cEl1 === rEl1) {
+              const elObj = getElementById(cEl1);
+              const elNome = elObj ? formatElementShortLabel(elObj) : 'Elemento';
+              return `Troca bloqueada: ${elNome} já efetuou/pediu uma troca${pendNote} no dia ${formatDatePT(cStart)} e não pode repetir no mesmo dia.`;
             }
 
             if (cStart === rStart && (cEl1 === rEl1 || cEl1 === rEl2) && cS1 === rS1) {
