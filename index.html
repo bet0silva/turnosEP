@@ -801,7 +801,7 @@
   <div id="confirmDialog" class="fixed inset-0 bg-black/75 z-[70] hidden flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
       <h4 id="confirmTitle" class="font-extrabold text-base text-white">Confirmar Ação</h4>
-      <p id="confirmText" class="text-xs sm:text-sm text-slate-300 leading-relaxed"></p>
+      <p id="confirmText" class="text-xs sm:text-sm text-slate-300 leading-relaxed whitespace-pre-line"></p>
       <div class="flex gap-2 pt-1">
         <button id="btnConfirmCancel" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm">Cancelar</button>
         <button id="btnConfirmOk" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm">Confirmar</button>
@@ -3648,17 +3648,35 @@
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           const id = Number(btn.dataset.id);
-          if (typeof window.recordDeletedEntity === 'function') {
-            window.recordDeletedEntity('schedule', id);
-          }
-          appState.schedules = appState.schedules.filter((s) => Number(s.id) !== id);
-          if (document.getElementById('editScheduleId') && Number(document.getElementById('editScheduleId').value) === id) {
-            resetScheduleForm();
-          }
-          saveState();
-          renderAssignedSchedulesList();
-          renderActiveView();
-          showToast('Escala removida.');
+          const sch = appState.schedules.find((s) => Number(s.id) === id);
+          if (!sch) return;
+
+          const el = getElementById(sch.elementId);
+          const elLabel = el ? formatElementShortLabel(el) : 'Elemento';
+          const codeStr = String(sch.startCycleIndex).toUpperCase();
+          const isAbs = isAbsenceScheduleCode(codeStr);
+          const startLabel = cycleLabels[sch.startCycleIndex] || cycleLabels[0];
+
+          const confirmMsg =
+            `Tem a certeza que pretende eliminar esta Escala?\n\n` +
+            `• Elemento: ${elLabel}\n` +
+            `• Data Início: ${formatDatePT(sch.startDate)}\n` +
+            `• Data Fim: ${formatDatePT(sch.endDate)}\n` +
+            `• ${isAbs ? 'Período' : 'Turno Inicial'}: ${startLabel}`;
+
+          openConfirmDialog('Eliminar Escala', confirmMsg, () => {
+            if (typeof window.recordDeletedEntity === 'function') {
+              window.recordDeletedEntity('schedule', id);
+            }
+            appState.schedules = appState.schedules.filter((s) => Number(s.id) !== id);
+            if (document.getElementById('editScheduleId') && Number(document.getElementById('editScheduleId').value) === id) {
+              resetScheduleForm();
+            }
+            saveState();
+            renderAssignedSchedulesList();
+            renderActiveView();
+            showToast('Escala removida.');
+          });
         });
       });
     }
@@ -5078,15 +5096,60 @@
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           const id = Number(btn.dataset.id);
-          if (typeof window.recordDeletedEntity === 'function') {
-            window.recordDeletedEntity('swap', id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === id);
+          if (!rule) return;
+
+          let tipoLabel = '';
+          let elementosTexto = '';
+          let datasTexto = '';
+
+          if (rule.category === 'normal') {
+            const e1 = getElementById(rule.el1);
+            const e2 = getElementById(rule.el2);
+            const lbl1 = e1 ? formatElementShortLabel(e1) : 'Elemento 1';
+            const lbl2 = e2 ? formatElementShortLabel(e2) : 'Elemento 2';
+            const rawC2 = String(rule.shiftCode2 || rule.shiftCode || '');
+            const [, c2Src] = rawC2.includes('|')
+              ? rawC2.split('|')
+              : [rawC2, (rule.startDate === rule.endDate ? 'TROCA' : 'DESTROCA')];
+            const isSameDay = c2Src === 'TROCA' || rule.startDate === rule.endDate;
+            tipoLabel = isSameDay ? 'Troca Normal (6/7)' : 'Troca Normal';
+            elementosTexto = `${lbl1} ↔ ${lbl2}`;
+            datasTexto =
+              `• Data Início (Troca): ${formatDatePT(rule.startDate)}\n` +
+              `• Data Fim (Destroca): ${formatDatePT(rule.endDate)}`;
+          } else {
+            const eA = getElementById(rule.elA);
+            const eB = getElementById(rule.elB);
+            const eC = getElementById(rule.elC);
+            const lblA = eA ? formatElementShortLabel(eA) : 'A';
+            const lblB = eB ? formatElementShortLabel(eB) : 'B';
+            const lblC = eC ? formatElementShortLabel(eC) : 'C';
+            tipoLabel = rule.subType === '1_2'
+              ? 'Troca Certa 1/2'
+              : `Troca Certa 2/4 (${rule.elevador || '16-00'})`;
+            elementosTexto = `A: ${lblA}\n  B: ${lblB}\n  C: ${lblC}`;
+            datasTexto =
+              `• Data Início: ${formatDatePT(rule.startDate)}\n` +
+              `• Data Fim: ${formatDatePT(rule.endDate)}`;
           }
-          appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
-          saveState();
-          renderActiveSwapsList();
-          renderActiveView();
-          if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();
-          showToast('Troca removida.');
+
+          const confirmMsg =
+            `Tem a certeza que pretende eliminar esta Troca (${tipoLabel})?\n\n` +
+            `${datasTexto}\n` +
+            `• Elementos: ${elementosTexto}`;
+
+          openConfirmDialog('Eliminar Troca', confirmMsg, () => {
+            if (typeof window.recordDeletedEntity === 'function') {
+              window.recordDeletedEntity('swap', id);
+            }
+            appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
+            saveState();
+            renderActiveSwapsList();
+            renderActiveView();
+            if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();
+            showToast('Troca removida.');
+          });
         });
       });
     }
