@@ -2910,6 +2910,35 @@
 
     /* ==================== MODAL CLIQUE PROLONGADO (ALTERAR / ADICIONAR TURNO) ==================== */
 
+    function canShiftsAccumulate(codeA, codeB) {
+      const a = String(codeA || '').toUpperCase();
+      const b = String(codeB || '').toUpperCase();
+      if (!a || !b) return true;
+      if (a === b) return false;
+      if (a === 'T3' || b === 'T3') {
+        return (a === 'T3' && b === 'T1') || (b === 'T3' && a === 'T1');
+      }
+      return true;
+    }
+
+    function getCompatibleDestrocaShifts(el1Id, el2Id, destrocaDate) {
+      const el2Shifts = getWorkShiftsForElementOnDate(el2Id, destrocaDate);
+      if (el2Shifts.length === 0) return [];
+      const el1ShiftsOnDestroca = getWorkShiftsForElementOnDate(el1Id, destrocaDate);
+      if (el1ShiftsOnDestroca.length === 0) return el2Shifts;
+
+      return el2Shifts.filter((s2) =>
+        el1ShiftsOnDestroca.every((s1) => canShiftsAccumulate(s1.code, s2.code))
+      );
+    }
+
+    function canElementAssumeShiftOnDate(targetElId, shiftCode, dateISO) {
+      if (!shiftCode || !dateISO) return true;
+      const existingWorkShifts = getWorkShiftsForElementOnDate(targetElId, dateISO);
+      if (existingWorkShifts.length === 0) return true;
+      return existingWorkShifts.every((s) => canShiftsAccumulate(shiftCode, s.code));
+    }
+
     function openQuickShiftEditModal(dateISO) {
       if (isGuest()) {
         showToast('Modo só de leitura (Convidado — Nível 3).');
@@ -2925,15 +2954,20 @@
       const wdName = WEEKDAY_SHORT[(dObj.getDay() + 6) % 7];
       const holidayName = getHolidayName(dateISO);
       document.getElementById('quickEditTitle').textContent = `${wdName}, ${formatDatePT(dateISO)}${holidayName ? ` • 🎉 ${holidayName}` : ''}`;
-      document.getElementById('quickEditSubtitle').textContent = 'Toque num turno ativo para o retirar ou noutro turno para acrescentar';
+      document.getElementById('quickEditSubtitle').textContent = 'Toque num turno ativo para o retirar, noutro para acrescentar ou faça uma Troca Normal';
 
       const body = document.getElementById('quickEditBody');
-      const targetElId = (!isAdmin() && getCurrentUserId()) ? getCurrentUserId() : Number(appState.selectedElement || appState.elements[0].id);
+      const targetElId = (!isAdmin() && getCurrentUserId())
+        ? getCurrentUserId()
+        : Number(appState.preferredElementId || appState.selectedElement || appState.elements[0].id);
 
       const renderForm = (elId) => {
         const currentItems = getDayItemsForElement(elId, dateISO);
         const manualKey = `${dateISO}|${elId}`;
         const hasManual = Boolean(appState.manualOverrides && appState.manualOverrides[manualKey]);
+        const reqElObj = getElementById(elId);
+        const reqElLabel = reqElObj ? formatElementShortLabel(reqElObj) : 'Elemento';
+        const el1WorkShiftsToday = getWorkShiftsForElementOnDate(elId, dateISO);
 
         const elOptions = getAllOrderedElements().map((el) =>
           `<option value="${el.id}" ${Number(el.id) === Number(elId) ? 'selected' : ''}>${formatElementShortLabel(el)}</option>`
@@ -2956,15 +2990,12 @@
           `;
         }).join('');
 
-        const addShiftButtons = allKeys.map((code) => {
-          const cfg = getShiftConfig(code);
-          return `
-            <button type="button" data-code="${code}" class="btn-add-extra-shift py-2 px-2 rounded-xl font-extrabold text-xs shadow active:scale-95 transition border border-white/15"
-              style="background-color:${cfg.bg};color:${cfg.text};">
-              + ${cfg.code}
-            </button>
-          `;
-        }).join('');
+        const el1ShiftOptions = el1WorkShiftsToday.length === 0
+          ? `<option value="">Sem turno de serviço nesta data</option>`
+          : el1WorkShiftsToday.map((it) => {
+              const cfg = getShiftConfig(it.code);
+              return `<option value="${it.code}">${cfg.code}${cfg.hours ? ` — ${cfg.hours}` : ''}</option>`;
+            }).join('');
 
         body.innerHTML = `
           <div>
@@ -2983,27 +3014,72 @@
 
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
-              <label class="block text-[11px] font-bold text-sky-300 uppercase tracking-wider">1. Alterar Turnos (Ativar / Retirar)</label>
+              <label class="block text-[11px] font-bold text-sky-300 uppercase tracking-wider">Acrescentar/alterar turnos/eventos/ações</label>
               <span class="text-[10px] text-slate-400">✓ = já está no dia</span>
             </div>
             <div class="grid grid-cols-6 gap-1.5">
               ${toggleShiftButtons}
             </div>
-            <p class="text-[11px] text-slate-400">Clicar num turno marcado (<span class="text-amber-300 font-bold">✓</span>) retira-o sem apagar os restantes; clicar noutro acrescenta-o.</p>
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="block text-[11px] font-bold text-amber-300 uppercase tracking-wider">2. Acrescentar Turno (Mesmo Repetido)</label>
-            <div class="grid grid-cols-6 gap-1.5">
-              ${addShiftButtons}
-            </div>
+            <p class="text-[11px] text-slate-400">Clicar num turno marcado (<span class="text-amber-300 font-bold">✓</span>) retira-o; clicar noutro acrescenta-o.</p>
           </div>
 
           ${hasManual ? `
-            <button id="btnResetManualDay" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-600">
+            <button id="btnResetManualDay" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-600">
               Repor Turno Original da Escala / Trocas
             </button>
           ` : ''}
+
+          <!-- TROCA NORMAL RÁPIDA -->
+          <div class="bg-slate-800/80 border border-amber-500/40 rounded-2xl p-3 space-y-2.5">
+            <h4 class="font-bold text-amber-300 text-xs uppercase tracking-wider">🔄 Troca Normal</h4>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Data da Troca</label>
+                <input id="quickSwapStartDate" type="date" value="${dateISO}" readonly
+                  class="w-full bg-slate-900/70 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-300" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Data da Destroca</label>
+                <input id="quickSwapEndDate" type="date"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-400" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento que pede</label>
+                <input type="text" value="${reqElLabel.replace(/"/g, '&quot;')}" readonly
+                  class="w-full bg-slate-900/70 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-amber-200" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Turno na Data da Troca</label>
+                <select id="quickSwapShift1" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100">
+                  ${el1ShiftOptions}
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento da Destroca</label>
+                <select id="quickSwapEl2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100">
+                  <option value="">-- Selecione a Data da Destroca --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Turno da Destroca</label>
+                <select id="quickSwapShift2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100">
+                  <option value="">-- Selecione o Turno --</option>
+                </select>
+              </div>
+            </div>
+
+            <button id="btnQuickApplyNormalSwap" type="button" disabled
+              class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold text-xs transition shadow">
+              Aplicar Troca Normal
+            </button>
+          </div>
         `;
 
         document.getElementById('quickEditElSelect').addEventListener('change', (e) => {
@@ -3051,35 +3127,6 @@
           });
         });
 
-        body.querySelectorAll('.btn-add-extra-shift').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            if (!isAdmin() && Number(elId) !== getCurrentUserId()) {
-              showToast('Só pode acrescentar turnos a si próprio.');
-              return;
-            }
-            const code = btn.dataset.code;
-            const existing = getDayItemsForElement(elId, dateISO).map((it) => ({
-              code: it.code,
-              swapped: Boolean(it.swapped),
-              note: it.note || '',
-              isManual: true
-            }));
-            const filtered = code === 'F' ? existing : existing.filter((it) => it.code !== 'F');
-            filtered.push({
-              code,
-              swapped: true,
-              note: 'Turno adicional no dia',
-              isManual: true
-            });
-            const prevSnap = snapshotCalendarDiffState(appState);
-            appState.manualOverrides[manualKey] = filtered;
-            saveState();
-            applyCalendarUpdateAfterDiff(prevSnap);
-            renderForm(elId);
-            showToast(`Turno ${getShiftConfig(code).code} acrescentado ao dia ${formatDatePT(dateISO)}.`);
-          });
-        });
-
         const resetBtn = document.getElementById('btnResetManualDay');
         if (resetBtn) {
           resetBtn.addEventListener('click', () => {
@@ -3095,6 +3142,157 @@
             showToast('Turno original reposto.');
           });
         }
+
+        const endDateInp = document.getElementById('quickSwapEndDate');
+        const shift1Sel = document.getElementById('quickSwapShift1');
+        const el2Sel = document.getElementById('quickSwapEl2');
+        const shift2Sel = document.getElementById('quickSwapShift2');
+        const btnApplyQuickSwap = document.getElementById('btnQuickApplyNormalSwap');
+
+        const updateQuickSwapBtnState = () => {
+          btnApplyQuickSwap.disabled = !(
+            dateISO &&
+            endDateInp.value &&
+            shift1Sel.value &&
+            el2Sel.value &&
+            shift2Sel.value
+          );
+        };
+
+        const populateQuickShift2 = () => {
+          const destrocaDate = endDateInp.value;
+          const el2Id = Number(el2Sel.value);
+          if (!destrocaDate || !el2Id) {
+            shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
+            updateQuickSwapBtnState();
+            return;
+          }
+          const compatibleShifts = getCompatibleDestrocaShifts(elId, el2Id, destrocaDate);
+          if (compatibleShifts.length === 0) {
+            shift2Sel.innerHTML = `<option value="">Sem turno compatível nesta data</option>`;
+            updateQuickSwapBtnState();
+            return;
+          }
+          const isSameDay = destrocaDate === dateISO;
+          shift2Sel.innerHTML = (compatibleShifts.length > 1 ? `<option value="">-- Selecione o Turno --</option>` : '') +
+            compatibleShifts.map((it) => {
+              const cfg = getShiftConfig(it.code);
+              return `<option value="${it.code}|${isSameDay ? 'TROCA' : 'DESTROCA'}">${cfg.code}${cfg.hours ? ` — ${cfg.hours}` : ''}</option>`;
+            }).join('');
+          updateQuickSwapBtnState();
+        };
+
+        const refreshQuickEligibleEl2 = () => {
+          const destrocaDate = endDateInp.value;
+          const shift1Code = shift1Sel.value;
+          const prevEl2 = el2Sel.value;
+
+          if (!destrocaDate) {
+            el2Sel.innerHTML = `<option value="">-- Selecione a Data da Destroca --</option>`;
+            shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
+            updateQuickSwapBtnState();
+            return;
+          }
+
+          const isSameDay = destrocaDate === dateISO;
+          const eligibleEl2 = getAllOrderedElements().filter((el) => {
+            if (Number(el.id) === Number(elId)) return false;
+            if (getCompatibleDestrocaShifts(elId, el.id, destrocaDate).length === 0) return false;
+            if (!isSameDay && shift1Code && !canElementAssumeShiftOnDate(el.id, shift1Code, dateISO)) {
+              return false;
+            }
+            return true;
+          });
+
+          if (eligibleEl2.length === 0) {
+            el2Sel.innerHTML = `<option value="">Sem elementos compatíveis nesta data</option>`;
+            shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
+          } else {
+            el2Sel.innerHTML = `<option value="">-- Selecione o Elemento --</option>` +
+              eligibleEl2.map((el) => `<option value="${el.id}">${formatElementShortLabel(el)}</option>`).join('');
+            if (prevEl2 && eligibleEl2.some((el) => String(el.id) === prevEl2)) {
+              el2Sel.value = prevEl2;
+              populateQuickShift2();
+            } else {
+              shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
+            }
+          }
+          updateQuickSwapBtnState();
+        };
+
+        endDateInp.addEventListener('change', refreshQuickEligibleEl2);
+        shift1Sel.addEventListener('change', refreshQuickEligibleEl2);
+        el2Sel.addEventListener('change', populateQuickShift2);
+        shift2Sel.addEventListener('change', updateQuickSwapBtnState);
+
+        btnApplyQuickSwap.addEventListener('click', () => {
+          const startDate = dateISO;
+          const endDate = endDateInp.value;
+          const el2 = Number(el2Sel.value);
+          const shiftCode1 = shift1Sel.value;
+          const shiftCode2 = shift2Sel.value;
+
+          if (!startDate || !endDate || !el2 || !shiftCode1 || !shiftCode2) return;
+
+          const absenceConflicts = [];
+          const checkDates = startDate === endDate
+            ? [{ date: startDate, label: `Data da Troca (${formatDatePT(startDate)})` }]
+            : [
+                { date: startDate, label: `Data da Troca (${formatDatePT(startDate)})` },
+                { date: endDate, label: `Data da Destroca (${formatDatePT(endDate)})` }
+              ];
+
+          for (const checkElId of [elId, el2]) {
+            const elObj = getElementById(checkElId);
+            const elName = elObj ? formatElementShortLabel(elObj) : 'Elemento';
+            for (const item of checkDates) {
+              const abs = getAbsenceScheduleOnDate(checkElId, item.date);
+              if (abs) {
+                absenceConflicts.push({
+                  elementName: elName,
+                  code: abs.code,
+                  startDate: abs.startDate,
+                  endDate: abs.endDate,
+                  context: item.label
+                });
+              }
+            }
+          }
+
+          if (absenceConflicts.length > 0) {
+            showSwapAbsenceConflictDialog(absenceConflicts);
+            return;
+          }
+
+          const normApprovals = {};
+          [elId, el2].forEach((pid) => {
+            normApprovals[pid] = isAdmin() || Number(pid) === getCurrentUserId();
+          });
+          const normStatus = isAdmin() ? 'approved' : 'pending';
+
+          appState.swapRules.push({
+            id: Date.now() + Math.floor(Math.random() * 1000),
+            category: 'normal',
+            startDate,
+            endDate,
+            el1: elId,
+            el2,
+            shiftCode1,
+            shiftCode2,
+            shiftCode: shiftCode1,
+            status: normStatus,
+            requestedBy: getCurrentUserId(),
+            approvals: normApprovals
+          });
+
+          saveState();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          closeQuickShiftEditModal();
+          showToast(normStatus === 'pending'
+            ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento.'
+            : 'Troca Normal aplicada no calendário!');
+        });
       };
 
       renderForm(targetElId);
@@ -3963,7 +4161,13 @@
       document.getElementById('elInputGuestPreferredWrap')?.classList.toggle('hidden', !isLvl3);
       document.getElementById('elInputObservationsWrap')?.classList.toggle('hidden', !isLvl3);
 
-      ['elInputNameWrap', 'elInputCategoryWrap', 'elInputScaleNumWrap', 'elInputScaleNameWrap', 'elInputSRHWrap'].forEach((id) => {
+      const nameWrap = document.getElementById('elInputNameWrap');
+      if (nameWrap) {
+        nameWrap.classList.remove('hidden');
+        nameWrap.classList.toggle('sm:col-span-2', isLvl3);
+      }
+
+      ['elInputCategoryWrap', 'elInputScaleNumWrap', 'elInputScaleNameWrap', 'elInputSRHWrap'].forEach((id) => {
         document.getElementById(id)?.classList.toggle('hidden', isLvl3);
       });
 
@@ -4028,9 +4232,7 @@
       if (modalScrollBody) {
         modalScrollBody.scrollTo({ top: 0, behavior: 'smooth' });
       }
-      const focusTarget = Number(el.level) === 3
-        ? document.getElementById('elInputEmail')
-        : document.getElementById('elInputName');
+      const focusTarget = document.getElementById('elInputName');
       if (focusTarget) {
         setTimeout(() => {
           focusTarget.focus();
@@ -4271,28 +4473,78 @@
         btn.addEventListener('click', () => {
           const el = getElementById(btn.dataset.id);
           if (!el) return;
+          const delId = Number(el.id);
+
           openConfirmDialog(
             'Remover Elemento',
-            `Deseja remover "${el.name}" e as respetivas escalas atribuídas?`,
+            `Deseja remover "${el.name}"?\n\nSerão apagados automaticamente todos os dados deste elemento (Escalas, Trocas Normais/Certas, Turnos avulsos e Notas) e revertidas nos restantes elementos todas as trocas em que participava.`,
             () => {
-              appState.elements = appState.elements.filter((item) => Number(item.id) !== Number(el.id));
+              // 1. Remover o elemento e limpar referências em Convidados (Nível 3)
+              appState.elements = appState.elements.filter((item) => Number(item.id) !== delId);
+              appState.elements.forEach((item) => {
+                if (Number(item.guestPreferredElementId) === delId) {
+                  item.guestPreferredElementId = null;
+                }
+              });
+
+              // 2. Apagar todas as Escalas do elemento
               appState.schedules.forEach((s) => {
-                if (Number(s.elementId) === Number(el.id) && typeof window.recordDeletedEntity === 'function') {
+                if (Number(s.elementId) === delId && typeof window.recordDeletedEntity === 'function') {
                   window.recordDeletedEntity('schedule', s.id);
                 }
               });
-              appState.schedules = appState.schedules.filter((s) => Number(s.elementId) !== Number(el.id));
-              if (Number(appState.preferredElementId) === Number(el.id)) {
+              appState.schedules = appState.schedules.filter((s) => Number(s.elementId) !== delId);
+
+              // 3. Apagar todas as Trocas (Normais e Certas) onde participe — reverte automaticamente os outros elementos
+              appState.swapRules.forEach((r) => {
+                const participants = getSwapParticipants(r);
+                if ((participants.includes(delId) || Number(r.requestedBy) === delId) && typeof window.recordDeletedEntity === 'function') {
+                  window.recordDeletedEntity('swap', r.id);
+                }
+              });
+              appState.swapRules = appState.swapRules.filter((r) => {
+                const participants = getSwapParticipants(r);
+                return !participants.includes(delId) && Number(r.requestedBy) !== delId;
+              });
+
+              // 4. Apagar Turnos avulsos (manualOverrides: "YYYY-MM-DD|elementId")
+              if (appState.manualOverrides && typeof appState.manualOverrides === 'object') {
+                Object.keys(appState.manualOverrides).forEach((key) => {
+                  const parts = key.split('|');
+                  if (Number(parts[1]) === delId) {
+                    delete appState.manualOverrides[key];
+                  }
+                });
+              }
+
+              // 5. Apagar Notas / Observações do elemento (criadas por ele ou associadas a ele)
+              if (appState.notes && typeof appState.notes === 'object') {
+                const userPrefix = `u${delId}|`;
+                Object.keys(appState.notes).forEach((key) => {
+                  const parts = key.split('|');
+                  const isOwnPrefix = key.startsWith(userPrefix);
+                  const targetElId = parts[0].startsWith('u') ? Number(parts[2]) : Number(parts[1]);
+                  if (isOwnPrefix || targetElId === delId) {
+                    delete appState.notes[key];
+                  }
+                });
+              }
+
+              // 6. Atualizar seleção atual e interface
+              if (Number(appState.preferredElementId) === delId) {
                 appState.preferredElementId = null;
               }
-              if (Number(appState.selectedElement) === Number(el.id)) {
-                appState.selectedElement = appState.elements[0] ? appState.elements[0].id : null;
+              if (Number(appState.selectedElement) === delId) {
+                const remaining = getHeaderOrderedElements();
+                appState.selectedElement = remaining[0] ? remaining[0].id : null;
               }
+
               saveState();
+              updateNotificationsBadge(false);
               syncControlsUI();
               renderElementsManagementList();
               renderActiveView();
-              showToast('Elemento removido.');
+              showToast('Elemento e respetivos dados removidos; trocas revertidas.');
             }
           );
         });
@@ -4306,7 +4558,7 @@
       const finalScaleNum = cleanLevel === 3 ? '' : scaleNum;
       const finalScaleName = cleanLevel === 3 ? '' : scaleName;
       const finalSRH = cleanLevel === 3 ? '' : srh;
-      const finalName = cleanLevel === 3 ? (observations || email || 'Convidado') : name;
+      const finalName = name;
 
       if (editId) {
         const el = getElementById(editId);
@@ -4363,13 +4615,12 @@
       const guestPreferredElementId = isLvl3 ? (Number(document.getElementById('elInputGuestPreferred')?.value) || null) : null;
       const password = (document.getElementById('elInputPassword')?.value || '').trim();
 
-      if (isLvl3) {
-        if (!email) {
-          showToast('Introduza o Email / Utilizador do Convidado.');
-          return;
-        }
-      } else if (!name) {
-        showToast('Introduza o Nome do elemento.');
+      if (!name) {
+        showToast(isLvl3 ? 'Introduza o Nome do Convidado.' : 'Introduza o Nome do elemento.');
+        return;
+      }
+      if (isLvl3 && !email) {
+        showToast('Introduza o Email / Utilizador do Convidado.');
         return;
       }
 
@@ -5398,6 +5649,7 @@
     function updateNormalEl2ShiftsDropdown(preferredCode = '') {
       const dataTroca = document.getElementById('swapStartDate').value;
       const dataDestroca = document.getElementById('swapEndDate').value;
+      const el1Id = Number(document.getElementById('normalEl1').value);
       const el2Id = Number(document.getElementById('normalEl2').value);
       const shift2Sel = document.getElementById('normalShiftCode2');
       if (!dataDestroca || !el2Id) {
@@ -5407,7 +5659,9 @@
       }
 
       const isSameDay = dataTroca && dataDestroca === dataTroca;
-      const shiftsDestroca = getWorkShiftsForElementOnDate(el2Id, dataDestroca);
+      const shiftsDestroca = el1Id
+        ? getCompatibleDestrocaShifts(el1Id, el2Id, dataDestroca)
+        : getWorkShiftsForElementOnDate(el2Id, dataDestroca);
 
       const options = shiftsDestroca.map((it) => {
         const cfg = getShiftConfig(it.code);
@@ -5419,7 +5673,7 @@
       });
 
       if (options.length === 0) {
-        shift2Sel.innerHTML = `<option value="">Sem turno na Data da Destroca</option>`;
+        shift2Sel.innerHTML = `<option value="">Sem turno compatível na Data da Destroca</option>`;
         updateSwapButtonsDisabledState();
         return;
       }
@@ -5438,9 +5692,49 @@
       updateSwapButtonsDisabledState();
     }
 
-    function refreshNormalSwapSelectors() {
+    function refreshNormalEl2Dropdown(prevEl2 = '', prevShift2 = '') {
       const dataTroca = document.getElementById('swapStartDate').value;
       const dataDestroca = document.getElementById('swapEndDate').value;
+      const el1Id = Number(document.getElementById('normalEl1').value);
+      const shift1Code = document.getElementById('normalShiftCode1').value;
+      const el2Sel = document.getElementById('normalEl2');
+      const shift2Sel = document.getElementById('normalShiftCode2');
+
+      if (!dataDestroca) {
+        el2Sel.innerHTML = `<option value="">-- Selecione a Data da Destroca --</option>`;
+        shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
+        updateSwapButtonsDisabledState();
+        return;
+      }
+
+      const isSameDay = Boolean(dataTroca && dataDestroca === dataTroca);
+      const eligibleEl2 = getAllOrderedElements().filter((el) => {
+        if (el1Id && Number(el.id) === el1Id) return false;
+        const compatShifts = el1Id
+          ? getCompatibleDestrocaShifts(el1Id, el.id, dataDestroca)
+          : getWorkShiftsForElementOnDate(el.id, dataDestroca);
+        if (compatShifts.length === 0) return false;
+        if (!isSameDay && dataTroca && shift1Code && !canElementAssumeShiftOnDate(el.id, shift1Code, dataTroca)) {
+          return false;
+        }
+        return true;
+      });
+
+      if (eligibleEl2.length === 0) {
+        el2Sel.innerHTML = `<option value="">Sem elementos compatíveis na Data da Destroca</option>`;
+        shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
+      } else {
+        el2Sel.innerHTML = `<option value="">-- Selecione o Elemento 2 --</option>` + eligibleEl2.map((el) =>
+          `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
+        ).join('');
+        el2Sel.value = eligibleEl2.some((el) => String(el.id) === String(prevEl2)) ? String(prevEl2) : '';
+        updateNormalEl2ShiftsDropdown(el2Sel.value ? prevShift2 : '');
+      }
+      updateSwapButtonsDisabledState();
+    }
+
+    function refreshNormalSwapSelectors() {
+      const dataTroca = document.getElementById('swapStartDate').value;
       const el1Sel = document.getElementById('normalEl1');
       const shift1Sel = document.getElementById('normalShiftCode1');
       const el2Sel = document.getElementById('normalEl2');
@@ -5468,23 +5762,7 @@
         }
       }
 
-      if (!dataDestroca) {
-        el2Sel.innerHTML = `<option value="">-- Selecione a Data da Destroca --</option>`;
-        shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
-      } else {
-        const eligibleEl2 = getAllOrderedElements().filter((el) => getWorkShiftsForElementOnDate(el.id, dataDestroca).length > 0);
-        if (eligibleEl2.length === 0) {
-          el2Sel.innerHTML = `<option value="">Sem elementos com turno na Data da Destroca</option>`;
-          shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
-        } else {
-          el2Sel.innerHTML = `<option value="">-- Selecione o Elemento 2 --</option>` + eligibleEl2.map((el) =>
-            `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
-          ).join('');
-          el2Sel.value = eligibleEl2.some((el) => String(el.id) === prevEl2) ? prevEl2 : '';
-          updateNormalEl2ShiftsDropdown(prevShift2);
-        }
-      }
-
+      refreshNormalEl2Dropdown(prevEl2, prevShift2);
       updateSwapButtonsDisabledState();
     }
 
@@ -7867,9 +8145,17 @@
       });
       document.getElementById('normalEl1').addEventListener('change', () => {
         updateNormalEl1ShiftsDropdown('');
+        refreshNormalEl2Dropdown(
+          document.getElementById('normalEl2').value,
+          document.getElementById('normalShiftCode2').value
+        );
         updateSwapButtonsDisabledState();
       });
       document.getElementById('normalShiftCode1').addEventListener('change', () => {
+        refreshNormalEl2Dropdown(
+          document.getElementById('normalEl2').value,
+          document.getElementById('normalShiftCode2').value
+        );
         updateSwapButtonsDisabledState();
       });
       document.getElementById('normalEl2').addEventListener('change', () => {
