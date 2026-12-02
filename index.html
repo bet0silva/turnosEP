@@ -181,7 +181,6 @@
       color: #0f172a !important;
     }
   </style>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="bg-slate-950 text-slate-100 flex flex-col h-[100dvh] overflow-hidden select-none">
 
@@ -287,7 +286,7 @@
       <hr class="border-slate-800 my-2" />
       <button id="btnOpenScriptSync" data-nav="script-sync" type="button" onclick="if(typeof openScriptSyncModal==='function')openScriptSyncModal();" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-emerald-200">
         <span class="flex items-center gap-3"><span>☁️</span><span>Sync Drive (Script)</span></span>
-        <span id="appsScriptBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Configurar</span>
+        <span id="appsScriptBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Por configurar</span>
       </button>
       <button data-nav="backup" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-sky-200">
         <span>💾</span><span>Backup</span>
@@ -306,59 +305,24 @@
     <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
         <div>
-          <h3 class="font-extrabold text-base text-white">Menu Backup & Google Drive</h3>
-          <p class="text-xs text-slate-300">Sincronização na nuvem, cópias locais ou limpeza</p>
+          <h3 class="font-extrabold text-base text-white">Menu Backup</h3>
+          <p class="text-xs text-slate-300">Cópias manuais (.json), partilha para o Drive ou limpeza</p>
         </div>
         <button id="btnCloseBackupModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-200 hover:text-white">✕</button>
       </div>
       <div class="p-4 overflow-y-auto space-y-3 text-sm">
-        <!-- Secção Google Drive Sync -->
-        <div class="bg-slate-800/80 border border-sky-500/40 rounded-2xl p-3.5 space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="text-base">☁️</span>
-              <div>
-                <h4 class="font-extrabold text-sky-300 text-xs uppercase tracking-wider">Sincronização Google Drive</h4>
-                <p id="driveSyncStatusText" class="text-[11px] text-slate-300">Desligado</p>
-              </div>
-            </div>
-            <span id="driveSyncBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">Offline</span>
-          </div>
-
-          <div>
-            <label for="driveClientIdInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Google OAuth Client ID (Aplicação Web)</label>
-            <div class="flex gap-1.5">
-              <input id="driveClientIdInput" type="text" placeholder="Ex.: 123456789-xxxx.apps.googleusercontent.com"
-                class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
-              <button id="btnSaveDriveClientId" type="button" class="px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white shrink-0">
-                Guardar ID
-              </button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 gap-2">
-            <button id="btnDriveConnect" type="button" class="w-full py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs shadow transition flex items-center justify-center gap-2">
-              <span>🔐</span><span id="btnDriveConnectLabel">Ligar / Autenticar Google Drive</span>
-            </button>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2">
-            <button id="btnDriveUploadNow" type="button" class="py-2 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow transition flex items-center justify-center gap-1.5">
-              <span>⬆️</span><span>Guardar no Drive</span>
-            </button>
-            <button id="btnDriveDownloadNow" type="button" class="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition flex items-center justify-center gap-1.5">
-              <span>⬇️</span><span>Ler do Drive</span>
-            </button>
-          </div>
-
-          <label class="flex items-center gap-2.5 bg-slate-900/80 border border-slate-700/80 rounded-xl px-3 py-2 cursor-pointer select-none">
-            <input id="chkDriveAutoSync" type="checkbox" class="w-4 h-4 rounded accent-sky-400 cursor-pointer" />
+        <!-- Secção Backup para Google Drive Pessoal (Partilha Nativa) -->
+        <div class="bg-slate-800/80 border border-sky-500/40 rounded-2xl p-3.5 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="text-base">☁️</span>
             <div>
-              <div class="text-xs font-bold text-sky-200">Sincronização automática</div>
-              <div class="text-[10px] text-slate-400">Grava no Drive automaticamente sempre que alterar escalas, trocas ou notas.</div>
+              <h4 class="font-extrabold text-sky-300 text-xs uppercase tracking-wider">Backup para o Drive Pessoal</h4>
+              <p class="text-[11px] text-slate-300">Partilhe o ficheiro .json diretamente para o seu Google Drive (ou WhatsApp, Gmail, Ficheiros)</p>
             </div>
-          </label>
-          <p id="driveLastSyncInfo" class="text-[10px] text-slate-400 text-right"></p>
+          </div>
+          <button id="btnBackupShareDrive" type="button" class="w-full py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs shadow transition flex items-center justify-center gap-2">
+            <span>📤</span><span>Partilhar / Guardar no Drive (.json)</span>
+          </button>
         </div>
 
         <!-- Secção Backup Local (.json) -->
@@ -1037,9 +1001,6 @@
       if (!skipCloudSync && !navOnly) {
         if (typeof scheduleAppsScriptAutoSync === 'function') {
           scheduleAppsScriptAutoSync();
-        }
-        if (typeof scheduleDriveAutoUpload === 'function') {
-          scheduleDriveAutoUpload();
         }
       }
     }
@@ -5721,6 +5682,30 @@
       showToast('Backup completo exportado com sucesso!');
     }
 
+    async function shareBackupToDriveJSON() {
+      const fileName = `backup_completo_turnos_ep_${formatDateISO(new Date())}.json`;
+      const dataStr = JSON.stringify(appState, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const file = new File([blob], fileName, { type: 'application/json' });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            title: 'Backup Turnos EP',
+            text: `Cópia de segurança completa (${fileName})`,
+            files: [file]
+          });
+          showToast('Backup partilhado com sucesso!');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      exportBackupJSON();
+      showToast('Backup transferido! Use o menu de partilha do dispositivo para o guardar no seu Google Drive.');
+    }
+
     function importBackupJSON(file) {
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -5872,7 +5857,6 @@
     }
 
     function openBackupModal() {
-      updateDriveSyncUI();
       document.getElementById('backupModal').classList.remove('hidden');
     }
 
@@ -5900,347 +5884,6 @@
       document.getElementById('confirmDialog').classList.add('hidden');
       confirmCallback = null;
     }
-
-    /* ==================== INTEGRAÇÃO GOOGLE DRIVE API v3 ==================== */
-
-    const DRIVE_CONFIG_KEY = 'turnos_ep_drive_cfg_v1';
-    const DRIVE_SYNC_FILENAME = 'turnos_ep_sync.json';
-    const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file';
-
-    let driveSyncConfig = loadDriveSyncConfig();
-    let driveTokenClient = null;
-    let driveAccessToken = null;
-    let driveTokenExpiresAt = 0;
-    let driveCachedFileId = null;
-    let driveAutoSyncTimer = null;
-    let driveHasPendingChanges = false;
-    let drivePendingAction = null; // 'upload' | 'download' | 'connect' | null
-    let isDriveSyncing = false;
-
-    function loadDriveSyncConfig() {
-      try {
-        const raw = localStorage.getItem(DRIVE_CONFIG_KEY);
-        if (!raw) return { clientId: '', autoSync: true, lastSyncAt: '' };
-        const parsed = JSON.parse(raw);
-        return {
-          clientId: String(parsed.clientId || '').trim(),
-          autoSync: parsed.autoSync !== undefined ? Boolean(parsed.autoSync) : true,
-          lastSyncAt: String(parsed.lastSyncAt || '')
-        };
-      } catch (e) {
-        return { clientId: '', autoSync: true, lastSyncAt: '' };
-      }
-    }
-
-    function saveDriveSyncConfig() {
-      try {
-        localStorage.setItem(DRIVE_CONFIG_KEY, JSON.stringify(driveSyncConfig));
-      } catch (e) {}
-    }
-
-    function isDriveTokenValid() {
-      return Boolean(driveAccessToken && Date.now() < driveTokenExpiresAt - 30000);
-    }
-
-    function updateDriveSyncUI() {
-      const inp = document.getElementById('driveClientIdInput');
-      if (inp && document.activeElement !== inp) {
-        inp.value = driveSyncConfig.clientId || '';
-      }
-      const chk = document.getElementById('chkDriveAutoSync');
-      if (chk) {
-        chk.checked = Boolean(driveSyncConfig.autoSync);
-      }
-
-      const statusText = document.getElementById('driveSyncStatusText');
-      const badge = document.getElementById('driveSyncBadge');
-      const btnConnectLbl = document.getElementById('btnDriveConnectLabel');
-      const lastSyncEl = document.getElementById('driveLastSyncInfo');
-
-      if (lastSyncEl) {
-        lastSyncEl.textContent = driveSyncConfig.lastSyncAt
-          ? `Última sincronização: ${driveSyncConfig.lastSyncAt}`
-          : '';
-      }
-
-      if (!statusText || !badge) return;
-
-      if (isDriveSyncing) {
-        statusText.textContent = 'A sincronizar com o Google Drive...';
-        badge.textContent = 'A sincronizar';
-        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40';
-        return;
-      }
-
-      if (isDriveTokenValid()) {
-        statusText.textContent = `Ligado (${DRIVE_SYNC_FILENAME})`;
-        badge.textContent = 'Ligado';
-        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
-        if (btnConnectLbl) btnConnectLbl.textContent = 'Renovar Sessão Google Drive';
-      } else if (driveSyncConfig.clientId) {
-        statusText.textContent = 'Client ID configurado • Clique em Ligar';
-        badge.textContent = 'Pronto';
-        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40';
-        if (btnConnectLbl) btnConnectLbl.textContent = 'Ligar / Autenticar Google Drive';
-      } else {
-        statusText.textContent = 'Introduza o Client ID OAuth Web abaixo';
-        badge.textContent = 'Sem ID';
-        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-300';
-        if (btnConnectLbl) btnConnectLbl.textContent = 'Ligar / Autenticar Google Drive';
-      }
-    }
-
-    function initGoogleTokenClient() {
-      const clientId = (driveSyncConfig.clientId || '').trim();
-      if (!clientId) {
-        showToast('Introduza e guarde primeiro o Google OAuth Client ID.');
-        return false;
-      }
-      if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
-        showToast('Biblioteca Google Identity ainda a carregar. Verifique a ligação à internet e tente novamente.');
-        return false;
-      }
-
-      driveTokenClient = window.google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: DRIVE_SCOPES,
-        callback: async (tokenResponse) => {
-          if (tokenResponse && tokenResponse.error) {
-            isDriveSyncing = false;
-            updateDriveSyncUI();
-            showToast(`Erro de autenticação Google: ${tokenResponse.error}`);
-            return;
-          }
-          if (tokenResponse && tokenResponse.access_token) {
-            driveAccessToken = tokenResponse.access_token;
-            const expiresInSec = Number(tokenResponse.expires_in || 3500);
-            driveTokenExpiresAt = Date.now() + expiresInSec * 1000;
-            updateDriveSyncUI();
-
-            const action = drivePendingAction;
-            drivePendingAction = null;
-            if (action === 'upload') {
-              await uploadStateToGoogleDrive(false);
-            } else if (action === 'download') {
-              await downloadStateFromGoogleDrive();
-            } else {
-              showToast('Conta Google Drive ligada com sucesso!');
-            }
-          }
-        }
-      });
-      return true;
-    }
-
-    function requestDriveAccess(actionAfterAuth = 'connect', silentOnly = false) {
-      if (!initGoogleTokenClient()) return;
-      drivePendingAction = actionAfterAuth;
-      try {
-        driveTokenClient.requestAccessToken({ prompt: silentOnly ? '' : 'consent' });
-      } catch (e) {
-        drivePendingAction = null;
-        if (!silentOnly) {
-          showToast('Não foi possível abrir a janela de login Google.');
-        }
-      }
-    }
-
-    async function findDriveSyncFileId() {
-      if (driveCachedFileId) return driveCachedFileId;
-      const q = encodeURIComponent(`name='${DRIVE_SYNC_FILENAME}' and trashed=false`);
-      const url = `https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc`;
-      const res = await fetch(url, {
-        headers: { Authorization: `Bearer ${driveAccessToken}` }
-      });
-      if (res.status === 401) {
-        driveAccessToken = null;
-        throw new Error('TOKEN_EXPIRED');
-      }
-      if (!res.ok) {
-        throw new Error(`Erro ao pesquisar ficheiro no Drive (${res.status})`);
-      }
-      const data = await res.json();
-      if (data.files && data.files.length > 0) {
-        driveCachedFileId = data.files[0].id;
-        return driveCachedFileId;
-      }
-      return null;
-    }
-
-    async function uploadStateToGoogleDrive(isAuto = false) {
-      if (!driveSyncConfig.clientId) {
-        if (!isAuto) showToast('Configure primeiro o Google OAuth Client ID no menu Backup.');
-        return;
-      }
-      if (!isDriveTokenValid()) {
-        if (isAuto) {
-          updateDriveSyncUI();
-          return;
-        }
-        requestDriveAccess('upload', false);
-        return;
-      }
-
-      isDriveSyncing = true;
-      updateDriveSyncUI();
-
-      try {
-        const fileId = await findDriveSyncFileId();
-        const payloadObj = {
-          ...appState,
-          _syncedAt: new Date().toISOString()
-        };
-        const jsonBody = JSON.stringify(payloadObj, null, 2);
-
-        if (fileId) {
-          const uploadUrl = `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`;
-          const res = await fetch(uploadUrl, {
-            method: 'PATCH',
-            headers: {
-              Authorization: `Bearer ${driveAccessToken}`,
-              'Content-Type': 'application/json'
-            },
-            body: jsonBody
-          });
-          if (!res.ok) throw new Error(`Falha ao atualizar no Drive (${res.status})`);
-        } else {
-          const metadata = {
-            name: DRIVE_SYNC_FILENAME,
-            mimeType: 'application/json'
-          };
-          const boundary = 'turnos_ep_boundary_' + Date.now();
-          const multipartBody =
-            `--${boundary}\r\n` +
-            `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-            `${JSON.stringify(metadata)}\r\n` +
-            `--${boundary}\r\n` +
-            `Content-Type: application/json\r\n\r\n` +
-            `${jsonBody}\r\n` +
-            `--${boundary}--`;
-
-          const createUrl = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
-          const res = await fetch(createUrl, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${driveAccessToken}`,
-              'Content-Type': `multipart/related; boundary=${boundary}`
-            },
-            body: multipartBody
-          });
-          if (!res.ok) throw new Error(`Falha ao criar ficheiro no Drive (${res.status})`);
-          const created = await res.json();
-          if (created && created.id) driveCachedFileId = created.id;
-        }
-
-        driveHasPendingChanges = false;
-        const now = new Date();
-        const timeStr = `${formatDatePT(formatDateISO(now))} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-        driveSyncConfig.lastSyncAt = timeStr;
-        saveDriveSyncConfig();
-        if (!isAuto) {
-          showToast('Dados guardados no Google Drive com sucesso!');
-        }
-      } catch (err) {
-        if (err && err.message === 'TOKEN_EXPIRED') {
-          driveCachedFileId = null;
-          if (!isAuto) requestDriveAccess('upload', false);
-        } else if (!isAuto) {
-          showToast(`Erro ao guardar no Drive: ${err.message || err}`);
-        }
-      } finally {
-        isDriveSyncing = false;
-        updateDriveSyncUI();
-      }
-    }
-
-    async function downloadStateFromGoogleDrive() {
-      if (!driveSyncConfig.clientId) {
-        showToast('Configure primeiro o Google OAuth Client ID no menu Backup.');
-        return;
-      }
-      if (!isDriveTokenValid()) {
-        requestDriveAccess('download', false);
-        return;
-      }
-
-      isDriveSyncing = true;
-      updateDriveSyncUI();
-
-      try {
-        const fileId = await findDriveSyncFileId();
-        if (!fileId) {
-          showToast(`Ficheiro "${DRIVE_SYNC_FILENAME}" ainda não existe no Google Drive. Clique primeiro em "Guardar no Drive".`);
-          return;
-        }
-
-        const url = `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`;
-        const res = await fetch(url, {
-          headers: { Authorization: `Bearer ${driveAccessToken}` }
-        });
-        if (!res.ok) throw new Error(`Falha ao ler do Drive (${res.status})`);
-
-        const parsed = await res.json();
-        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.elements)) {
-          showToast('O ficheiro no Google Drive tem formato inválido.');
-          return;
-        }
-
-        appState = {
-          ...createInitialState(),
-          ...parsed,
-          appBgColor: parsed.appBgColor || '#020617',
-          t1Minus1: Boolean(parsed.t1Minus1),
-          shifts: { ...DEFAULT_SHIFTS, ...(parsed.shifts || {}) }
-        };
-        saveState(true);
-        syncControlsUI();
-        renderActiveView();
-
-        const now = new Date();
-        const timeStr = `${formatDatePT(formatDateISO(now))} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-        driveSyncConfig.lastSyncAt = timeStr;
-        saveDriveSyncConfig();
-        showToast('Dados carregados do Google Drive com sucesso!');
-      } catch (err) {
-        if (err && err.message === 'TOKEN_EXPIRED') {
-          driveCachedFileId = null;
-          requestDriveAccess('download', false);
-        } else {
-          showToast(`Erro ao ler do Drive: ${err.message || err}`);
-        }
-      } finally {
-        isDriveSyncing = false;
-        updateDriveSyncUI();
-      }
-    }
-
-    function flushPendingDriveAutoUpload() {
-      if (!driveHasPendingChanges) return;
-      if (!driveSyncConfig.autoSync || !driveSyncConfig.clientId || !isDriveTokenValid()) return;
-      if (isDriveSyncing) return;
-      clearTimeout(driveAutoSyncTimer);
-      driveAutoSyncTimer = null;
-      uploadStateToGoogleDrive(true);
-    }
-
-    function scheduleDriveAutoUpload() {
-      driveHasPendingChanges = true;
-      if (!driveSyncConfig.autoSync || !driveSyncConfig.clientId || !isDriveTokenValid()) return;
-      clearTimeout(driveAutoSyncTimer);
-      driveAutoSyncTimer = setTimeout(() => {
-        flushPendingDriveAutoUpload();
-      }, 2500);
-    }
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        flushPendingDriveAutoUpload();
-      }
-    });
-
-    window.addEventListener('pagehide', () => {
-      flushPendingDriveAutoUpload();
-    });
 
     /* ==================== INICIALIZAÇÃO DE EVENTOS ==================== */
 
@@ -6491,45 +6134,9 @@
       });
 
       document.getElementById('btnCloseBackupModal').addEventListener('click', closeBackupModal);
-      document.getElementById('btnSaveDriveClientId').addEventListener('click', () => {
-        const val = document.getElementById('driveClientIdInput').value.trim();
-        driveSyncConfig.clientId = val;
-        driveCachedFileId = null;
-        driveAccessToken = null;
-        driveTokenExpiresAt = 0;
-        saveDriveSyncConfig();
-        updateDriveSyncUI();
-        showToast(val ? 'Client ID guardado! Agora clique em "Ligar / Autenticar Google Drive".' : 'Client ID removido.');
-      });
-      document.getElementById('btnDriveConnect').addEventListener('click', () => {
-        const val = document.getElementById('driveClientIdInput').value.trim();
-        if (val && val !== driveSyncConfig.clientId) {
-          driveSyncConfig.clientId = val;
-          saveDriveSyncConfig();
-        }
-        requestDriveAccess('connect', false);
-      });
-      document.getElementById('btnDriveUploadNow').addEventListener('click', () => {
-        const val = document.getElementById('driveClientIdInput').value.trim();
-        if (val && val !== driveSyncConfig.clientId) {
-          driveSyncConfig.clientId = val;
-          saveDriveSyncConfig();
-        }
-        uploadStateToGoogleDrive(false);
-      });
-      document.getElementById('btnDriveDownloadNow').addEventListener('click', () => {
-        const val = document.getElementById('driveClientIdInput').value.trim();
-        if (val && val !== driveSyncConfig.clientId) {
-          driveSyncConfig.clientId = val;
-          saveDriveSyncConfig();
-        }
-        downloadStateFromGoogleDrive();
-      });
-      document.getElementById('chkDriveAutoSync').addEventListener('change', (e) => {
-        driveSyncConfig.autoSync = Boolean(e.target.checked);
-        saveDriveSyncConfig();
-        updateDriveSyncUI();
-        showToast(driveSyncConfig.autoSync ? 'Sincronização automática ativada.' : 'Sincronização automática desativada.');
+      document.getElementById('btnBackupShareDrive').addEventListener('click', () => {
+        closeBackupModal();
+        shareBackupToDriveJSON();
       });
       document.getElementById('btnBackupExportFull').addEventListener('click', () => {
         closeBackupModal();
@@ -7364,33 +6971,24 @@
 
         const configured = Boolean(cfg.execUrl && cfg.secret);
 
-        if (isScriptSyncing) {
-          if (badge) {
-            badge.textContent = 'A sincronizar...';
-            badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40';
+        if (badge) {
+          if (configured) {
+            badge.textContent = 'Configurado';
+            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+          } else {
+            badge.textContent = 'Por configurar';
+            badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
           }
-          if (statusTxt) statusTxt.textContent = 'A comunicar com o Google Apps Script...';
-          return;
         }
 
-        if (configured) {
-          if (badge) {
-            badge.textContent = cfg.pendingPush ? 'Pendente' : 'Configurado';
-            badge.className = cfg.pendingPush
-              ? 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40'
-              : 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
-          }
-          if (statusTxt) {
+        if (statusTxt) {
+          if (isScriptSyncing) {
+            statusTxt.textContent = 'A comunicar com o Google Apps Script...';
+          } else if (configured) {
             statusTxt.textContent = cfg.pendingPush
               ? 'Existem alterações locais por enviar para escalas_drive_data.json.'
               : 'Sincronização ativa (3 s) com escalas_drive_data.json.';
-          }
-        } else {
-          if (badge) {
-            badge.textContent = 'Não configurado';
-            badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
-          }
-          if (statusTxt) {
+          } else {
             statusTxt.textContent = 'Configure o URL /exec do Apps Script e a APP_SECRET no botão "Sync Drive".';
           }
         }
