@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.19)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1476,7 +1476,6 @@
       body.querySelectorAll('.btn-reject-swap').forEach((btn) => {
         btn.addEventListener('click', () => {
           const id = Number(btn.dataset.id);
-          if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
           appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
           saveState();
           updateNotificationsBadge(false);
@@ -1495,7 +1494,6 @@
           const parts = getSwapParticipants(rule);
           const allApprovedDel = parts.every((pid) => rule.deleteRequest.approvals[pid] === true);
           if (allApprovedDel) {
-            if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
             appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
             showToast('Eliminação autorizada por todos! Troca apagada e escala de serviço reposta.');
           } else {
@@ -4815,9 +4813,6 @@
             `• ${isAbs ? 'Período' : 'Turno Inicial'}: ${startLabel}`;
 
           openConfirmDialog('Eliminar Escala', confirmMsg, () => {
-            if (typeof window.recordDeletedEntity === 'function') {
-              window.recordDeletedEntity('schedule', id);
-            }
             appState.schedules = appState.schedules.filter((s) => Number(s.id) !== id);
             if (document.getElementById('editScheduleId') && Number(document.getElementById('editScheduleId').value) === id) {
               resetScheduleForm();
@@ -4861,9 +4856,6 @@
                 finalEnd = '';
               } else if (sch.endDate > finalEnd) {
                 finalEnd = sch.endDate;
-              }
-              if (typeof window.recordDeletedEntity === 'function') {
-                window.recordDeletedEntity('schedule', sch.id);
               }
               appState.schedules.splice(i, 1);
               changed = true;
@@ -4943,18 +4935,12 @@
                 const updated = [];
                 appState.schedules.forEach((sch) => {
                   if (Number(sch.id) === Number(editScheduleId)) {
-                    if (typeof window.recordDeletedEntity === 'function') {
-                      window.recordDeletedEntity('schedule', sch.id);
-                    }
                     return;
                   }
                   const schEffEnd = getEffectiveScheduleEndDate(sch);
                   if (Number(sch.elementId) !== elementId || !rangesOverlap(startDate, effEndDate, sch.startDate, schEffEnd)) {
                     updated.push(sch);
                     return;
-                  }
-                  if (typeof window.recordDeletedEntity === 'function') {
-                    window.recordDeletedEntity('schedule', sch.id);
                   }
                   if (sch.startDate < startDate) {
                     updated.push({
@@ -5005,9 +4991,6 @@
       }
 
       if (isEditing) {
-        if (typeof window.recordDeletedEntity === 'function') {
-          window.recordDeletedEntity('schedule', Number(editScheduleId));
-        }
         appState.schedules = appState.schedules.filter((s) => Number(s.id) !== Number(editScheduleId));
       }
       finalizeScheduleInsert(elementId, startDate, endDate, startCycleIndex, false, isEditing);
@@ -6200,9 +6183,6 @@
                   showToast('Apenas quem criou este pedido pendente pode apagá-lo de imediato.');
                   return;
                 }
-                if (typeof window.recordDeletedEntity === 'function') {
-                  window.recordDeletedEntity('swap', id);
-                }
                 appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
                 saveState();
                 updateNotificationsBadge(false);
@@ -6595,9 +6575,6 @@
         if (removeConflictingNormals) {
           const conflictIds = new Set(normalConflicts.map((c) => Number(c.id)));
           conflictIds.forEach((cid) => {
-            if (typeof window.recordDeletedEntity === 'function') {
-              window.recordDeletedEntity('swap', cid);
-            }
           });
           appState.swapRules = appState.swapRules.filter((r) => !conflictIds.has(Number(r.id)));
         }
@@ -7804,9 +7781,6 @@
           'Remover Todas as Trocas',
           'Deseja remover todas as regras de Trocas Normais e Trocas Certas aplicadas?',
           () => {
-            if (typeof window.recordDeletedEntity === 'function') {
-              appState.swapRules.forEach((r) => window.recordDeletedEntity('swap', r.id));
-            }
             appState.swapRules = [];
             saveState();
             updateNotificationsBadge(false);
