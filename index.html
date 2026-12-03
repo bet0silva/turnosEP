@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.19)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.20)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1311,13 +1311,41 @@
     }
 
     function loadSession() {
-      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
-      return null;
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return null;
+        const s = JSON.parse(raw);
+        if (!s || !s.email) return null;
+        const emailNorm = String(s.email).trim().toLowerCase();
+        if (Array.isArray(appState.elements) && appState.elements.length > 0) {
+          const el = appState.elements.find(
+            (e) => Number(e.id) === Number(s.id) &&
+              String(e.email || '').trim().toLowerCase() === emailNorm
+          ) || appState.elements.find(
+            (e) => String(e.email || '').trim().toLowerCase() === emailNorm
+          );
+          if (!el) return null;
+          return { id: Number(el.id), email: String(el.email).trim().toLowerCase(), level: Number(el.level || s.level || 2) };
+        }
+        return { id: Number(s.id || 0), email: emailNorm, level: Number(s.level || 2) };
+      } catch (e) {
+        return null;
+      }
     }
 
     function saveSession(userObj) {
       currentUser = userObj;
-      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      try {
+        if (userObj && userObj.email) {
+          localStorage.setItem(SESSION_KEY, JSON.stringify({
+            id: Number(userObj.id || 0),
+            email: String(userObj.email).trim().toLowerCase(),
+            level: Number(userObj.level || 2)
+          }));
+        } else {
+          localStorage.removeItem(SESSION_KEY);
+        }
+      } catch (e) {}
     }
 
     function getPendingSwapsAwaitingMe() {
@@ -8740,6 +8768,8 @@
           saveState(false, true);
         }
 
+        const loginOv = document.getElementById('loginOverlay');
+        if (loginOv) loginOv.classList.add('hidden');
         refreshLoginUI();
         syncControlsUI();
         renderActiveView();
@@ -8754,7 +8784,7 @@
       window.handleChangePasswordSubmit = handleChangePasswordSubmit;
       window.handleSaveFirstAdmin = handleSaveFirstAdmin;
 
-      function handleLoginSubmit() {
+      async function handleLoginSubmit() {
         clearLoginError();
         const emailInp = document.getElementById('loginEmailInput');
         const passInp = document.getElementById('loginPasswordInput');
@@ -8765,15 +8795,25 @@
 
         if (!email) {
           showLoginError('Introduza o seu email.');
+          emailInp?.focus();
           return;
         }
 
-        const matched = (appState.elements || []).find(
+        let matched = (appState.elements || []).find(
           (el) => String(el.email || '').trim().toLowerCase() === email
         );
 
+        if (!matched && (!appState.elements || appState.elements.length === 0) && typeof pullFromAppsScript === 'function') {
+          showLoginError('A verificar utilizadores no Google Drive...');
+          await pullFromAppsScript(true);
+          clearLoginError();
+          matched = (appState.elements || []).find(
+            (el) => String(el.email || '').trim().toLowerCase() === email
+          );
+        }
+
         if (!matched) {
-          showLoginError('Email não registado. Contacte o Administrador.');
+          showLoginError('Email não registado neste dispositivo/backup. Verifique o email ou abra "Configurar Sync Drive (Script)".');
           return;
         }
 
@@ -8815,11 +8855,13 @@
 
         if (!pass) {
           showLoginError('Introduza a sua palavra-passe.');
+          passInp?.focus();
           return;
         }
 
         if (String(matched.password) !== pass) {
           showLoginError('Palavra-passe incorreta.');
+          passInp?.focus();
           return;
         }
 
