@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.10.02)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.27)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -104,7 +104,7 @@
     }
 
     :root {
-      --app-bg: #020617;
+      --app-bg: #ffffff;
     }
 
     body,
@@ -318,9 +318,9 @@
         <span id="notifBadgeCount" class="hidden absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center shadow">0</span>
       </button>
 
-      <button id="btnToggleT1Minus1" type="button" title="Colocar o 1.º Turno (T1) no dia anterior para todos os elementos"
+      <button id="btnToggleT1Minus1" type="button" title="Colocar o Turno 0 (T0) no dia anterior para todos os elementos"
         class="px-2 py-1 text-[11px] font-extrabold rounded-lg border transition active:scale-95 shrink-0">
-        T1-1
+        T0-1
       </button>
 
       <button id="btnHeaderToday" type="button" title="Ir para o mês/dia atual"
@@ -370,11 +370,11 @@
     </div>
 
     <nav class="p-3 space-y-1.5 flex-1 overflow-y-auto text-sm">
-      <button data-nav="today" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-slate-100">
-        <span>📅</span><span>Centrar no Mês Atual</span>
-      </button>
       <button data-nav="elements" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-emerald-200">
         <span>👥</span><span>Elementos (Nome, Cat., Nr, SRH)</span>
+      </button>
+      <button data-nav="guests" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-purple-200 hidden">
+        <span>👤</span><span>Convidados (Nível 3)</span>
       </button>
       <button data-nav="schedule" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-indigo-200">
         <span>🗓️</span><span>Escala (Por Elemento e Datas)</span>
@@ -383,29 +383,34 @@
         <span>🔄</span><span>Trocas (Normais & Certas)</span>
       </button>
       <button data-nav="customize" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-slate-100">
-        <span>🎨</span><span>Cores e Siglas dos Turnos</span>
+        <span>🎨</span><span>Personalizar Cores e Siglas dos Turnos</span>
       </button>
       <hr class="border-slate-800 my-2" />
+      <button data-nav="backup" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-sky-200">
+        <span>💾</span><span>Backup</span>
+      </button>
       <button id="btnOpenScriptSync" data-nav="script-sync" type="button" onclick="if(typeof openScriptSyncModal==='function')openScriptSyncModal();" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-emerald-200">
         <span class="flex items-center gap-3"><span>☁️</span><span>Sync Drive (Script)</span></span>
         <span id="appsScriptBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Por configurar</span>
       </button>
-      <button data-nav="backup" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-sky-200">
-        <span>💾</span><span>Backup</span>
-      </button>
     </nav>
 
-    <div class="p-3 border-t border-slate-800 flex items-center justify-between gap-2 bg-slate-950/50">
-      <div class="min-w-0">
-        <div id="drawerUserLabel" class="text-xs font-bold text-white truncate">Sem sessão</div>
-        <div id="drawerUserLevel" class="text-[10px] text-amber-300 font-semibold truncate"></div>
+    <div class="p-3 border-t border-slate-800 space-y-2 bg-slate-950/50">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div id="drawerUserLabel" class="text-xs font-bold text-white truncate">Sem sessão</div>
+          <div id="drawerUserLevel" class="text-[10px] text-amber-300 font-semibold truncate"></div>
+        </div>
+        <button id="btnLogout" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/60 text-rose-300 text-xs font-bold shrink-0 transition">
+          Sair
+        </button>
       </div>
-      <button id="btnLogout" type="button" class="px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/60 text-rose-300 text-xs font-bold shrink-0 transition">
-        Sair
+      <button id="btnSwitchUser" type="button" class="w-full py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-bold transition flex items-center justify-center gap-1.5">
+        <span>🔁</span><span>Mudar de Utilizador</span>
       </button>
     </div>
     <div class="p-3 border-t border-slate-800 text-[11px] text-slate-500">
-      Ciclo: T1 (00-08) → F → T2 (08-16) → T3 (08-19) → T4 (16-00) → F
+      Ciclo: T0 (00-08) → F → T1 (08-16) → T2 (08-19) → T3 (16-00) → F
     </div>
   </aside>
   <input id="importJsonInput" type="file" accept=".json,.txt,application/json,text/plain" class="hidden" />
@@ -672,11 +677,11 @@
                 ▲
               </button>
               <select id="scheduleStartCycleSelect" class="flex-1 bg-slate-950 border border-indigo-500/50 rounded-xl px-3 py-2.5 text-sm font-extrabold text-center text-white">
-                <option value="0">1.º Dia: T1 — 00:00 - 08:00</option>
+                <option value="0">1.º Dia: T0 — 00:00 - 08:00</option>
                 <option value="1">2.º Dia: Folga (F)</option>
-                <option value="2">3.º Dia: T2 — 08:00 - 16:00</option>
-                <option value="3">4.º Dia: T3 — 08:00 - 19:00</option>
-                <option value="4">5.º Dia: T4 — 16:00 - 00:00</option>
+                <option value="2">3.º Dia: T1 — 08:00 - 16:00</option>
+                <option value="3">4.º Dia: T2 — 08:00 - 19:00</option>
+                <option value="4">5.º Dia: T3 — 16:00 - 00:00</option>
                 <option value="5">6.º Dia: Folga (F)</option>
                 <option value="FER">Férias (FER) — 00:00-23:59</option>
                 <option value="FLT">Falta (FLT) — 00:00-23:59</option>
@@ -784,7 +789,7 @@
             <div class="grid grid-cols-2 gap-2">
               <button id="btnSubType12" type="button" class="p-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/15 text-left transition">
                 <div class="font-extrabold text-amber-300 text-xs">Trocas 1/2 (Ciclo 6d)</div>
-                <div class="text-[10px] text-slate-300 mt-0.5">Troca T4 (16-00) e T3 (08-19) entre A, B, C</div>
+                <div class="text-[10px] text-slate-300 mt-0.5">Troca T3 (16-00) e T2 (08-19) entre A, B, C</div>
               </button>
               <button id="btnSubType24" type="button" class="p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-left transition">
                 <div class="font-extrabold text-slate-200 text-xs">Trocas 2/4 (Ciclo 6d)</div>
@@ -797,8 +802,8 @@
           <div id="elevador24Wrapper" class="hidden">
             <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elevador de Turnos (Trocas 2/4)</label>
             <select id="swap24Elevador" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-semibold">
-              <option value="16-00">A inicia no 4.º Turno (16-00) — Troca T4 e T1</option>
-              <option value="08-16">A inicia no 2.º Turno (08-16) — Troca T2 e T3</option>
+              <option value="16-00">A inicia no Turno 3 (16-00) — Troca T3 e T0</option>
+              <option value="08-16">A inicia no Turno 1 (08-16) — Troca T1 e T2</option>
               <option value="00-08">Modo 00-08 (Paralelo e Espelhado 16-00 / 00-08)</option>
               <option value="08-19">Modo 08-19 (Sequencial Manhãs 08-19 / 08-16)</option>
             </select>
@@ -859,8 +864,8 @@
     <div class="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
         <div>
-          <h3 class="font-extrabold text-base text-white">Cores e Siglas dos Turnos</h3>
-          <p class="text-xs text-slate-400">Edite nome, horário, sigla, cores ou apague turnos existentes</p>
+          <h3 class="font-extrabold text-base text-white">Personalizar Cores e Siglas dos Turnos</h3>
+          <p class="text-xs text-slate-400">Personalização individual de cores, siglas e turnos próprios</p>
         </div>
         <button id="btnCloseCustomizeModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
       </div>
@@ -921,6 +926,83 @@
         <div class="bg-slate-950 border border-slate-700 rounded-2xl p-2 overflow-x-auto">
           <div id="swapPdfSheetPreview" class="bg-white text-black mx-auto shadow-lg" style="min-width: 780px;"></div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CRIAR / EDITAR CONVIDADO (NÍVEL 3) ==================== -->
+  <div id="guestFormModal" class="fixed inset-0 bg-black/75 z-[60] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 id="guestFormModalTitle" class="font-extrabold text-base text-white">Novo Convidado (Nível 3)</h3>
+          <p id="guestFormModalSubtitle" class="text-xs text-slate-400">Acesso apenas de leitura à escala</p>
+        </div>
+        <button id="btnCloseGuestFormModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3 text-xs sm:text-sm">
+        <input type="hidden" id="editGuestId" value="" />
+        <input type="hidden" id="guestHostElementId" value="" />
+
+        <div>
+          <label for="guestInputName" class="block text-[11px] font-semibold text-slate-300 mb-1">Nome do Convidado *</label>
+          <input id="guestInputName" type="text" placeholder="Ex.: Maria Silva"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+        </div>
+
+        <div>
+          <label for="guestInputEmail" class="block text-[11px] font-semibold text-slate-300 mb-1">Email *</label>
+          <input id="guestInputEmail" type="email" placeholder="Ex.: convidado@email.pt"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+        </div>
+
+        <!-- Campos exclusivos do Administrador (Nível 1) -->
+        <div id="guestAdminFieldsWrap" class="hidden space-y-3 pt-1 border-t border-slate-800">
+          <div>
+            <label for="guestInputPassword" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe (opcional)</label>
+            <input id="guestInputPassword" type="text" placeholder="Vazio = definir na 1.ª entrada"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+          </div>
+
+          <div>
+            <label for="guestInputPreferredEl" class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento Preferencial</label>
+            <select id="guestInputPreferredEl" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-medium">
+            </select>
+            <p class="text-[10px] text-slate-400 mt-1">
+              Se deixar vazio ("Sem Elemento Preferencial"), este convidado poderá visualizar as Escalas e Trocas dos outros Elementos.
+            </p>
+          </div>
+        </div>
+
+        <button id="btnSaveGuest" type="button" class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold transition shadow">
+          Guardar Convidado
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: MENU CONVIDADOS (NÍVEL 3) — APENAS NÍVEL 1 ==================== -->
+  <div id="guestsModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="font-extrabold text-base text-white">Convidados (Nível 3)</h3>
+          <p class="text-xs text-slate-400">Lista completa de convidados registados (exclusivo Administrador)</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnNewGuestFromAdminModal" type="button" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition">
+            + Novo Convidado
+          </button>
+          <button id="btnCloseGuestsModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
+        </div>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-2.5 text-xs sm:text-sm">
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          Total de Convidados (<span id="guestsCountLabel">0</span>)
+        </div>
+        <div id="guestsManagementList" class="space-y-2"></div>
       </div>
     </div>
   </div>
@@ -1045,13 +1127,13 @@
 
     const STORAGE_KEY = 'turnos_ep_v5_data';
 
-    const CYCLE_SEQUENCE = ['T1', 'F', 'T2', 'T3', 'T4', 'F'];
+    const CYCLE_SEQUENCE = ['T0', 'F', 'T1', 'T2', 'T3', 'F'];
 
     const DEFAULT_SHIFTS = {
-      T1: { code: 'T1', label: '1.º Turno', hours: '00:00 - 08:00', bg: '#7f1d1d', text: '#ffffff' },
-      T2: { code: 'T2', label: '2.º Turno', hours: '08:00 - 16:00', bg: '#0f766e', text: '#ffffff' },
-      T3: { code: 'T3', label: '3.º Turno', hours: '08:00 - 19:00', bg: '#1d4ed8', text: '#ffffff' },
-      T4: { code: 'T4', label: '4.º Turno', hours: '16:00 - 00:00', bg: '#1e293b', text: '#facc15' },
+      T0: { code: 'T0', label: 'Turno 0', hours: '00:00 - 08:00', bg: '#7f1d1d', text: '#ffffff' },
+      T1: { code: 'T1', label: 'Turno 1', hours: '08:00 - 16:00', bg: '#0f766e', text: '#ffffff' },
+      T2: { code: 'T2', label: 'Turno 2', hours: '08:00 - 19:00', bg: '#1d4ed8', text: '#ffffff' },
+      T3: { code: 'T3', label: 'Turno 3', hours: '16:00 - 00:00', bg: '#1e293b', text: '#facc15' },
       F: { code: 'F', label: 'Folga', hours: 'Folga', bg: '#22c55e', text: '#052e16' },
       FER: { code: 'FER', label: 'Férias', hours: '00:00-23:59', bg: '#d97706', text: '#ffffff' },
       FLT: { code: 'FLT', label: 'Falta', hours: '00:00-23:59', bg: '#991b1b', text: '#ffffff' }
@@ -1067,19 +1149,23 @@
       return {
         elements: [],
         nextElementId: 1,
+        guests: [],
+        nextGuestId: 1,
         preferredElementId: null,
         selectedElement: null,
         elementsSortMode: 'scaleNum', // 'scaleNum' | 'alpha' | 'category'
         displayMode: 'individual', // 'individual' | 'el_trocas' | 'all'
         viewMode: 'month', // 'month' | 'week' | 'day'
         focusedDate: formatDateISO(new Date()),
-        appBgColor: '#020617',
+        appBgColor: '#ffffff',
+        shiftSchemaVersion: 2,
         t1Minus1: false,
         shifts: JSON.parse(JSON.stringify(DEFAULT_SHIFTS)),
+        userPrefs: {}, // Personalização individual por utilizador/convidado
         schedules: [], // { id, elementId, startDate, endDate, startCycleIndex }
         swapRules: [], // Trocas Normais e Trocas Certas (1/2 e 2/4)
         manualOverrides: {}, // { "YYYY-MM-DD|elementId": [{ code, swapped, note }] }
-        notes: {} // { "YYYY-MM-DD|elementId": "texto" }
+        notes: {} // { "uX|YYYY-MM-DD|elementId": "texto" }
       };
     }
 
@@ -1087,22 +1173,92 @@
 
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
-    let currentUser = null; // { id, email, level }
+    let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
-    let pendingFirstLoginElId = null;
+    let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
     let lastNotifCount = 0;
 
     function isAdmin() {
       return Boolean(currentUser && Number(currentUser.level) === 1);
     }
 
+    function isGuest() {
+      return Boolean(currentUser && Number(currentUser.level) === 3);
+    }
+
+    function canCreateCustomShifts() {
+      // Níveis 1 e 2 podem criar turnos personalizados; Nível 3 não pode
+      return !isGuest();
+    }
+
+    function getGuestById(id) {
+      return (appState.guests || []).find((g) => Number(g.id) === Number(id)) || null;
+    }
+
     function getCurrentUserId() {
-      return currentUser ? Number(currentUser.id) : null;
+      if (!currentUser || isGuest()) return null;
+      return Number(currentUser.id);
+    }
+
+    function userHasOwnSchedule(uid = getCurrentUserId()) {
+      if (!uid) return false;
+      return appState.schedules.some((s) => Number(s.elementId) === Number(uid));
+    }
+
+    function canUserAutoSyncToDrive() {
+      if (!currentUser || isGuest()) return false;
+      if (isAdmin()) return true;
+      return userHasOwnSchedule(getCurrentUserId());
     }
 
     function getUserNotePrefix() {
+      if (isGuest() && currentUser.id) return `g${currentUser.id}|`;
       const uid = getCurrentUserId();
       return uid !== null && uid > 0 ? `u${uid}|` : '';
+    }
+
+    function getUserPrefKey() {
+      if (isGuest() && currentUser.id) return `g_${currentUser.id}`;
+      const uid = getCurrentUserId();
+      return uid !== null && uid > 0 ? String(uid) : '0';
+    }
+
+    function getCurrentUserPrefs() {
+      if (!appState.userPrefs || typeof appState.userPrefs !== 'object') {
+        appState.userPrefs = {};
+      }
+      const key = getUserPrefKey();
+      if (!appState.userPrefs[key]) {
+        appState.userPrefs[key] = {
+          appBgColor: '#ffffff',
+          shifts: JSON.parse(JSON.stringify(DEFAULT_SHIFTS))
+        };
+      }
+      const prefs = appState.userPrefs[key];
+      if (!prefs.shifts || typeof prefs.shifts !== 'object') {
+        prefs.shifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
+      }
+      // Garante que os turnos base existem sempre com Nome e Horário originais bloqueados
+      CORE_SHIFT_KEYS.forEach((k) => {
+        const def = DEFAULT_SHIFTS[k];
+        const cur = prefs.shifts[k] || {};
+        prefs.shifts[k] = {
+          code: cur.code || def.code,
+          label: def.label,
+          hours: def.hours,
+          bg: cur.bg || def.bg,
+          text: cur.text || def.text
+        };
+      });
+      return prefs;
+    }
+
+    function getUserShifts() {
+      return getCurrentUserPrefs().shifts;
+    }
+
+    function getUserAppBgColor() {
+      return getCurrentUserPrefs().appBgColor || '#ffffff';
     }
 
     function isSwapRuleVisibleInCalendar(rule) {
@@ -1140,14 +1296,31 @@
         if (!raw) return null;
         const s = JSON.parse(raw);
         if (!s || !s.email) return null;
+        const emailLower = String(s.email).trim().toLowerCase();
+
+        if (s.isGuest || Number(s.level) === 3) {
+          const g = (appState.guests || []).find(
+            (item) => String(item.email || '').trim().toLowerCase() === emailLower
+          );
+          if (!g) return null;
+          return {
+            id: Number(g.id),
+            email: String(g.email).trim(),
+            level: 3,
+            isGuest: true,
+            hostElementId: g.hostElementId ? Number(g.hostElementId) : null,
+            preferredElementId: g.preferredElementId ? Number(g.preferredElementId) : null
+          };
+        }
+
         const el = appState.elements.find(
           (e) => Number(e.id) === Number(s.id) &&
-            String(e.email || '').trim().toLowerCase() === String(s.email || '').trim().toLowerCase()
+            String(e.email || '').trim().toLowerCase() === emailLower
         ) || appState.elements.find(
-          (e) => String(e.email || '').trim().toLowerCase() === String(s.email || '').trim().toLowerCase()
+          (e) => String(e.email || '').trim().toLowerCase() === emailLower
         );
         if (!el) return null;
-        return { id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) };
+        return { id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2), isGuest: false };
       } catch (e) {
         return null;
       }
@@ -1212,35 +1385,73 @@
       }
     }
 
-    function applyRoleRestrictionsUI() {
+    function applyRoleRestrictionsUI(forceSelectOwn = false) {
       const admin = isAdmin();
-      const el = currentUser && currentUser.id ? getElementById(currentUser.id) : null;
+      const guest = isGuest();
+      const guestObj = guest && currentUser.id ? getGuestById(currentUser.id) : null;
+      if (guest && guestObj) {
+        currentUser.hostElementId = guestObj.hostElementId ? Number(guestObj.hostElementId) : null;
+        currentUser.preferredElementId = guestObj.preferredElementId ? Number(guestObj.preferredElementId) : null;
+      }
+      const el = !guest && currentUser && currentUser.id ? getElementById(currentUser.id) : null;
 
-      // Menus exclusivos do Administrador (Nível 1)
-      document.querySelectorAll('[data-nav="elements"], #btnQuickElements, [data-nav="backup"]').forEach((btn) => {
+      // Exclusivos do Administrador (Nível 1): Backup, Convidados (Nível 3) e botão rápido + Elementos
+      document.querySelectorAll('[data-nav="backup"], [data-nav="guests"], #btnQuickElements').forEach((btn) => {
         btn.classList.toggle('hidden', !admin);
       });
 
-      // Para utilizador Nível 2: define-se automaticamente como Elemento Preferencial na sessão
-      if (el && !admin) {
-        appState.preferredElementId = Number(el.id);
-        if (!appState.selectedElement || Number(appState.selectedElement) !== Number(el.id)) {
-          appState.selectedElement = Number(el.id);
-        }
+      // Nível 3 (Convidado) NÃO vê Elementos, Escala, Trocas nem botões rápidos de Escala/Trocas
+      document.querySelectorAll('[data-nav="elements"], [data-nav="schedule"], [data-nav="swaps"], #btnQuickSchedule, #btnQuickSwaps').forEach((btn) => {
+        btn.classList.toggle('hidden', guest);
+      });
+
+      // Notificações e filtro de trocas pendentes ocultos para Nível 3
+      const notifBtn = document.getElementById('btnOpenNotifications');
+      if (notifBtn) notifBtn.classList.toggle('hidden', guest);
+      const swapFilterWrap = document.getElementById('btnSwapFilterApproved')?.parentElement;
+      if (swapFilterWrap) swapFilterWrap.classList.toggle('hidden', guest);
+      if (guest) swapVisibilityMode = 'approved';
+
+      // Controlo de acesso a outros elementos no cabeçalho para Nível 3
+      const guestPrefId = guest && currentUser.preferredElementId ? Number(currentUser.preferredElementId) : null;
+      const restrictGuestToHost = Boolean(guest && guestPrefId);
+
+      const btnElTrocas = document.getElementById('btnModeElTrocas');
+      const btnAll = document.getElementById('btnModeAll');
+      if (btnElTrocas) btnElTrocas.classList.toggle('hidden', restrictGuestToHost);
+      if (btnAll) btnAll.classList.toggle('hidden', restrictGuestToHost);
+
+      if (restrictGuestToHost) {
+        appState.preferredElementId = guestPrefId;
+        appState.selectedElement = guestPrefId;
         appState.displayMode = 'individual';
+      } else if (el && !admin) {
+        appState.preferredElementId = Number(el.id);
+        if (forceSelectOwn || !appState.selectedElement) {
+          appState.selectedElement = Number(el.id);
+          appState.displayMode = 'individual';
+        }
       }
 
       const lbl = document.getElementById('drawerUserLabel');
       const lvl = document.getElementById('drawerUserLevel');
-      if (lbl) lbl.textContent = el ? formatElementShortLabel(el) : 'Administrador (Inicial)';
-      if (lvl) lvl.textContent = admin ? 'Nível 1 — Administrador' : 'Nível 2 — Utilizador';
+      if (lbl) {
+        lbl.textContent = guest
+          ? (guestObj ? getFirstAndLastName(guestObj.name) : 'Convidado')
+          : (el ? formatElementShortLabel(el) : 'Administrador (Inicial)');
+      }
+      if (lvl) {
+        lvl.textContent = admin
+          ? 'Nível 1 — Administrador'
+          : (guest ? 'Nível 3 — Convidado (Leitura)' : 'Nível 2 — Utilizador');
+      }
 
       syncSwapVisibilityFilterUI();
       updateNotificationsBadge(false);
     }
 
     function resetLoginFormUI() {
-      pendingFirstLoginElId = null;
+      pendingFirstLoginTarget = null;
       const errEl = document.getElementById('loginErrorText');
       if (errEl) errEl.classList.add('hidden');
       const sub = document.getElementById('loginSubtitle');
@@ -1254,12 +1465,14 @@
     }
 
     function checkLoginOnStartup() {
-      const hasAnyEmailConfigured = appState.elements.some((el) => String(el.email || '').trim() !== '');
+      const hasAnyEmailConfigured =
+        appState.elements.some((el) => String(el.email || '').trim() !== '') ||
+        (appState.guests || []).some((g) => String(g.email || '').trim() !== '');
       const overlay = document.getElementById('loginOverlay');
       if (!hasAnyEmailConfigured) {
-        currentUser = { id: 0, email: 'admin@local', level: 1 };
+        currentUser = { id: 0, email: 'admin@local', level: 1, isGuest: false };
         if (overlay) overlay.classList.add('hidden');
-        applyRoleRestrictionsUI();
+        applyRoleRestrictionsUI(true);
         return;
       }
 
@@ -1267,7 +1480,7 @@
       if (saved) {
         currentUser = saved;
         if (overlay) overlay.classList.add('hidden');
-        applyRoleRestrictionsUI();
+        applyRoleRestrictionsUI(true);
       } else {
         currentUser = null;
         resetLoginFormUI();
@@ -1290,18 +1503,25 @@
       if (!email) return showErr('Introduza o seu email.');
 
       const el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
-      if (!el) return showErr('Email não autorizado. Contacte o Administrador (Nível 1).');
+      const guest = !el
+        ? (appState.guests || []).find((g) => String(g.email || '').trim().toLowerCase() === email)
+        : null;
 
-      const hasPassword = Boolean(String(el.password || '').trim());
+      const account = el || guest;
+      const accountType = el ? 'element' : (guest ? 'guest' : null);
+
+      if (!account) return showErr('Email não autorizado. Contacte o Administrador ou o seu anfitrião.');
+
+      const hasPassword = Boolean(String(account.password || '').trim());
 
       if (!hasPassword) {
-        if (pendingFirstLoginElId !== Number(el.id)) {
-          pendingFirstLoginElId = Number(el.id);
+        if (!pendingFirstLoginTarget || pendingFirstLoginTarget.type !== accountType || pendingFirstLoginTarget.id !== Number(account.id)) {
+          pendingFirstLoginTarget = { type: accountType, id: Number(account.id) };
           document.getElementById('loginPasswordLabel').textContent = 'Definir Nova Palavra-passe (1.ª Entrada)';
           document.getElementById('loginConfirmPasswordWrap').classList.remove('hidden');
           document.getElementById('loginPasswordInput').value = '';
           document.getElementById('loginConfirmPasswordInput').value = '';
-          document.getElementById('loginSubtitle').textContent = `Bem-vindo, ${getFirstAndLastName(el.name)}. Crie a sua palavra-passe de acesso.`;
+          document.getElementById('loginSubtitle').textContent = `Bem-vindo, ${getFirstAndLastName(account.name)}. Crie a sua palavra-passe de acesso.`;
           document.getElementById('btnDoLogin').textContent = 'Guardar Palavra-passe e Entrar';
           document.getElementById('loginPasswordInput').focus();
           return;
@@ -1309,21 +1529,44 @@
         if (pass.length < 4) return showErr('A palavra-passe deve ter pelo menos 4 caracteres.');
         if (pass !== confirmPass) return showErr('As palavras-passe não coincidem.');
 
-        el.password = pass;
-        pendingFirstLoginElId = null;
-        saveState();
+        account.password = pass;
+        pendingFirstLoginTarget = null;
+        saveState(true);
+        var isNewPasswordSet = true;
       } else {
         if (!pass) return showErr('Introduza a sua palavra-passe.');
-        if (pass !== el.password) return showErr('Palavra-passe incorreta.');
+        if (pass !== account.password) return showErr('Palavra-passe incorreta.');
       }
 
-      saveSession({ id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2) });
+      if (accountType === 'guest') {
+        saveSession({
+          id: Number(guest.id),
+          email: String(guest.email).trim(),
+          level: 3,
+          isGuest: true,
+          hostElementId: guest.hostElementId ? Number(guest.hostElementId) : null,
+          preferredElementId: guest.preferredElementId ? Number(guest.preferredElementId) : null
+        });
+      } else {
+        saveSession({
+          id: Number(el.id),
+          email: String(el.email).trim(),
+          level: Number(el.level || 2),
+          isGuest: false
+        });
+      }
+
+      appState.viewMode = 'month';
+      appState.focusedDate = formatDateISO(new Date());
       document.getElementById('loginOverlay').classList.add('hidden');
       resetLoginFormUI();
-      applyRoleRestrictionsUI();
+      applyRoleRestrictionsUI(true);
       syncControlsUI();
       renderActiveView();
-      showToast(`Sessão iniciada: ${getFirstAndLastName(el.name)}`);
+      if (typeof isNewPasswordSet !== 'undefined' && isNewPasswordSet && typeof pushToAppsScript === 'function') {
+        pushToAppsScript('saveAll', true, { allowPasswordOnly: true });
+      }
+      showToast(`Sessão iniciada: ${getFirstAndLastName(account.name)}`);
     }
 
     function openNotificationsModal() {
@@ -1472,13 +1715,22 @@
       body.querySelectorAll('.btn-reject-swap').forEach((btn) => {
         btn.addEventListener('click', () => {
           const id = Number(btn.dataset.id);
-          if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
-          appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
-          saveState();
-          updateNotificationsBadge(false);
-          renderActiveView();
-          openNotificationsModal();
-          showToast('Pedido de troca recusado e removido.');
+          const rule = appState.swapRules.find((r) => Number(r.id) === id);
+          if (!rule) return;
+          const info = describeRule(rule);
+          const confirmMsg =
+            `Tem a certeza que pretende recusar/eliminar esta Troca (${info.tipo})?\n\n` +
+            `• ${info.datas}\n` +
+            `• Elementos: ${info.resumo}`;
+          openConfirmDialog('Recusar / Eliminar Troca', confirmMsg, () => {
+            if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
+            appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
+            saveState();
+            updateNotificationsBadge(false);
+            renderActiveView();
+            openNotificationsModal();
+            showToast('Pedido de troca recusado e removido.');
+          });
         });
       });
 
@@ -1495,15 +1747,17 @@
     let swapsFilterMode = 'individual'; // 'individual' | 'all'
     let swapsFilterElementId = null;
 
-    const CORE_SHIFT_KEYS = ['T1', 'T2', 'T3', 'T4', 'F', 'FER', 'FLT'];
+    const CORE_SHIFT_KEYS = ['T0', 'T1', 'T2', 'T3', 'F', 'FER', 'FLT'];
 
     function getAllShiftKeys() {
-      const extraKeys = Object.keys(appState.shifts || {}).filter((k) => !CORE_SHIFT_KEYS.includes(k));
+      const userShifts = getUserShifts();
+      const extraKeys = Object.keys(userShifts).filter((k) => !CORE_SHIFT_KEYS.includes(k));
       return [...CORE_SHIFT_KEYS, ...extraKeys];
     }
 
     function getShiftConfig(code) {
-      return (appState.shifts && appState.shifts[code]) || DEFAULT_SHIFTS[code] || {
+      const userShifts = getUserShifts();
+      return userShifts[code] || DEFAULT_SHIFTS[code] || {
         code: String(code || '?'),
         label: String(code || 'Turno'),
         hours: '',
@@ -1512,24 +1766,117 @@
       };
     }
 
+    const LEGACY_SHIFT_CODE_MAP = { T1: 'T0', T2: 'T1', T3: 'T2', T4: 'T3' };
+    const LEGACY_SHIFT_LABEL_MAP = {
+      '1.º Turno': 'Turno 0',
+      '2.º Turno': 'Turno 1',
+      '3.º Turno': 'Turno 2',
+      '4.º Turno': 'Turno 3'
+    };
+
+    function mapLegacyShiftCode(code) {
+      if (!code || typeof code !== 'string') return code;
+      if (code.includes('|')) {
+        const [c, suffix] = code.split('|');
+        return `${LEGACY_SHIFT_CODE_MAP[c] || c}|${suffix}`;
+      }
+      return LEGACY_SHIFT_CODE_MAP[code] || code;
+    }
+
+    function migrateLegacyShiftSchema(parsed) {
+      if (!parsed || typeof parsed !== 'object') return parsed;
+      if (Number(parsed.shiftSchemaVersion) >= 2) return parsed;
+
+      const rawShifts = (parsed.shifts && typeof parsed.shifts === 'object') ? parsed.shifts : {};
+      const hasLegacyShifts = Boolean(rawShifts.T4 || (rawShifts.T1 && !rawShifts.T0));
+      const migratedShifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
+
+      if (hasLegacyShifts) {
+        Object.keys(rawShifts).forEach((k) => {
+          const item = rawShifts[k];
+          if (!item || typeof item !== 'object') return;
+          if (LEGACY_SHIFT_CODE_MAP[k]) {
+            const newKey = LEGACY_SHIFT_CODE_MAP[k];
+            const def = DEFAULT_SHIFTS[newKey];
+            migratedShifts[newKey] = {
+              ...def,
+              ...item,
+              code: item.code === k ? newKey : (LEGACY_SHIFT_CODE_MAP[item.code] || item.code || newKey),
+              label: LEGACY_SHIFT_LABEL_MAP[item.label] || item.label || def.label
+            };
+          } else {
+            migratedShifts[k] = { ...item };
+          }
+        });
+      } else {
+        Object.assign(migratedShifts, rawShifts);
+      }
+
+      const migratedSwaps = Array.isArray(parsed.swapRules)
+        ? parsed.swapRules.map((r) => {
+            if (!r || typeof r !== 'object' || r.category !== 'normal') return r;
+            return {
+              ...r,
+              shiftCode: mapLegacyShiftCode(r.shiftCode),
+              shiftCode1: mapLegacyShiftCode(r.shiftCode1),
+              shiftCode2: mapLegacyShiftCode(r.shiftCode2)
+            };
+          })
+        : [];
+
+      const migratedManual = {};
+      if (parsed.manualOverrides && typeof parsed.manualOverrides === 'object') {
+        Object.keys(parsed.manualOverrides).forEach((mk) => {
+          const arr = parsed.manualOverrides[mk];
+          migratedManual[mk] = Array.isArray(arr)
+            ? arr.map((it) => (it && typeof it === 'object' ? { ...it, code: mapLegacyShiftCode(it.code) } : it))
+            : arr;
+        });
+      }
+
+      const migratedNotes = {};
+      if (parsed.notes && typeof parsed.notes === 'object') {
+        Object.keys(parsed.notes).forEach((nk) => {
+          const newKey = nk.replace(/\|(T[1-4])_(\d+)$/, (_, c, idx) => `|${LEGACY_SHIFT_CODE_MAP[c] || c}_${idx}`);
+          migratedNotes[newKey] = parsed.notes[nk];
+        });
+      }
+
+      return {
+        ...parsed,
+        shiftSchemaVersion: 2,
+        shifts: migratedShifts,
+        swapRules: migratedSwaps,
+        manualOverrides: migratedManual,
+        notes: migratedNotes
+      };
+    }
+
     function normalizeAppState(parsed) {
       const base = createInitialState();
       if (!parsed || typeof parsed !== 'object') return base;
-      const elements = Array.isArray(parsed.elements) ? parsed.elements : [];
+      const migrated = migrateLegacyShiftSchema(parsed);
+      const elements = Array.isArray(migrated.elements) ? migrated.elements : [];
       const maxElemId = elements.reduce((acc, el) => Math.max(acc, Number(el && el.id) || 0), 0);
+      const guests = Array.isArray(migrated.guests) ? migrated.guests : [];
+      const maxGuestId = guests.reduce((acc, g) => Math.max(acc, Number(g && g.id) || 0), 0);
       return {
         ...base,
-        ...parsed,
-        nextElementId: Math.max(Number(parsed.nextElementId) || 1, maxElemId + 1),
-        appBgColor: parsed.appBgColor || '#020617',
-        t1Minus1: Boolean(parsed.t1Minus1),
-        shifts: { ...DEFAULT_SHIFTS, ...(parsed.shifts || {}) },
+        ...migrated,
+        shiftSchemaVersion: 2,
+        nextElementId: Math.max(Number(migrated.nextElementId) || 1, maxElemId + 1),
+        guests,
+        nextGuestId: Math.max(Number(migrated.nextGuestId) || 1, maxGuestId + 1),
+        appBgColor: migrated.appBgColor || '#ffffff',
+        t1Minus1: Boolean(migrated.t1Minus1),
+        shifts: { ...DEFAULT_SHIFTS, ...(migrated.shifts || {}) },
+        userPrefs: (migrated.userPrefs && typeof migrated.userPrefs === 'object') ? migrated.userPrefs : {},
         elements,
-        schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
-        swapRules: Array.isArray(parsed.swapRules) ? parsed.swapRules : [],
-        manualOverrides: (parsed.manualOverrides && typeof parsed.manualOverrides === 'object') ? parsed.manualOverrides : {},
-        notes: (parsed.notes && typeof parsed.notes === 'object') ? parsed.notes : {},
-        entryMeta: (parsed.entryMeta && typeof parsed.entryMeta === 'object') ? parsed.entryMeta : {
+        schedules: Array.isArray(migrated.schedules) ? migrated.schedules : [],
+        swapRules: Array.isArray(migrated.swapRules) ? migrated.swapRules : [],
+        manualOverrides: (migrated.manualOverrides && typeof migrated.manualOverrides === 'object') ? migrated.manualOverrides : {},
+        notes: (migrated.notes && typeof migrated.notes === 'object') ? migrated.notes : {},
+        entryMeta: (migrated.entryMeta && typeof migrated.entryMeta === 'object') ? migrated.entryMeta : {
           manualOverrides: {},
           notes: {},
           schedules: {},
@@ -1564,7 +1911,7 @@
         showToast(`Aviso armazenamento local (${errName}). A app continua em memória.`);
       }
 
-      if (!skipCloudSync && !navOnly) {
+      if (!skipCloudSync && !navOnly && canUserAutoSyncToDrive()) {
         if (typeof scheduleAppsScriptAutoSync === 'function') {
           scheduleAppsScriptAutoSync();
         }
@@ -1843,38 +2190,38 @@
 
       if (rule.subType === '1_2') {
         if (phase === 0) {
-          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu T4 16-00)`);
+          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu T3 16-00)`);
           if (elId === elB) items = [
-            { code: 'T2', swapped: false, note: '' },
-            { code: 'T4', swapped: true, note: `Troca 1/2: faz T2 (08-16) próprio + T4 (16-00) de ${nameA}` }
+            { code: 'T1', swapped: false, note: '' },
+            { code: 'T3', swapped: true, note: `Troca 1/2: faz T1 (08-16) próprio + T3 (16-00) de ${nameA}` }
           ];
-          if (elId === elC) items = [{ code: 'T1', swapped: false, note: '' }];
+          if (elId === elC) items = [{ code: 'T0', swapped: false, note: '' }];
         } else if (phase === 1) {
-          if (elId === elA) items = [{ code: 'T3', swapped: true, note: `Troca 1/2: faz T3 (08-19) de ${nameB}` }];
-          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu T3 08-19)`);
+          if (elId === elA) items = [{ code: 'T2', swapped: true, note: `Troca 1/2: faz T2 (08-19) de ${nameB}` }];
+          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu T2 08-19)`);
           if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
         } else if (phase === 2) {
-          if (elId === elA) items = [{ code: 'T1', swapped: false, note: '' }];
-          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu T4 16-00)`);
+          if (elId === elA) items = [{ code: 'T0', swapped: false, note: '' }];
+          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu T3 16-00)`);
           if (elId === elC) items = [
-            { code: 'T2', swapped: false, note: '' },
-            { code: 'T4', swapped: true, note: `Troca 1/2: faz T2 (08-16) próprio + T4 (16-00) de ${nameB}` }
+            { code: 'T1', swapped: false, note: '' },
+            { code: 'T3', swapped: true, note: `Troca 1/2: faz T1 (08-16) próprio + T3 (16-00) de ${nameB}` }
           ];
         } else if (phase === 3) {
           if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
-          if (elId === elB) items = [{ code: 'T3', swapped: true, note: `Troca 1/2: faz T3 (08-19) de ${nameC}` }];
-          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu T3 08-19)`);
+          if (elId === elB) items = [{ code: 'T2', swapped: true, note: `Troca 1/2: faz T2 (08-19) de ${nameC}` }];
+          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu T2 08-19)`);
         } else if (phase === 4) {
           if (elId === elA) items = [
-            { code: 'T2', swapped: false, note: '' },
-            { code: 'T4', swapped: true, note: `Troca 1/2: faz T2 (08-16) próprio + T4 (16-00) de ${nameC}` }
+            { code: 'T1', swapped: false, note: '' },
+            { code: 'T3', swapped: true, note: `Troca 1/2: faz T1 (08-16) próprio + T3 (16-00) de ${nameC}` }
           ];
-          if (elId === elB) items = [{ code: 'T1', swapped: false, note: '' }];
-          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu T4 16-00)`);
+          if (elId === elB) items = [{ code: 'T0', swapped: false, note: '' }];
+          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu T3 16-00)`);
         } else if (phase === 5) {
-          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu T3 08-19)`);
+          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu T2 08-19)`);
           if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
-          if (elId === elC) items = [{ code: 'T3', swapped: true, note: `Troca 1/2: faz T3 (08-19) de ${nameA}` }];
+          if (elId === elC) items = [{ code: 'T2', swapped: true, note: `Troca 1/2: faz T2 (08-19) de ${nameA}` }];
         }
       } else if (rule.subType === '2_4') {
         const elev = rule.elevador || '16-00';
@@ -1883,96 +2230,96 @@
           if (phase === 0) {
             if (elId === elA) {
               if (elev === '16-00') {
-                items = [{ code: 'T1', swapped: true, note: `Troca 2/4: faz T1 (00-08) de ${nameC}` }];
+                items = [{ code: 'T0', swapped: true, note: `Troca 2/4: faz T0 (00-08) de ${nameC}` }];
               } else if (d >= 6) {
-                items = [{ code: 'T1', swapped: true, note: `Troca 2/4: faz T1 (00-08) de ${nameC}` }];
+                items = [{ code: 'T0', swapped: true, note: `Troca 2/4: faz T0 (00-08) de ${nameC}` }];
               } else {
-                setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu T4 16-00)`);
+                setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu T3 16-00)`);
               }
             }
             if (elId === elB) items = [
-              { code: 'T2', swapped: false, note: '' },
-              { code: 'T4', swapped: true, note: `Troca 2/4: faz T2 (08-16) próprio + T4 (16-00) de ${nameA}` }
+              { code: 'T1', swapped: false, note: '' },
+              { code: 'T3', swapped: true, note: `Troca 2/4: faz T1 (08-16) próprio + T3 (16-00) de ${nameA}` }
             ];
             if (elId === elC) {
               if (elev === '16-00') {
-                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T1 00-08)`);
+                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T0 00-08)`);
               } else if (d >= 6) {
-                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T1 00-08)`);
+                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T0 00-08)`);
               } else {
-                items = [{ code: 'T1', swapped: false, note: '' }];
+                items = [{ code: 'T0', swapped: false, note: '' }];
               }
             }
           } else if (phase === 1) {
             if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
-            if (elId === elB) items = [{ code: 'T3', swapped: false, note: '' }];
+            if (elId === elB) items = [{ code: 'T2', swapped: false, note: '' }];
             if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
           } else if (phase === 2) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu T1 00-08)`);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu T0 00-08)`);
             if (elId === elB) items = [
-              { code: 'T1', swapped: true, note: `Troca 2/4: faz T1 (00-08) de ${nameA}` }
+              { code: 'T0', swapped: true, note: `Troca 2/4: faz T0 (00-08) de ${nameA}` }
             ];
             if (elId === elC) items = [
-              { code: 'T2', swapped: false, note: '' },
-              { code: 'T4', swapped: true, note: `Troca 2/4: faz T2 (08-16) próprio + T4 (16-00) de ${nameB}` }
+              { code: 'T1', swapped: false, note: '' },
+              { code: 'T3', swapped: true, note: `Troca 2/4: faz T1 (08-16) próprio + T3 (16-00) de ${nameB}` }
             ];
           } else if (phase === 3) {
             if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
             if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
-            if (elId === elC) items = [{ code: 'T3', swapped: false, note: '' }];
+            if (elId === elC) items = [{ code: 'T2', swapped: false, note: '' }];
           } else if (phase === 4) {
             if (elId === elA) items = [
-              { code: 'T2', swapped: false, note: '' },
-              { code: 'T4', swapped: true, note: `Troca 2/4: faz T2 (08-16) próprio + T4 (16-00) de ${nameC}` }
+              { code: 'T1', swapped: false, note: '' },
+              { code: 'T3', swapped: true, note: `Troca 2/4: faz T1 (08-16) próprio + T3 (16-00) de ${nameC}` }
             ];
-            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu T1 00-08)`);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu T0 00-08)`);
             if (elId === elC) items = [
-              { code: 'T1', swapped: true, note: `Troca 2/4: faz T1 (00-08) de ${nameB}` }
+              { code: 'T0', swapped: true, note: `Troca 2/4: faz T0 (00-08) de ${nameB}` }
             ];
           } else if (phase === 5) {
-            if (elId === elA) items = [{ code: 'T3', swapped: false, note: '' }];
+            if (elId === elA) items = [{ code: 'T2', swapped: false, note: '' }];
             if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
             if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
           }
         } else if (elev === '08-16') {
           if (phase === 0) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu T2 08-16)`);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu T1 08-16)`);
             if (elId === elB) items = [
-              { code: 'T2', swapped: true, note: `Troca 2/4: faz T2 (08-16) de ${nameA} + T4 (16-00) próprio` },
-              { code: 'T4', swapped: false, note: '' }
+              { code: 'T1', swapped: true, note: `Troca 2/4: faz T1 (08-16) de ${nameA} + T3 (16-00) próprio` },
+              { code: 'T3', swapped: false, note: '' }
             ];
-            if (elId === elC) items = [{ code: 'T1', swapped: false, note: '' }];
+            if (elId === elC) items = [{ code: 'T0', swapped: false, note: '' }];
           } else if (phase === 1) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu T3 08-19)`);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu T2 08-19)`);
             if (elId === elB) items = [
-              { code: 'T3', swapped: true, note: `Troca 2/4: faz T3 (08-19) de ${nameA}` }
+              { code: 'T2', swapped: true, note: `Troca 2/4: faz T2 (08-19) de ${nameA}` }
             ];
             if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
           } else if (phase === 2) {
             if (elId === elA) items = [
-              { code: 'T2', swapped: true, note: `Troca 2/4: faz T2 (08-16) de ${nameC} + T4 (16-00) próprio` },
-              { code: 'T4', swapped: false, note: '' }
+              { code: 'T1', swapped: true, note: `Troca 2/4: faz T1 (08-16) de ${nameC} + T3 (16-00) próprio` },
+              { code: 'T3', swapped: false, note: '' }
             ];
-            if (elId === elB) items = [{ code: 'T1', swapped: false, note: '' }];
-            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T2 08-16)`);
+            if (elId === elB) items = [{ code: 'T0', swapped: false, note: '' }];
+            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T1 08-16)`);
           } else if (phase === 3) {
             if (elId === elA) items = [
-              { code: 'T3', swapped: true, note: `Troca 2/4: faz T3 (08-19) de ${nameC}` }
+              { code: 'T2', swapped: true, note: `Troca 2/4: faz T2 (08-19) de ${nameC}` }
             ];
             if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
-            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T3 08-19)`);
+            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T2 08-19)`);
           } else if (phase === 4) {
-            if (elId === elA) items = [{ code: 'T1', swapped: false, note: '' }];
-            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu T2 08-16)`);
+            if (elId === elA) items = [{ code: 'T0', swapped: false, note: '' }];
+            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu T1 08-16)`);
             if (elId === elC) items = [
-              { code: 'T2', swapped: true, note: `Troca 2/4: faz T2 (08-16) de ${nameB} + T4 (16-00) próprio` },
-              { code: 'T4', swapped: false, note: '' }
+              { code: 'T1', swapped: true, note: `Troca 2/4: faz T1 (08-16) de ${nameB} + T3 (16-00) próprio` },
+              { code: 'T3', swapped: false, note: '' }
             ];
           } else if (phase === 5) {
             if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
-            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu T3 08-19)`);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu T2 08-19)`);
             if (elId === elC) items = [
-              { code: 'T3', swapped: true, note: `Troca 2/4: faz T3 (08-19) de ${nameB}` }
+              { code: 'T2', swapped: true, note: `Troca 2/4: faz T2 (08-19) de ${nameB}` }
             ];
           }
         } else if (elev === '08-19') {
@@ -1983,23 +2330,23 @@
             items.unshift({ code, swapped: true, note: noteText });
           };
           if (phase === 0) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu T3`);
-            if (elId === elB) addSwappedShift('T3', `Troca 2/4: faz T3 de ${nameA}`);
-          } else if (phase === 1) {
-            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu T2`);
-            if (elId === elA) addSwappedShift('T2', `Troca 2/4: faz T2 de ${nameC}`);
-          } else if (phase === 2) {
-            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu T3`);
-            if (elId === elA) addSwappedShift('T3', `Troca 2/4: faz T3 de ${nameC}`);
-          } else if (phase === 3) {
-            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu T2`);
-            if (elId === elC) addSwappedShift('T2', `Troca 2/4: faz T2 de ${nameB}`);
-          } else if (phase === 4) {
-            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu T3`);
-            if (elId === elC) addSwappedShift('T3', `Troca 2/4: faz T3 de ${nameB}`);
-          } else if (phase === 5) {
             if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu T2`);
             if (elId === elB) addSwappedShift('T2', `Troca 2/4: faz T2 de ${nameA}`);
+          } else if (phase === 1) {
+            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu T1`);
+            if (elId === elA) addSwappedShift('T1', `Troca 2/4: faz T1 de ${nameC}`);
+          } else if (phase === 2) {
+            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu T2`);
+            if (elId === elA) addSwappedShift('T2', `Troca 2/4: faz T2 de ${nameC}`);
+          } else if (phase === 3) {
+            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu T1`);
+            if (elId === elC) addSwappedShift('T1', `Troca 2/4: faz T1 de ${nameB}`);
+          } else if (phase === 4) {
+            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu T2`);
+            if (elId === elC) addSwappedShift('T2', `Troca 2/4: faz T2 de ${nameB}`);
+          } else if (phase === 5) {
+            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu T1`);
+            if (elId === elB) addSwappedShift('T1', `Troca 2/4: faz T1 de ${nameA}`);
           }
         }
       }
@@ -2010,12 +2357,19 @@
     function getItemsBeforeNormalSwaps(elementId, dateISO) {
       const elId = Number(elementId);
       const manual = getManualItemsForElement(elId, dateISO);
+      let items;
       if (manual !== null) {
-        return manual.map((it) => ({ ...it }));
+        const hasAbsenceOrOnlyFolga =
+          manual.some((it) => isAbsenceScheduleCode(it.code)) ||
+          !manual.some((it) => WORK_SHIFT_CODES.includes(it.code));
+        if (hasAbsenceOrOnlyFolga) {
+          return manual.map((it) => ({ ...it }));
+        }
+        items = manual.map((it) => ({ ...it }));
+      } else {
+        const baseCode = getEffectiveBaseShift(elId, dateISO);
+        items = baseCode ? [{ code: baseCode, swapped: false, note: '' }] : [];
       }
-
-      const baseCode = getEffectiveBaseShift(elId, dateISO);
-      let items = baseCode ? [{ code: baseCode, swapped: false, note: '' }] : [];
 
       for (const rule of appState.swapRules) {
         if (!isSwapRuleVisibleInCalendar(rule)) continue;
@@ -2033,7 +2387,7 @@
       return items;
     }
 
-    const WORK_SHIFT_CODES = ['T1', 'T2', 'T3', 'T4'];
+    const WORK_SHIFT_CODES = ['T0', 'T1', 'T2', 'T3'];
 
     function getBaseOrCertaWorkShiftsForElementOnDate(elementId, dateISO) {
       const elId = Number(elementId);
@@ -2205,8 +2559,9 @@
     function getManualItemsForElement(elementId, dateISO) {
       const manualKey = `${dateISO}|${elementId}`;
       if (appState.manualOverrides && Array.isArray(appState.manualOverrides[manualKey])) {
+        const userShifts = getUserShifts();
         return appState.manualOverrides[manualKey]
-          .filter((it) => it && appState.shifts && Boolean(appState.shifts[it.code]))
+          .filter((it) => it && (Boolean(userShifts[it.code]) || Boolean(DEFAULT_SHIFTS[it.code])))
           .map((it) => ({ ...it, isManual: true }));
       }
       return null;
@@ -2233,7 +2588,7 @@
     function getDayItemsForElement(elementId, dateISO) {
       const manualToday = getManualItemsForElement(elementId, dateISO);
       const computedToday = getComputedDayItemsForElement(elementId, dateISO);
-      const useComputedToday = manualToday === null || hasNormalSwapOnDate(elementId, dateISO);
+      const useComputedToday = manualToday === null || hasSwapOverrideOnDate(elementId, dateISO);
 
       if (!appState.t1Minus1) {
         return useComputedToday ? computedToday : manualToday;
@@ -2245,18 +2600,18 @@
       if (!useComputedToday) {
         items = manualToday.map((it) => ({ ...it }));
       } else {
-        items = computedToday.filter((it) => it.code !== 'T1').map((it) => ({ ...it }));
-        if (computedToday.some((it) => it.code === 'T1')) {
+        items = computedToday.filter((it) => it.code !== 'T0').map((it) => ({ ...it }));
+        if (computedToday.some((it) => it.code === 'T0')) {
           hadAutoT1RemovedToday = true;
         }
       }
 
       const nextDateISO = addDaysISO(dateISO, 1);
       const manualNext = getManualItemsForElement(elementId, nextDateISO);
-      const nextUseComputed = manualNext === null || hasNormalSwapOnDate(elementId, nextDateISO);
+      const nextUseComputed = manualNext === null || hasSwapOverrideOnDate(elementId, nextDateISO);
       const nextAutoT1Items = !nextUseComputed
         ? []
-        : getComputedDayItemsForElement(elementId, nextDateISO).filter((it) => it.code === 'T1');
+        : getComputedDayItemsForElement(elementId, nextDateISO).filter((it) => it.code === 'T0');
 
       if (nextAutoT1Items.length > 0) {
         if (useComputedToday) {
@@ -2267,11 +2622,11 @@
           items.push({
             ...t1It,
             isShiftedT1: true,
-            note: `${baseNote}T1 antecipado do dia ${formatDatePT(nextDateISO)} (T1-1)`
+            note: `${baseNote}T0 antecipado do dia ${formatDatePT(nextDateISO)} (T0-1)`
           });
         });
       } else if (hadAutoT1RemovedToday && items.length === 0) {
-        items = [{ code: 'F', swapped: false, note: 'T1 antecipado para o dia anterior (T1-1)' }];
+        items = [{ code: 'F', swapped: false, note: 'T0 antecipado para o dia anterior (T0-1)' }];
       }
 
       return items;
@@ -2483,6 +2838,11 @@
     }
 
     function setNote(dateISO, elementId, text, shiftKey = '') {
+      const myUid = getCurrentUserId();
+      if (!myUid || Number(elementId) !== Number(myUid)) {
+        showToast('Só pode registar observações nos seus próprios turnos.');
+        return;
+      }
       const prevSnap = snapshotCalendarDiffState(appState);
       const u = getUserNotePrefix();
       const key = shiftKey ? `${u}${dateISO}|${elementId}|${shiftKey}` : `${u}${dateISO}|${elementId}`;
@@ -2597,6 +2957,14 @@
     /* ==================== MODAL CLIQUE PROLONGADO (ALTERAR / ADICIONAR TURNO) ==================== */
 
     function openQuickShiftEditModal(dateISO) {
+      if (isGuest()) {
+        showToast('Modo de leitura: convidados não podem alterar turnos.');
+        return;
+      }
+      if (!isAdmin() && !userHasOwnSchedule(getCurrentUserId())) {
+        showToast('Lance primeiro a sua escala no menu Escala para poder alterar turnos no calendário.');
+        return;
+      }
       if (appState.elements.length === 0) {
         showToast('Registe primeiro elementos no menu Elementos.');
         openElementsModal();
@@ -2708,17 +3076,31 @@
               updatedList = existing.filter((it) => it.code !== code);
               showToast(`Turno ${getShiftConfig(code).code} retirado do dia ${formatDatePT(dateISO)}.`);
             } else {
-              const baseList = code === 'F' ? existing : existing.filter((it) => it.code !== 'F');
-              updatedList = [
-                ...baseList,
-                {
-                  code,
-                  swapped: baseList.length > 0,
-                  note: 'Alteração manual no dia',
-                  isManual: true
-                }
-              ];
-              showToast(`Turno ${getShiftConfig(code).code} acrescentado no dia ${formatDatePT(dateISO)}.`);
+              const isOffOrAbsence = code === 'F' || isAbsenceScheduleCode(code);
+              if (isOffOrAbsence) {
+                updatedList = [
+                  {
+                    code,
+                    swapped: false,
+                    note: 'Alteração manual no dia',
+                    isManual: true
+                  }
+                ];
+              } else {
+                const baseList = existing.filter(
+                  (it) => it.code !== 'F' && !isAbsenceScheduleCode(it.code)
+                );
+                updatedList = [
+                  ...baseList,
+                  {
+                    code,
+                    swapped: baseList.length > 0,
+                    note: 'Alteração manual no dia',
+                    isManual: true
+                  }
+                ];
+              }
+              showToast(`Turno ${getShiftConfig(code).code} aplicado no dia ${formatDatePT(dateISO)}.`);
             }
 
             const prevSnap = snapshotCalendarDiffState(appState);
@@ -2738,11 +3120,14 @@
               note: it.note || '',
               isManual: true
             }));
-            const filtered = code === 'F' ? existing : existing.filter((it) => it.code !== 'F');
+            const isOffOrAbsence = code === 'F' || isAbsenceScheduleCode(code);
+            const filtered = isOffOrAbsence
+              ? []
+              : existing.filter((it) => it.code !== 'F' && !isAbsenceScheduleCode(it.code));
             filtered.push({
               code,
-              swapped: true,
-              note: 'Turno adicional no dia',
+              swapped: !isOffOrAbsence && filtered.length > 0,
+              note: isOffOrAbsence ? 'Alteração manual no dia' : 'Turno adicional no dia',
               isManual: true
             });
             const prevSnap = snapshotCalendarDiffState(appState);
@@ -2803,7 +3188,7 @@
       if (c === 'F' || c === 'FOLGA') {
         return includeFolga ? 4 : -1;
       }
-      const order = appState.t1Minus1 ? ['T2', 'T3', 'T4', 'T1'] : ['T1', 'T2', 'T3', 'T4'];
+      const order = appState.t1Minus1 ? ['T1', 'T2', 'T3', 'T0'] : ['T0', 'T1', 'T2', 'T3'];
       const idx = order.indexOf(c);
       if (idx !== -1) return idx;
       return -1;
@@ -2966,7 +3351,8 @@
           topRow.appendChild(holTag);
         }
 
-        const hasNote = appState.elements.some((el) => hasAnyNoteForElementOnDate(dateISO, el.id));
+        const myUid = getCurrentUserId();
+        const hasNote = myUid ? hasAnyNoteForElementOnDate(dateISO, myUid) : false;
         if (hasNote) {
           const dot = document.createElement('span');
           dot.className = `absolute right-1 w-1.5 h-1.5 rounded-full ${isToday ? 'bg-slate-950' : 'bg-amber-400'}`;
@@ -2978,12 +3364,9 @@
         content.style.padding = '4px';
 
         const activeScheduledElements = getElementsWithScheduleOrShifts();
-        if (activeScheduledElements.length === 0) {
-          content.className = 'w-full flex-1 flex flex-col items-center justify-center';
-          content.innerHTML = `<span class="text-[10px] text-slate-600">—</span>`;
-        } else if (appState.displayMode === 'individual') {
+        if (appState.displayMode === 'individual') {
           content.className = 'w-full flex-1 flex flex-col items-stretch justify-center gap-1 px-0.5';
-          const elObj = (appState.selectedElement && elementHasScheduleOrShifts(appState.selectedElement) ? getElementById(appState.selectedElement) : null) || activeScheduledElements[0];
+          const elObj = (appState.selectedElement ? getElementById(appState.selectedElement) : null) || activeScheduledElements[0];
           const items = elObj ? getDayItemsForElement(elObj.id, dateISO) : [];
           if (items.length === 0) {
             content.innerHTML = `<span class="text-[10px] text-slate-600 text-center">—</span>`;
@@ -2992,6 +3375,9 @@
               content.innerHTML += createShiftBadgeHTML(it, 'individual-wide');
             });
           }
+        } else if (activeScheduledElements.length === 0) {
+          content.className = 'w-full flex-1 flex flex-col items-center justify-center';
+          content.innerHTML = `<span class="text-[10px] text-slate-600">—</span>`;
         } else {
           content.className = 'w-full flex flex-col items-stretch gap-1 overflow-hidden';
           const mainEl = getElementById(appState.selectedElement) || appState.elements[0];
@@ -3078,7 +3464,9 @@
       const container = document.getElementById('monthContinuousView');
       const target = container.querySelector(`.month-block[data-year="${year}"][data-month="${monthIndex}"]`);
       if (target) {
-        target.scrollIntoView({ behavior, block: 'start' });
+        requestAnimationFrame(() => {
+          target.scrollIntoView({ behavior, block: 'start' });
+        });
       }
     }
 
@@ -3086,11 +3474,12 @@
 
     function getElementsForDateInMode(dateISO) {
       const activeScheduled = getElementsWithScheduleOrShifts();
-      if (activeScheduled.length === 0) return [];
-      const mainEl = (appState.selectedElement && elementHasScheduleOrShifts(appState.selectedElement) ? getElementById(appState.selectedElement) : null) || activeScheduled[0];
+      const selectedObj = appState.selectedElement ? getElementById(appState.selectedElement) : null;
       if (appState.displayMode === 'individual') {
-        return mainEl ? [mainEl] : [];
+        return selectedObj ? [selectedObj] : (activeScheduled[0] ? [activeScheduled[0]] : []);
       }
+      if (activeScheduled.length === 0) return [];
+      const mainEl = selectedObj || activeScheduled[0];
       if (appState.displayMode === 'el_trocas') {
         return mainEl ? getSwapPartnersOnDate(mainEl.id, dateISO) : [];
       }
@@ -3160,7 +3549,8 @@
               return c !== 'F' && c !== 'FOLGA';
             });
           }
-          const note = hasAnyNoteForElementOnDate(dISO, el.id);
+          const isOwnElement = Number(el.id) === Number(getCurrentUserId());
+          const note = isOwnElement && hasAnyNoteForElementOnDate(dISO, el.id);
 
           if (appState.displayMode !== 'individual' && items.length > 0) {
             return `
@@ -3324,7 +3714,8 @@
           });
         }
         const swapNotes = items.map((i) => i.note).filter(Boolean).join(' • ');
-        const notesInputsHtml = buildElementNotesHTML(dISO, el, items, 'day');
+        const isOwnElement = Number(el.id) === Number(getCurrentUserId());
+        const notesInputsHtml = isOwnElement ? buildElementNotesHTML(dISO, el, items, 'day') : '';
 
         const row = document.createElement('div');
         row.className = 'bg-slate-800/70 border border-slate-700/80 rounded-xl p-2.5 space-y-2';
@@ -3481,9 +3872,13 @@
         const prefId = appState.preferredElementId ? Number(appState.preferredElementId) : null;
         const prefEl = prefId ? getElementById(prefId) : null;
 
-        const visibleModalElements = appState.elements.filter((el) =>
-          elementHasScheduleOrShifts(el.id) || hasAnyNoteForElementOnDate(dateISO, el.id)
-        );
+        const myUidModal = getCurrentUserId();
+        const visibleModalElements = (isGuest() && currentUser.preferredElementId)
+          ? appState.elements.filter((el) => Number(el.id) === Number(currentUser.preferredElementId))
+          : appState.elements.filter((el) =>
+              elementHasScheduleOrShifts(el.id) ||
+              (myUidModal && Number(el.id) === Number(myUidModal) && hasAnyNoteForElementOnDate(dateISO, el.id))
+            );
         const validPrefEl = prefEl && visibleModalElements.some((el) => Number(el.id) === Number(prefEl.id)) ? prefEl : null;
 
         const otherElements = visibleModalElements
@@ -3508,7 +3903,8 @@
           const isPref = prefId && Number(el.id) === prefId;
           const items = getDayItemsForElement(el.id, dateISO);
           const swapNotes = items.map((i) => i.note).filter(Boolean).join(' • ');
-          const notesInputsHtml = buildElementNotesHTML(dateISO, el, items, 'modal');
+          const isOwnModalEl = myUidModal && Number(el.id) === Number(myUidModal);
+          const notesInputsHtml = isOwnModalEl ? buildElementNotesHTML(dateISO, el, items, 'modal') : '';
 
           html += `
             <div class="bg-slate-800/80 border ${isPref ? 'border-amber-400/70' : 'border-slate-700'} rounded-2xl p-3 space-y-2">
@@ -3591,11 +3987,22 @@
     }
 
     function openElementsModal() {
-      if (!isAdmin()) {
-        showToast('Acesso reservado ao Administrador (Nível 1).');
+      if (isGuest()) {
+        showToast('Acesso não disponível para convidados.');
         return;
       }
       resetElementForm();
+      const admin = isAdmin();
+      const modalBody = document.querySelector('#elementsModal > div > div.overflow-y-auto');
+      if (modalBody) {
+        const children = modalBody.children;
+        if (children[0]) children[0].classList.toggle('hidden', !admin);
+        if (children[1]) children[1].classList.toggle('hidden', !admin);
+      }
+      const sortWrap = document.getElementById('elementsSortSelect')?.parentElement;
+      if (sortWrap) sortWrap.classList.toggle('hidden', !admin);
+      const goScheduleBtn = document.getElementById('btnGoToScheduleFromElements');
+      if (goScheduleBtn) goScheduleBtn.classList.toggle('hidden', !admin);
       renderElementsManagementList();
       document.getElementById('elementsModal').classList.remove('hidden');
     }
@@ -3660,6 +4067,10 @@
     }
 
     function getHeaderOrderedElements() {
+      if (isGuest() && currentUser.preferredElementId) {
+        const hostEl = getElementById(currentUser.preferredElementId);
+        return hostEl ? [hostEl] : [];
+      }
       const sortedByScale = getElementsWithScheduleOrShifts(getSortedElements('scaleNum'));
       const prefId = appState.preferredElementId ? Number(appState.preferredElementId) : null;
       if (!prefId) return sortedByScale;
@@ -3699,106 +4110,342 @@
       const countLbl = document.getElementById('elementsCountLabel');
       const sortSel = document.getElementById('elementsSortSelect');
       if (sortSel) sortSel.value = appState.elementsSortMode || 'scaleNum';
-      countLbl.textContent = appState.elements.length;
 
-      if (appState.elements.length === 0) {
-        list.innerHTML = `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-3 text-center">Ainda não existem elementos. Preencha os campos acima ou importe um backup de elementos.</p>`;
+      const admin = isAdmin();
+      const uid = getCurrentUserId();
+      const sortedElements = admin
+        ? getSortedElements()
+        : appState.elements.filter((el) => Number(el.id) === uid);
+
+      countLbl.textContent = sortedElements.length;
+
+      if (sortedElements.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-3 text-center">Ainda não existem elementos disponíveis.</p>`;
         return;
       }
 
-      const sortedElements = getSortedElements();
-
       list.innerHTML = sortedElements.map((el) => {
         const isPref = Number(appState.preferredElementId) === Number(el.id);
+        const elementGuests = (appState.guests || []).filter((g) => Number(g.hostElementId) === Number(el.id));
+
+        const guestsChipsHtml = elementGuests.length > 0 ? `
+          <div class="mt-2 pt-2 border-t border-slate-700/70 space-y-1">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-purple-300">Convidados (${elementGuests.length}):</div>
+            ${elementGuests.map((g) => `
+              <div class="flex items-center justify-between gap-2 bg-slate-900/80 border border-slate-700/70 rounded-lg px-2 py-1 text-[11px]">
+                <div class="truncate text-slate-200">
+                  <strong class="text-white">${g.name}</strong> • <span class="text-sky-300">${g.email}</span>
+                </div>
+                <button type="button" data-guest-id="${g.id}" class="btn-del-host-guest px-2 py-0.5 rounded bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold text-[10px] shrink-0">✕</button>
+              </div>
+            `).join('')}
+          </div>
+        ` : '';
+
         return `
-          <div class="bg-slate-800/80 border ${isPref ? 'border-amber-400/70' : 'border-slate-700'} rounded-xl p-3 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <input type="checkbox" data-id="${el.id}" ${isPref ? 'checked' : ''} title="Elemento preferencial ao abrir a app" class="chk-pref-el w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" />
-              <div class="min-w-0">
-                <div class="font-bold text-white text-xs sm:text-sm truncate flex items-center gap-1.5">
-                  <span class="truncate">${el.name}</span>
-                  ${isPref ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">Preferencial</span>' : ''}
-                </div>
-                <div class="text-[11px] text-slate-300 mt-0.5">
-                  Categoria: <span class="text-slate-100 font-medium">${el.category || '—'}</span> •
-                  Nr. Escala: <span class="text-emerald-300 font-bold">${el.scaleNum || '—'}</span>${el.scaleName ? ` • Nome Escala: <span class="text-amber-200 font-semibold">${el.scaleName}</span>` : ''} •
-                  SRH: <span class="text-slate-100 font-medium">${el.srh || '—'}</span>
-                </div>
-                <div class="text-[10px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
-                  <span>Email: <strong class="text-sky-300">${el.email || 'Não definido'}</strong></span> •
-                  <span class="px-1.5 py-0.5 rounded font-bold ${Number(el.level) === 1 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-700 text-slate-200'}">Nível ${Number(el.level) === 1 ? '1 (Admin)' : '2'}</span> •
-                  <span>${el.password ? '🔑 Pass definida' : '🔓 1.ª entrada'}</span>
+          <div class="bg-slate-800/80 border ${isPref && admin ? 'border-amber-400/70' : 'border-slate-700'} rounded-xl p-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${admin ? `<input type="checkbox" data-id="${el.id}" ${isPref ? 'checked' : ''} title="Elemento preferencial ao abrir a app" class="chk-pref-el w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" />` : ''}
+                <div class="min-w-0">
+                  <div class="font-bold text-white text-xs sm:text-sm truncate flex items-center gap-1.5">
+                    <span class="truncate">${el.name}</span>
+                    ${isPref && admin ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">Preferencial</span>' : ''}
+                  </div>
+                  <div class="text-[11px] text-slate-300 mt-0.5">
+                    Categoria: <span class="text-slate-100 font-medium">${el.category || '—'}</span> •
+                    Nr. Escala: <span class="text-emerald-300 font-bold">${el.scaleNum || '—'}</span>${el.scaleName ? ` • Nome Escala: <span class="text-amber-200 font-semibold">${el.scaleName}</span>` : ''} •
+                    SRH: <span class="text-slate-100 font-medium">${el.srh || '—'}</span>
+                  </div>
+                  ${admin ? `
+                    <div class="text-[10px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <span>Email: <strong class="text-sky-300">${el.email || 'Não definido'}</strong></span> •
+                      <span class="px-1.5 py-0.5 rounded font-bold ${Number(el.level) === 1 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-700 text-slate-200'}">Nível ${Number(el.level) === 1 ? '1 (Admin)' : '2'}</span> •
+                      <span>${el.password ? '🔑 Pass definida' : '🔓 1.ª entrada'}</span>
+                    </div>
+                  ` : ''}
                 </div>
               </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-host-id="${el.id}" title="Criar Convidado (Nível 3)"
+                  class="btn-add-guest-for-el px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white">
+                  👤+ Convidado
+                </button>
+                ${admin ? `
+                  <button type="button" data-id="${el.id}" class="btn-edit-el px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Editar</button>
+                  <button type="button" data-id="${el.id}" class="btn-del-el px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs font-bold">✕</button>
+                ` : ''}
+              </div>
+            </div>
+            ${guestsChipsHtml}
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('.btn-add-guest-for-el').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openGuestFormModal(Number(btn.dataset.hostId), null);
+        });
+      });
+
+      list.querySelectorAll('.btn-del-host-guest').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const g = getGuestById(btn.dataset.guestId);
+          if (!g) return;
+          openConfirmDialog('Remover Convidado', `Deseja remover o convidado "${g.name}" (${g.email})?`, () => {
+            appState.guests = (appState.guests || []).filter((item) => Number(item.id) !== Number(g.id));
+            saveState();
+            renderElementsManagementList();
+            showToast('Convidado removido.');
+          });
+        });
+      });
+
+      if (admin) {
+        list.querySelectorAll('.chk-pref-el').forEach((chk) => {
+          chk.addEventListener('change', () => {
+            setPreferredElement(Number(chk.dataset.id));
+          });
+        });
+
+        list.querySelectorAll('.btn-edit-el').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const el = getElementById(btn.dataset.id);
+            if (!el) return;
+            document.getElementById('editElementId').value = String(el.id);
+            document.getElementById('elementFormTitle').textContent = `Editar Elemento: ${el.name}`;
+            document.getElementById('btnCancelEditElement').classList.remove('hidden');
+            document.getElementById('elInputName').value = el.name || '';
+            const catSelect = document.getElementById('elInputCategory');
+            if (el.category && !Array.from(catSelect.options).some((o) => o.value === el.category)) {
+              const opt = document.createElement('option');
+              opt.value = el.category;
+              opt.textContent = el.category;
+              catSelect.appendChild(opt);
+            }
+            catSelect.value = el.category || 'Guarda';
+            document.getElementById('elInputScaleNum').value = el.scaleNum || '';
+            document.getElementById('elInputScaleName').value = el.scaleName || '';
+            document.getElementById('elInputSRH').value = el.srh || '';
+            if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
+            if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = String(el.level || 2);
+            if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = el.password || '';
+            document.getElementById('elInputPreferred').checked = Number(appState.preferredElementId) === Number(el.id);
+          });
+        });
+
+        list.querySelectorAll('.btn-del-el').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const el = getElementById(btn.dataset.id);
+            if (!el) return;
+            openConfirmDialog(
+              'Remover Elemento',
+              `Deseja remover "${el.name}" e as respetivas escalas atribuídas?`,
+              () => {
+                appState.elements = appState.elements.filter((item) => Number(item.id) !== Number(el.id));
+                appState.schedules.forEach((s) => {
+                  if (Number(s.elementId) === Number(el.id) && typeof window.recordDeletedEntity === 'function') {
+                    window.recordDeletedEntity('schedule', s.id);
+                  }
+                });
+                appState.schedules = appState.schedules.filter((s) => Number(s.elementId) !== Number(el.id));
+                if (Number(appState.preferredElementId) === Number(el.id)) {
+                  appState.preferredElementId = null;
+                }
+                if (Number(appState.selectedElement) === Number(el.id)) {
+                  appState.selectedElement = appState.elements[0] ? appState.elements[0].id : null;
+                }
+                saveState();
+                syncControlsUI();
+                renderElementsManagementList();
+                renderActiveView();
+                showToast('Elemento removido.');
+              }
+            );
+          });
+        });
+      }
+    }
+
+    /* ==================== GESTÃO DE CONVIDADOS (NÍVEL 3) ==================== */
+
+    function openGuestFormModal(hostElementId = null, editGuestId = null) {
+      if (isGuest()) return;
+      const admin = isAdmin();
+      const editGuest = editGuestId ? getGuestById(editGuestId) : null;
+      const resolvedHostId = editGuest
+        ? (editGuest.hostElementId ? Number(editGuest.hostElementId) : null)
+        : (hostElementId ? Number(hostElementId) : getCurrentUserId());
+
+      document.getElementById('editGuestId').value = editGuest ? String(editGuest.id) : '';
+      document.getElementById('guestHostElementId').value = resolvedHostId ? String(resolvedHostId) : '';
+      document.getElementById('guestInputName').value = editGuest ? (editGuest.name || '') : '';
+      document.getElementById('guestInputEmail').value = editGuest ? (editGuest.email || '') : '';
+
+      const hostEl = resolvedHostId ? getElementById(resolvedHostId) : null;
+      document.getElementById('guestFormModalTitle').textContent = editGuest
+        ? `Editar Convidado: ${editGuest.name}`
+        : 'Novo Convidado (Nível 3)';
+      document.getElementById('guestFormModalSubtitle').textContent = hostEl
+        ? `Anfitrião: ${formatElementShortLabel(hostEl)} • Acesso só leitura`
+        : 'Convidado Nível 3 • Acesso só leitura';
+
+      const adminWrap = document.getElementById('guestAdminFieldsWrap');
+      adminWrap.classList.toggle('hidden', !admin);
+
+      if (admin) {
+        document.getElementById('guestInputPassword').value = editGuest ? (editGuest.password || '') : '';
+        const prefSel = document.getElementById('guestInputPreferredEl');
+        prefSel.innerHTML =
+          `<option value="">— Sem Elemento Preferencial (Vê Escalas e Trocas de Todos) —</option>` +
+          getAllOrderedElements().map((el) =>
+            `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
+          ).join('');
+
+        const defaultPref = editGuest
+          ? (editGuest.preferredElementId ? String(editGuest.preferredElementId) : '')
+          : (resolvedHostId ? String(resolvedHostId) : '');
+        prefSel.value = defaultPref;
+      }
+
+      document.getElementById('guestFormModal').classList.remove('hidden');
+    }
+
+    function closeGuestFormModal() {
+      document.getElementById('guestFormModal').classList.add('hidden');
+    }
+
+    function saveGuestFromForm() {
+      const admin = isAdmin();
+      const editId = document.getElementById('editGuestId').value;
+      const hostIdRaw = document.getElementById('guestHostElementId').value;
+      const name = document.getElementById('guestInputName').value.trim();
+      const email = document.getElementById('guestInputEmail').value.trim().toLowerCase();
+
+      if (!name || !email) {
+        showToast('Preencha o Nome do Convidado e o Email.');
+        return;
+      }
+
+      const dupEl = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
+      if (dupEl) {
+        showToast(`O email "${email}" já pertence ao elemento ${dupEl.name}.`);
+        return;
+      }
+      const dupGuest = (appState.guests || []).find(
+        (g) => String(g.email || '').trim().toLowerCase() === email && String(g.id) !== String(editId)
+      );
+      if (dupGuest) {
+        showToast(`O email "${email}" já pertence ao convidado ${dupGuest.name}.`);
+        return;
+      }
+
+      const hostElementId = hostIdRaw ? Number(hostIdRaw) : getCurrentUserId();
+      const password = admin ? (document.getElementById('guestInputPassword').value || '').trim() : '';
+      const prefVal = admin ? document.getElementById('guestInputPreferredEl').value : String(hostElementId || '');
+      const preferredElementId = prefVal ? Number(prefVal) : null;
+
+      if (!Array.isArray(appState.guests)) appState.guests = [];
+
+      if (editId) {
+        const g = getGuestById(editId);
+        if (g) {
+          g.name = name;
+          g.email = email;
+          if (admin) {
+            g.password = password;
+            g.preferredElementId = preferredElementId;
+          }
+        }
+        showToast('Convidado atualizado.');
+      } else {
+        appState.guests.push({
+          id: appState.nextGuestId++,
+          name,
+          email,
+          password,
+          level: 3,
+          hostElementId: hostElementId || null,
+          preferredElementId: admin ? preferredElementId : (hostElementId || null),
+          createdByLevel: admin ? 1 : 2
+        });
+        showToast(`Convidado "${name}" criado (Nível 3).`);
+      }
+
+      saveState();
+      closeGuestFormModal();
+      if (!document.getElementById('elementsModal').classList.contains('hidden')) {
+        renderElementsManagementList();
+      }
+      if (!document.getElementById('guestsModal').classList.contains('hidden')) {
+        renderGuestsManagementList();
+      }
+    }
+
+    function openGuestsModal() {
+      if (!isAdmin()) {
+        showToast('Acesso reservado ao Administrador (Nível 1).');
+        return;
+      }
+      renderGuestsManagementList();
+      document.getElementById('guestsModal').classList.remove('hidden');
+    }
+
+    function closeGuestsModal() {
+      document.getElementById('guestsModal').classList.add('hidden');
+    }
+
+    function renderGuestsManagementList() {
+      const list = document.getElementById('guestsManagementList');
+      const countLbl = document.getElementById('guestsCountLabel');
+      const guests = Array.isArray(appState.guests) ? appState.guests : [];
+      countLbl.textContent = guests.length;
+
+      if (guests.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-4 text-center">Ainda não existem convidados (Nível 3) registados.</p>`;
+        return;
+      }
+
+      list.innerHTML = guests.map((g) => {
+        const hostEl = g.hostElementId ? getElementById(g.hostElementId) : null;
+        const prefEl = g.preferredElementId ? getElementById(g.preferredElementId) : null;
+        const accessBadge = prefEl
+          ? `<span class="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200 border border-purple-400/40 font-bold">Preferencial: ${formatElementShortLabel(prefEl)}</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 font-bold">Acesso Global (Todos os Elementos)</span>`;
+
+        return `
+          <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0 space-y-1">
+              <div class="font-bold text-white text-xs sm:text-sm truncate">${g.name}</div>
+              <div class="text-[11px] text-slate-300 flex flex-wrap items-center gap-1.5">
+                <span>Email: <strong class="text-sky-300">${g.email}</strong></span> •
+                <span>Anfitrião: <strong class="text-slate-100">${hostEl ? formatElementShortLabel(hostEl) : 'Administrador'}</strong></span> •
+                <span>${g.password ? '🔑 Pass definida' : '🔓 1.ª entrada'}</span>
+              </div>
+              <div class="text-[10px]">${accessBadge}</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" data-id="${el.id}" class="btn-edit-el px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Editar</button>
-              <button type="button" data-id="${el.id}" class="btn-del-el px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs font-bold">✕</button>
+              <button type="button" data-id="${g.id}" class="btn-edit-guest px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Editar</button>
+              <button type="button" data-id="${g.id}" class="btn-del-guest px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs font-bold">✕</button>
             </div>
           </div>
         `;
       }).join('');
 
-      list.querySelectorAll('.chk-pref-el').forEach((chk) => {
-        chk.addEventListener('change', () => {
-          setPreferredElement(Number(chk.dataset.id));
-        });
+      list.querySelectorAll('.btn-edit-guest').forEach((btn) => {
+        btn.addEventListener('click', () => openGuestFormModal(null, Number(btn.dataset.id)));
       });
 
-      list.querySelectorAll('.btn-edit-el').forEach((btn) => {
+      list.querySelectorAll('.btn-del-guest').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const el = getElementById(btn.dataset.id);
-          if (!el) return;
-          document.getElementById('editElementId').value = String(el.id);
-          document.getElementById('elementFormTitle').textContent = `Editar Elemento: ${el.name}`;
-          document.getElementById('btnCancelEditElement').classList.remove('hidden');
-          document.getElementById('elInputName').value = el.name || '';
-          const catSelect = document.getElementById('elInputCategory');
-          if (el.category && !Array.from(catSelect.options).some((o) => o.value === el.category)) {
-            const opt = document.createElement('option');
-            opt.value = el.category;
-            opt.textContent = el.category;
-            catSelect.appendChild(opt);
-          }
-          catSelect.value = el.category || 'Guarda';
-          document.getElementById('elInputScaleNum').value = el.scaleNum || '';
-          document.getElementById('elInputScaleName').value = el.scaleName || '';
-          document.getElementById('elInputSRH').value = el.srh || '';
-          if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
-          if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = String(el.level || 2);
-          if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = el.password || '';
-          document.getElementById('elInputPreferred').checked = Number(appState.preferredElementId) === Number(el.id);
-        });
-      });
-
-      list.querySelectorAll('.btn-del-el').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const el = getElementById(btn.dataset.id);
-          if (!el) return;
-          openConfirmDialog(
-            'Remover Elemento',
-            `Deseja remover "${el.name}" e as respetivas escalas atribuídas?`,
-            () => {
-              appState.elements = appState.elements.filter((item) => Number(item.id) !== Number(el.id));
-              appState.schedules.forEach((s) => {
-                if (Number(s.elementId) === Number(el.id) && typeof window.recordDeletedEntity === 'function') {
-                  window.recordDeletedEntity('schedule', s.id);
-                }
-              });
-              appState.schedules = appState.schedules.filter((s) => Number(s.elementId) !== Number(el.id));
-              if (Number(appState.preferredElementId) === Number(el.id)) {
-                appState.preferredElementId = null;
-              }
-              if (Number(appState.selectedElement) === Number(el.id)) {
-                appState.selectedElement = appState.elements[0] ? appState.elements[0].id : null;
-              }
-              saveState();
-              syncControlsUI();
-              renderElementsManagementList();
-              renderActiveView();
-              showToast('Elemento removido.');
-            }
-          );
+          const g = getGuestById(btn.dataset.id);
+          if (!g) return;
+          openConfirmDialog('Remover Convidado', `Deseja remover "${g.name}" (${g.email})?`, () => {
+            appState.guests = (appState.guests || []).filter((item) => Number(item.id) !== Number(g.id));
+            saveState();
+            renderGuestsManagementList();
+            showToast('Convidado removido.');
+          });
         });
       });
     }
@@ -4073,11 +4720,11 @@
       const fltHours = fltCfg.hours ? ` — ${fltCfg.hours}` : '';
       cycleSel.innerHTML = `
         <option value="">-- Selecione o Turno Inicial --</option>
-        <option value="0">1.º Dia: ${getShiftConfig('T1').code} — ${getShiftConfig('T1').hours || '00:00 - 08:00'}</option>
+        <option value="0">1.º Dia: ${getShiftConfig('T0').code} — ${getShiftConfig('T0').hours || '00:00 - 08:00'}</option>
         <option value="1">2.º Dia: ${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})</option>
-        <option value="2">3.º Dia: ${getShiftConfig('T2').code} — ${getShiftConfig('T2').hours || '08:00 - 16:00'}</option>
-        <option value="3">4.º Dia: ${getShiftConfig('T3').code} — ${getShiftConfig('T3').hours || '08:00 - 19:00'}</option>
-        <option value="4">5.º Dia: ${getShiftConfig('T4').code} — ${getShiftConfig('T4').hours || '16:00 - 00:00'}</option>
+        <option value="2">3.º Dia: ${getShiftConfig('T1').code} — ${getShiftConfig('T1').hours || '08:00 - 16:00'}</option>
+        <option value="3">4.º Dia: ${getShiftConfig('T2').code} — ${getShiftConfig('T2').hours || '08:00 - 19:00'}</option>
+        <option value="4">5.º Dia: ${getShiftConfig('T3').code} — ${getShiftConfig('T3').hours || '16:00 - 00:00'}</option>
         <option value="5">6.º Dia: ${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})</option>
         <option value="FER">${ferCfg.label || 'Férias'} (${ferCfg.code})${ferHours}</option>
         <option value="FLT">${fltCfg.label || 'Falta'} (${fltCfg.code})${fltHours}</option>
@@ -4213,11 +4860,11 @@
       const ferCfg = getShiftConfig('FER');
       const fltCfg = getShiftConfig('FLT');
       const cycleLabels = {
-        0: `${getShiftConfig('T1').code} (${getShiftConfig('T1').hours || '00:00-08:00'})`,
+        0: `${getShiftConfig('T0').code} (${getShiftConfig('T0').hours || '00:00-08:00'})`,
         1: `${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})`,
-        2: `${getShiftConfig('T2').code} (${getShiftConfig('T2').hours || '08:00-16:00'})`,
-        3: `${getShiftConfig('T3').code} (${getShiftConfig('T3').hours || '08:00-19:00'})`,
-        4: `${getShiftConfig('T4').code} (${getShiftConfig('T4').hours || '16:00-00:00'})`,
+        2: `${getShiftConfig('T1').code} (${getShiftConfig('T1').hours || '08:00-16:00'})`,
+        3: `${getShiftConfig('T2').code} (${getShiftConfig('T2').hours || '08:00-19:00'})`,
+        4: `${getShiftConfig('T3').code} (${getShiftConfig('T3').hours || '16:00-00:00'})`,
         5: `${getShiftConfig('F').label || 'Folga'} (${getShiftConfig('F').code})`,
         FER: `${ferCfg.label || 'Férias'} (${ferCfg.code}${ferCfg.hours ? ` • ${ferCfg.hours}` : ''})`,
         FLT: `${fltCfg.label || 'Falta'} (${fltCfg.code}${fltCfg.hours ? ` • ${fltCfg.hours}` : ''})`
@@ -4512,22 +5159,22 @@
 
     function getCertasRequiredShiftForSlot(slot) {
       if (activeCertasSubType === '1_2') {
-        if (slot === 'A') return 'T4';
-        if (slot === 'B') return 'T2';
-        if (slot === 'C') return 'T1';
+        if (slot === 'A') return 'T3';
+        if (slot === 'B') return 'T1';
+        if (slot === 'C') return 'T0';
         return null;
       }
       const elev = document.getElementById('swap24Elevador').value;
       if (elev === '16-00') {
-        if (slot === 'A') return 'T4';
-        if (slot === 'B') return 'T2';
-        if (slot === 'C') return 'T1';
+        if (slot === 'A') return 'T3';
+        if (slot === 'B') return 'T1';
+        if (slot === 'C') return 'T0';
         return null;
       }
       if (elev === '08-16') {
-        if (slot === 'A') return 'T2';
-        if (slot === 'B') return 'T4';
-        if (slot === 'C') return 'T1';
+        if (slot === 'A') return 'T1';
+        if (slot === 'B') return 'T3';
+        if (slot === 'C') return 'T0';
         return null;
       }
       return null;
@@ -4897,10 +5544,10 @@
 
     function mapShiftCodeToExcelCol(code) {
       const c = String(code || '').toUpperCase();
-      if (c === 'T2' || c === '08-16') return '08-16';
-      if (c === 'T3' || c === '08-19') return '08-19';
-      if (c === 'T4' || c === '16-00') return '16-00';
-      if (c === 'T1' || c === '00-08') return '00-08';
+      if (c === 'T1' || c === '08-16') return '08-16';
+      if (c === 'T2' || c === '08-19') return '08-19';
+      if (c === 'T3' || c === '16-00') return '16-00';
+      if (c === 'T0' || c === '00-08') return '00-08';
       return '';
     }
 
@@ -4972,7 +5619,7 @@
               const dPlus4 = addDaysISO(startDate, d + 4);
               if (phase === 0) {
                 if (d === 0) {
-                  // Na data inicial (d = 0), Elemento C tem T1 (00-08) e quem faz é o Elemento A
+                  // Na data inicial (d = 0), Elemento C tem T0 (00-08) e quem faz é o Elemento A
                   pushEntry(2, 'trocar', curISO, '00-08', elA);
                 }
                 pushEntry(0, 'trocar', curISO, '16-00', elB);
@@ -5854,6 +6501,7 @@
               code: abs.code,
               startDate: abs.startDate,
               endDate: abs.endDate,
+              isManual: Boolean(abs.isManual),
               context: item.label
             });
           }
@@ -5955,6 +6603,7 @@
             code: absInRange.code,
             startDate: absInRange.startDate,
             endDate: absInRange.endDate,
+            isManual: Boolean(absInRange.isManual),
             context: `período ${formatDatePT(startDate)} a ${formatDatePT(endDate)}`
           });
         }
@@ -6079,14 +6728,20 @@
       commitCertas(false);
     }
 
-    /* ==================== MODAL CORES E SIGLAS (EDITAR & APAGAR TURNOS) ==================== */
+    /* ==================== MODAL PERSONALIZAR CORES E SIGLAS (INDIVIDUAL) ==================== */
 
     function removeShiftFromCalendarAndState(key) {
+      if (CORE_SHIFT_KEYS.includes(key)) {
+        showToast('Os turnos base não podem ser apagados.');
+        return;
+      }
+
       let removedManualCount = 0;
-      let removedSwapCount = 0;
+      const uid = getCurrentUserId();
 
       if (appState.manualOverrides && typeof appState.manualOverrides === 'object') {
         Object.keys(appState.manualOverrides).forEach((manualKey) => {
+          if (uid && !manualKey.endsWith(`|${uid}`)) return;
           const arr = appState.manualOverrides[manualKey];
           if (!Array.isArray(arr)) return;
           const filtered = arr.filter((it) => it && it.code !== key);
@@ -6097,37 +6752,25 @@
         });
       }
 
-      if (Array.isArray(appState.swapRules)) {
-        const beforeSwaps = appState.swapRules.length;
-        appState.swapRules.forEach((r) => {
-          if (r.category === 'normal' && r.shiftCode === key && typeof window.recordDeletedEntity === 'function') {
-            window.recordDeletedEntity('swap', r.id);
-          }
-        });
-        appState.swapRules = appState.swapRules.filter(
-          (r) => !(r.category === 'normal' && r.shiftCode === key)
-        );
-        removedSwapCount = beforeSwaps - appState.swapRules.length;
-      }
-
-      delete appState.shifts[key];
+      const userShifts = getUserShifts();
+      delete userShifts[key];
 
       saveState();
       syncControlsUI();
       renderActiveView();
       openCustomizeModal();
 
-      const totalRemoved = removedManualCount + removedSwapCount;
-      if (totalRemoved > 0) {
-        showToast(`Turno apagado e retirado do calendário (${totalRemoved} ocorrência(s)).`);
+      if (removedManualCount > 0) {
+        showToast(`Turno personalizado apagado e retirado do seu calendário (${removedManualCount} ocorrência(s)).`);
       } else {
-        showToast('Turno apagado.');
+        showToast('Turno personalizado apagado.');
       }
     }
 
     function openCustomizeModal() {
       const body = document.getElementById('customizeModalBody');
       const allKeys = getAllShiftKeys();
+      const canCreate = canCreateCustomShifts();
 
       const existingRowsHtml = allKeys.map((key) => {
         const cfg = getShiftConfig(key);
@@ -6143,25 +6786,27 @@
                 <span class="shift-preview-badge inline-flex items-center justify-center font-extrabold rounded-md text-xs px-2.5 py-1 shrink-0"
                   style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}</span>
                 <span class="text-[11px] font-bold uppercase tracking-wider ${isCore ? 'text-slate-400' : 'text-emerald-300'} truncate">
-                  ${isCore ? `Turno Base (${key})` : 'Turno Personalizado'}
+                  ${isCore ? `Turno Base (${key}) — Protegido` : 'Turno Personalizado (Pessoal)'}
                 </span>
               </div>
-              <button type="button" data-key="${key}" title="Apagar turno"
-                class="btn-delete-shift-type px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/60 text-rose-300 font-bold text-xs shrink-0 transition">
-                🗑️ Apagar
-              </button>
+              ${isCore ? '' : `
+                <button type="button" data-key="${key}" title="Apagar turno personalizado"
+                  class="btn-delete-shift-type px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/60 text-rose-300 font-bold text-xs shrink-0 transition">
+                  🗑️ Apagar
+                </button>
+              `}
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
-                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Nome do Turno</label>
-                <input type="text" data-key="${key}" value="${safeLabel}" placeholder="Ex.: 1.º Turno / Reforço"
-                  class="shift-label-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white" />
+                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Nome do Turno ${isCore ? '(Fixo)' : ''}</label>
+                <input type="text" data-key="${key}" value="${safeLabel}" ${isCore ? 'readonly disabled' : ''} placeholder="Ex.: Reforço"
+                  class="shift-label-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold ${isCore ? 'text-slate-400 opacity-70 cursor-not-allowed' : 'text-white'}" />
               </div>
               <div>
-                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Horário</label>
-                <input type="text" data-key="${key}" value="${safeHours}" placeholder="Ex.: 08:00 - 16:00"
-                  class="shift-hours-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white" />
+                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Horário ${isCore ? '(Fixo)' : ''}</label>
+                <input type="text" data-key="${key}" value="${safeHours}" ${isCore ? 'readonly disabled' : ''} placeholder="Ex.: 08:00 - 16:00"
+                  class="shift-hours-input w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-semibold ${isCore ? 'text-slate-400 opacity-70 cursor-not-allowed' : 'text-white'}" />
               </div>
             </div>
 
@@ -6189,31 +6834,15 @@
         `;
       }).join('');
 
-      const curAppBg = appState.appBgColor || '#020617';
+      const curAppBg = getUserAppBgColor();
 
-      body.innerHTML = `
-        <div class="bg-slate-800/80 border border-sky-500/40 rounded-2xl p-3.5 space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h4 class="font-bold text-sky-300 text-xs uppercase tracking-wider">Cor de Fundo da Aplicação</h4>
-              <p class="text-[11px] text-slate-400">Padrão: Preto. Se escolher fundo claro, o texto sem cor definida passa a preto automaticamente.</p>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button type="button" id="btnResetAppBgBlack" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-slate-200">
-                Preto
-              </button>
-              <input type="color" id="appBgColorInput" value="${curAppBg}"
-                class="w-9 h-9 rounded-xl bg-transparent border border-slate-600 cursor-pointer" />
-            </div>
-          </div>
-        </div>
-
+      const createShiftSectionHtml = canCreate ? `
         <div class="bg-slate-800/80 border border-emerald-500/40 rounded-2xl p-3.5 space-y-2.5">
-          <h4 class="font-bold text-emerald-300 text-xs uppercase tracking-wider">+ Criar Novo Turno</h4>
+          <h4 class="font-bold text-emerald-300 text-xs uppercase tracking-wider">+ Criar Novo Turno (Pessoal)</h4>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nome do Turno *</label>
-              <input id="newShiftLabelInput" type="text" placeholder="Ex.: Reforço / Diligência / Férias" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 text-xs" />
+              <input id="newShiftLabelInput" type="text" placeholder="Ex.: Reforço / Diligência" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 text-xs" />
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Horário (opcional)</label>
@@ -6240,9 +6869,29 @@
             </button>
           </div>
         </div>
+      ` : '';
+
+      body.innerHTML = `
+        <div class="bg-slate-800/80 border border-sky-500/40 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="font-bold text-sky-300 text-xs uppercase tracking-wider">Cor de Fundo da Aplicação</h4>
+              <p class="text-[11px] text-slate-400">Padrão: Branco. Definição individual para a sua conta.</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" id="btnResetAppBgWhite" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-slate-200">
+                Branco
+              </button>
+              <input type="color" id="appBgColorInput" value="${curAppBg}"
+                class="w-9 h-9 rounded-xl bg-transparent border border-slate-600 cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        ${createShiftSectionHtml}
 
         <div class="space-y-2.5">
-          <h4 class="font-bold text-slate-300 text-xs uppercase tracking-wider">Turnos Existentes (Editar / Apagar)</h4>
+          <h4 class="font-bold text-slate-300 text-xs uppercase tracking-wider">Turnos Existentes (Personalização Individual)</h4>
           ${existingRowsHtml}
         </div>
       `;
@@ -6253,11 +6902,11 @@
           applyAppBackgroundColor(appBgInp.value);
         });
       }
-      const btnResetBg = document.getElementById('btnResetAppBgBlack');
+      const btnResetBg = document.getElementById('btnResetAppBgWhite');
       if (btnResetBg && appBgInp) {
         btnResetBg.addEventListener('click', () => {
-          appBgInp.value = '#020617';
-          applyAppBackgroundColor('#020617');
+          appBgInp.value = '#ffffff';
+          applyAppBackgroundColor('#ffffff');
         });
       }
 
@@ -6277,46 +6926,52 @@
         txtInp.addEventListener('input', syncPreview);
       });
 
-      document.getElementById('btnAddNewShiftType').addEventListener('click', () => {
-        const label = document.getElementById('newShiftLabelInput').value.trim();
-        const hours = document.getElementById('newShiftHoursInput').value.trim();
-        const code = document.getElementById('newShiftCodeInput').value.trim().toUpperCase();
-        const bg = document.getElementById('newShiftBgInput').value;
-        const text = document.getElementById('newShiftTextInput').value;
+      const btnAdd = document.getElementById('btnAddNewShiftType');
+      if (btnAdd) {
+        btnAdd.addEventListener('click', () => {
+          if (!canCreateCustomShifts()) return;
+          const label = document.getElementById('newShiftLabelInput').value.trim();
+          const hours = document.getElementById('newShiftHoursInput').value.trim();
+          const code = document.getElementById('newShiftCodeInput').value.trim().toUpperCase();
+          const bg = document.getElementById('newShiftBgInput').value;
+          const text = document.getElementById('newShiftTextInput').value;
 
-        if (!label || !code) {
-          showToast('Preencha o Nome e a Sigla do novo turno.');
-          return;
-        }
+          if (!label || !code) {
+            showToast('Preencha o Nome e a Sigla do novo turno.');
+            return;
+          }
 
-        const existingKey = getAllShiftKeys().find(
-          (k) => k.toUpperCase() === code || (appState.shifts[k] && appState.shifts[k].code.toUpperCase() === code)
-        );
-        if (existingKey) {
-          showToast(`Já existe um turno com a sigla "${code}".`);
-          return;
-        }
+          const userShifts = getUserShifts();
+          const existingKey = getAllShiftKeys().find(
+            (k) => k.toUpperCase() === code || (userShifts[k] && userShifts[k].code.toUpperCase() === code)
+          );
+          if (existingKey) {
+            showToast(`Já existe um turno com a sigla "${code}".`);
+            return;
+          }
 
-        appState.shifts[code] = {
-          code,
-          label,
-          hours,
-          bg,
-          text
-        };
-        saveState();
-        syncControlsUI();
-        openCustomizeModal();
-        showToast(`Turno "${code}" (${label}) criado! Disponível em Trocas Normais e no clique prolongado.`);
-      });
+          userShifts[code] = {
+            code,
+            label,
+            hours,
+            bg,
+            text
+          };
+          saveState();
+          syncControlsUI();
+          openCustomizeModal();
+          showToast(`Turno pessoal "${code}" (${label}) criado!`);
+        });
+      }
 
       body.querySelectorAll('.btn-delete-shift-type').forEach((btn) => {
         btn.addEventListener('click', () => {
           const key = btn.dataset.key;
+          if (CORE_SHIFT_KEYS.includes(key)) return;
           const cfg = getShiftConfig(key);
           openConfirmDialog(
-            'Apagar Turno',
-            `Deseja mesmo apagar o turno "${cfg.code}" (${cfg.label})? Este turno será também retirado do calendário onde tiver sido aplicado.`,
+            'Apagar Turno Personalizado',
+            `Deseja mesmo apagar o seu turno "${cfg.code}" (${cfg.label})? Este turno será também retirado do seu calendário onde tiver sido aplicado.`,
             () => {
               removeShiftFromCalendarAndState(key);
             }
@@ -6328,49 +6983,50 @@
     }
 
     function closeCustomizeModal() {
-      applyAppBackgroundColor(appState.appBgColor || '#020617');
+      applyAppBackgroundColor(getUserAppBgColor());
       document.getElementById('customizeModal').classList.add('hidden');
     }
 
     function saveShiftColors() {
       const body = document.getElementById('customizeModalBody');
+      const prefs = getCurrentUserPrefs();
       const appBgInp = document.getElementById('appBgColorInput');
       if (appBgInp && appBgInp.value) {
-        appState.appBgColor = appBgInp.value;
-        applyAppBackgroundColor(appState.appBgColor);
+        prefs.appBgColor = appBgInp.value;
+        applyAppBackgroundColor(prefs.appBgColor);
       }
       body.querySelectorAll('.shift-code-input').forEach((inp) => {
         const key = inp.dataset.key;
-        if (!appState.shifts[key]) return;
+        if (!prefs.shifts[key]) return;
         const val = inp.value.trim().toUpperCase();
-        if (val) appState.shifts[key].code = val;
+        if (val) prefs.shifts[key].code = val;
       });
       body.querySelectorAll('.shift-label-input').forEach((inp) => {
         const key = inp.dataset.key;
-        if (!appState.shifts[key]) return;
+        if (CORE_SHIFT_KEYS.includes(key) || !prefs.shifts[key]) return;
         const val = inp.value.trim();
-        if (val) appState.shifts[key].label = val;
+        if (val) prefs.shifts[key].label = val;
       });
       body.querySelectorAll('.shift-hours-input').forEach((inp) => {
         const key = inp.dataset.key;
-        if (!appState.shifts[key]) return;
-        appState.shifts[key].hours = inp.value.trim();
+        if (CORE_SHIFT_KEYS.includes(key) || !prefs.shifts[key]) return;
+        prefs.shifts[key].hours = inp.value.trim();
       });
       body.querySelectorAll('.shift-bg-input').forEach((inp) => {
         const key = inp.dataset.key;
-        if (!appState.shifts[key]) return;
-        appState.shifts[key].bg = inp.value;
+        if (!prefs.shifts[key]) return;
+        prefs.shifts[key].bg = inp.value;
       });
       body.querySelectorAll('.shift-text-input').forEach((inp) => {
         const key = inp.dataset.key;
-        if (!appState.shifts[key]) return;
-        appState.shifts[key].text = inp.value;
+        if (!prefs.shifts[key]) return;
+        prefs.shifts[key].text = inp.value;
       });
       saveState();
       syncControlsUI();
       renderActiveView();
       closeCustomizeModal();
-      showToast('Definições dos turnos guardadas.');
+      showToast('Personalização individual guardada.');
     }
 
     /* ==================== BACKUP & IMPORTAÇÃO COMPLETA ==================== */
@@ -6451,13 +7107,7 @@
             return;
           }
           const prevSnap = snapshotCalendarDiffState(appState);
-          appState = {
-            ...createInitialState(),
-            ...parsed,
-            appBgColor: parsed.appBgColor || '#020617',
-            t1Minus1: Boolean(parsed.t1Minus1),
-            shifts: { ...DEFAULT_SHIFTS, ...(parsed.shifts || {}) }
-          };
+          appState = normalizeAppState(parsed);
           saveState();
           syncControlsUI();
           applyCalendarUpdateAfterDiff(prevSnap);
@@ -6487,7 +7137,7 @@
     }
 
     function applyAppBackgroundColor(hexColor) {
-      const color = hexColor || '#020617';
+      const color = hexColor || '#ffffff';
       document.documentElement.style.setProperty('--app-bg', color);
       if (isHexColorLight(color)) {
         document.body.classList.add('light-theme');
@@ -6499,33 +7149,43 @@
     /* ==================== SINCRONIZAÇÃO DE INTERFACE ==================== */
 
     function syncControlsUI() {
-      applyAppBackgroundColor(appState.appBgColor || '#020617');
+      applyAppBackgroundColor(getUserAppBgColor());
 
       const btnT1M1 = document.getElementById('btnToggleT1Minus1');
       if (btnT1M1) {
         if (appState.t1Minus1) {
           btnT1M1.className = 'px-2 py-1 text-[11px] font-extrabold rounded-lg border border-amber-400 bg-amber-500 text-slate-950 shadow-xs transition active:scale-95 shrink-0';
-          btnT1M1.title = 'T1-1 ATIVO: 1.º Turno (T1) colocado no dia anterior para todos os elementos. Clique para repor.';
+          btnT1M1.title = 'T0-1 ATIVO: Turno 0 (T0) colocado no dia anterior para todos os elementos. Clique para repor.';
         } else {
           btnT1M1.className = 'px-2 py-1 text-[11px] font-extrabold rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:text-white transition active:scale-95 shrink-0';
-          btnT1M1.title = 'T1-1 DESATIVADO: Clique para colocar o 1.º Turno (T1) no dia anterior para todos os elementos.';
+          btnT1M1.title = 'T0-1 DESATIVADO: Clique para colocar o Turno 0 (T0) no dia anterior para todos os elementos.';
         }
       }
 
       const elSelect = document.getElementById('elementSelect');
       const orderedHeaderElements = getHeaderOrderedElements();
-      if (orderedHeaderElements.length === 0) {
+      const myUid = getCurrentUserId();
+      const myOwnEl = myUid ? getElementById(myUid) : null;
+      const isLvl2WithoutSchedule = Boolean(!isAdmin() && !isGuest() && myOwnEl && !userHasOwnSchedule(myUid));
+
+      if (orderedHeaderElements.length === 0 && !isLvl2WithoutSchedule) {
         elSelect.innerHTML = `<option value="">Sem elementos c/ escala</option>`;
         elSelect.disabled = true;
         document.getElementById('subHeaderInfo').textContent = `${appState.elements.length} registado(s) • 0 com escala`;
       } else {
         elSelect.disabled = false;
-        elSelect.innerHTML = orderedHeaderElements.map((el) =>
+        const ownEmptyOption = isLvl2WithoutSchedule
+          ? `<option value="${myUid}">${formatElementShortLabel(myOwnEl)} (Sem escala)</option>`
+          : '';
+        const otherScheduled = isLvl2WithoutSchedule
+          ? orderedHeaderElements.filter((el) => Number(el.id) !== Number(myUid))
+          : orderedHeaderElements;
+        elSelect.innerHTML = ownEmptyOption + otherScheduled.map((el) =>
           `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
         ).join('');
 
         if (!appState.selectedElement || !getElementById(appState.selectedElement)) {
-          appState.selectedElement = orderedHeaderElements[0].id;
+          appState.selectedElement = isLvl2WithoutSchedule ? myUid : orderedHeaderElements[0].id;
         }
         elSelect.value = String(appState.selectedElement);
         const activeEl = getElementById(appState.selectedElement);
@@ -6822,8 +7482,8 @@
         renderActiveView();
         showToast(
           appState.t1Minus1
-            ? 'T1-1 ativado: 1.º Turno (T1) colocado no dia anterior para todos.'
-            : 'T1-1 desativado: 1.º Turno (T1) reposto no dia normal.'
+            ? 'T0-1 ativado: Turno 0 (T0) colocado no dia anterior para todos.'
+            : 'T0-1 desativado: Turno 0 (T0) reposto no dia normal.'
         );
       });
 
@@ -6854,6 +7514,8 @@
             renderActiveView();
           } else if (action === 'elements') {
             openElementsModal();
+          } else if (action === 'guests') {
+            openGuestsModal();
           } else if (action === 'schedule') {
             openScheduleModal();
           } else if (action === 'swaps') {
@@ -7106,16 +7768,22 @@
       document.getElementById('btnCloseDayModal').addEventListener('click', closeDayModal);
       document.getElementById('btnCloseQuickEditModal').addEventListener('click', closeQuickShiftEditModal);
 
+      document.getElementById('btnCloseGuestFormModal')?.addEventListener('click', closeGuestFormModal);
+      document.getElementById('btnSaveGuest')?.addEventListener('click', saveGuestFromForm);
+      document.getElementById('btnCloseGuestsModal')?.addEventListener('click', closeGuestsModal);
+      document.getElementById('btnNewGuestFromAdminModal')?.addEventListener('click', () => openGuestFormModal(null, null));
+
       document.getElementById('btnCloseCustomizeModal').addEventListener('click', closeCustomizeModal);
       document.getElementById('btnSaveShiftColors').addEventListener('click', saveShiftColors);
       document.getElementById('btnResetShiftColors').addEventListener('click', () => {
-        appState.shifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
-        appState.appBgColor = '#020617';
-        applyAppBackgroundColor('#020617');
+        const prefs = getCurrentUserPrefs();
+        prefs.shifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
+        prefs.appBgColor = '#ffffff';
+        applyAppBackgroundColor('#ffffff');
         saveState();
         openCustomizeModal();
         renderActiveView();
-        showToast('Cores, turnos e fundo preto padrão repostos.');
+        showToast('Cores, siglas e fundo branco padrão repostos para a sua conta.');
       });
 
       document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirmDialog);
@@ -7199,7 +7867,7 @@
       document.getElementById('btnLoginOpenSync')?.addEventListener('click', () => {
         if (typeof openScriptSyncModal === 'function') openScriptSyncModal();
       });
-      document.getElementById('btnLogout')?.addEventListener('click', () => {
+      const openSwitchUserScreen = () => {
         saveSession(null);
         closeDrawer();
         document.getElementById('loginEmailInput').value = '';
@@ -7207,7 +7875,11 @@
         document.getElementById('loginConfirmPasswordInput').value = '';
         resetLoginFormUI();
         document.getElementById('loginOverlay').classList.remove('hidden');
-      });
+        setTimeout(() => document.getElementById('loginEmailInput')?.focus(), 50);
+      };
+
+      document.getElementById('btnLogout')?.addEventListener('click', openSwitchUserScreen);
+      document.getElementById('btnSwitchUser')?.addEventListener('click', openSwitchUserScreen);
 
       document.getElementById('btnOpenNotifications')?.addEventListener('click', openNotificationsModal);
       document.getElementById('btnCloseNotificationsModal')?.addEventListener('click', () => {
@@ -7228,6 +7900,8 @@
       });
 
       checkLoginOnStartup();
+      appState.viewMode = 'month';
+      appState.focusedDate = formatDateISO(new Date());
       syncControlsUI();
       renderActiveView();
     });
@@ -7705,6 +8379,10 @@
 
         const preferRemoteMeta = remoteFallbackTs >= localFallbackTs;
         const basePick = preferRemoteMeta ? normRemote : normLocal;
+        const mergedUserPrefs = {
+          ...(normRemote.userPrefs || {}),
+          ...(normLocal.userPrefs || {})
+        };
 
         return {
           ...basePick,
@@ -7714,10 +8392,14 @@
           selectedElement: normLocal.selectedElement || basePick.selectedElement,
           preferredElementId: normLocal.preferredElementId !== undefined ? normLocal.preferredElementId : basePick.preferredElementId,
           t1Minus1: Boolean(normLocal.t1Minus1),
-          appBgColor: normLocal.appBgColor || basePick.appBgColor,
+          appBgColor: normLocal.appBgColor || basePick.appBgColor || '#ffffff',
+          userPrefs: mergedUserPrefs,
           elements: Array.isArray(normRemote.elements) && normRemote.elements.length > 0
             ? normRemote.elements
             : normLocal.elements,
+          guests: Array.isArray(normRemote.guests) && normRemote.guests.length > 0 && preferRemoteMeta
+            ? normRemote.guests
+            : (Array.isArray(normLocal.guests) ? normLocal.guests : []),
           manualOverrides: manualMerged.merged,
           notes: notesMerged.merged,
           schedules: schedulesMerged.merged,
@@ -7854,6 +8536,8 @@
             if (typeof appState === 'object' && appState !== null) {
               const prevDataSig = JSON.stringify({
                 elements: appState.elements || [],
+                guests: appState.guests || [],
+                userPrefs: appState.userPrefs || {},
                 schedules: appState.schedules || [],
                 swapRules: appState.swapRules || [],
                 manualOverrides: appState.manualOverrides || {},
@@ -7863,6 +8547,8 @@
               });
               const nextDataSig = JSON.stringify({
                 elements: normalized.elements || [],
+                guests: normalized.guests || [],
+                userPrefs: normalized.userPrefs || {},
                 schedules: normalized.schedules || [],
                 swapRules: normalized.swapRules || [],
                 manualOverrides: normalized.manualOverrides || {},
@@ -7945,17 +8631,150 @@
         }
       }
 
-      async function pushToAppsScript(action = 'saveAll', silent = false) {
+      function buildScopedStateForPush(localState, remoteState, allowPasswordOnly = false) {
+        if (typeof isAdmin === 'function' && isAdmin()) {
+          return remoteState
+            ? mergeLocalAndRemoteAppState(localState, remoteState)
+            : localState;
+        }
+
+        const normLocal = normalizeAppState(localState || {});
+        const normRemote = remoteState ? normalizeAppState(remoteState) : normLocal;
+        const nowTs = touchStateUpdatedAt(normLocal);
+
+        if (typeof isGuest === 'function' && isGuest() && allowPasswordOnly && currentUser && currentUser.id) {
+          const gid = Number(currentUser.id);
+          const myLocalGuest = (normLocal.guests || []).find((g) => Number(g.id) === gid);
+          const mergedGuests = (normRemote.guests || []).map((g) => {
+            if (Number(g.id) === gid && myLocalGuest && myLocalGuest.password) {
+              return { ...g, password: myLocalGuest.password };
+            }
+            return g;
+          });
+          return {
+            ...normRemote,
+            guests: mergedGuests,
+            _updatedAt: Math.max(nowTs, getStateUpdatedAt(normRemote) + 1)
+          };
+        }
+
+        const uid = typeof getCurrentUserId === 'function' ? getCurrentUserId() : null;
+        if (!uid) return normRemote;
+
+        // 1. Elementos: preserva todos os remotos e atualiza apenas a password do próprio (se definida)
+        const myLocalEl = normLocal.elements.find((e) => Number(e.id) === uid);
+        const mergedElements = normRemote.elements.map((e) => {
+          if (Number(e.id) === uid && myLocalEl && myLocalEl.password) {
+            return { ...e, password: myLocalEl.password };
+          }
+          return e;
+        });
+
+        if (allowPasswordOnly && typeof userHasOwnSchedule === 'function' && !userHasOwnSchedule(uid)) {
+          return {
+            ...normRemote,
+            elements: mergedElements,
+            _updatedAt: Math.max(nowTs, getStateUpdatedAt(normRemote) + 1)
+          };
+        }
+
+        const isMySwap = (r) => {
+          if (!r) return false;
+          if (r.category === 'certas') {
+            return [Number(r.elA), Number(r.elB), Number(r.elC)].includes(uid);
+          }
+          return [Number(r.el1), Number(r.el2)].includes(uid);
+        };
+
+        // 2. Convidados: preserva os de outros anfitriões e aplica os do próprio
+        const otherGuests = (normRemote.guests || []).filter((g) => Number(g.hostElementId) !== uid);
+        const myGuests = (normLocal.guests || []).filter((g) => Number(g.hostElementId) === uid);
+
+        // 3. Escalas: preserva todas as de outros e aplica apenas as do próprio
+        const otherSchedules = normRemote.schedules.filter((s) => Number(s.elementId) !== uid);
+        const mySchedules = normLocal.schedules.filter((s) => Number(s.elementId) === uid);
+
+        // 4. Trocas: preserva todas as que não envolvem o próprio e aplica apenas as suas
+        const otherSwaps = normRemote.swapRules.filter((r) => !isMySwap(r));
+        const mySwaps = normLocal.swapRules.filter((r) => isMySwap(r));
+
+        // 5. Turnos avulsos (manualOverrides): preserva chaves de outros e aplica apenas "|uid"
+        const suffix = `|${uid}`;
+        const mergedManual = {};
+        Object.entries(normRemote.manualOverrides || {}).forEach(([k, v]) => {
+          if (!k.endsWith(suffix)) mergedManual[k] = v;
+        });
+        Object.entries(normLocal.manualOverrides || {}).forEach(([k, v]) => {
+          if (k.endsWith(suffix)) mergedManual[k] = v;
+        });
+
+        // 6. Notas privadas: preserva chaves de outros e aplica apenas "u{uid}|"
+        const notePrefix = `u${uid}|`;
+        const mergedNotes = {};
+        Object.entries(normRemote.notes || {}).forEach(([k, v]) => {
+          if (!k.startsWith(notePrefix)) mergedNotes[k] = v;
+        });
+        Object.entries(normLocal.notes || {}).forEach(([k, v]) => {
+          if (k.startsWith(notePrefix)) mergedNotes[k] = v;
+        });
+
+        // 7. Preferências visuais: atualiza apenas a do próprio
+        const mergedUserPrefs = { ...(normRemote.userPrefs || {}) };
+        if (normLocal.userPrefs && normLocal.userPrefs[String(uid)]) {
+          mergedUserPrefs[String(uid)] = normLocal.userPrefs[String(uid)];
+        }
+
+        // 8. Metadados de eliminação: preserva os remotos e funde os locais
+        const rMeta = ensureEntryMetaObj(normRemote);
+        const lMeta = ensureEntryMetaObj(normLocal);
+
+        return {
+          ...normRemote,
+          elements: mergedElements,
+          guests: [...otherGuests, ...myGuests],
+          schedules: [...otherSchedules, ...mySchedules],
+          swapRules: [...otherSwaps, ...mySwaps],
+          manualOverrides: mergedManual,
+          notes: mergedNotes,
+          userPrefs: mergedUserPrefs,
+          entryMeta: {
+            manualOverrides: { ...rMeta.manualOverrides, ...lMeta.manualOverrides },
+            notes: { ...rMeta.notes, ...lMeta.notes },
+            schedules: { ...rMeta.schedules, ...lMeta.schedules },
+            swaps: { ...rMeta.swaps, ...lMeta.swaps },
+            deletedSchedules: mergeDeletedRecords(lMeta.deletedSchedules, rMeta.deletedSchedules),
+            deletedSwaps: mergeDeletedRecords(lMeta.deletedSwaps, rMeta.deletedSwaps)
+          },
+          _updatedAt: Math.max(nowTs, getStateUpdatedAt(normRemote) + 1)
+        };
+      }
+
+      async function pushToAppsScript(action = 'saveAll', silent = false, options = {}) {
+        const allowPasswordOnly = Boolean(options && options.allowPasswordOnly);
         const cfg = getCfg();
         if (!cfg.execUrl || !cfg.secret) {
           if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
           return false;
         }
 
+        if (!allowPasswordOnly && typeof canUserAutoSyncToDrive === 'function' && !canUserAutoSyncToDrive()) {
+          cfg.pendingPush = false;
+          saveScriptSyncCfg();
+          if (!silent) {
+            showSyncToast(
+              typeof isGuest === 'function' && isGuest()
+                ? 'Convidados têm acesso apenas de leitura.'
+                : 'Lance primeiro a sua escala no menu Escala para poder sincronizar os seus dados.'
+            );
+          }
+          return false;
+        }
+
         if (isScriptSyncing) {
           queuedScriptPush = {
             action,
-            silent: queuedScriptPush ? (queuedScriptPush.silent && silent) : silent
+            silent: queuedScriptPush ? (queuedScriptPush.silent && silent) : silent,
+            options
           };
           if (!silent) showSyncToast('A guardar assim que terminar o pedido atual...');
           return false;
@@ -7969,10 +8788,30 @@
 
         try {
           const currentState = getCurrentAppStateForSync();
+          let stateToPush = currentState;
+
+          // Lê primeiro o estado remoto para nunca apagar dados de outros elementos
+          try {
+            const sep = cfg.execUrl.includes('?') ? '&' : '?';
+            const getUrl = `${cfg.execUrl}${sep}key=${encodeURIComponent(cfg.secret)}&_t=${Date.now()}`;
+            const getRes = await fetch(getUrl, { method: 'GET' });
+            const getJson = await parseAppsScriptResponse(getRes);
+            const remoteState = extractAppStateFromScriptResponse(getJson);
+            if (remoteState) {
+              stateToPush = buildScopedStateForPush(currentState, remoteState, allowPasswordOnly);
+            } else if (typeof isAdmin === 'function' && !isAdmin()) {
+              throw new Error('Não foi possível validar os dados remotos antes de gravar.');
+            }
+          } catch (preFetchErr) {
+            if (typeof isAdmin === 'function' && !isAdmin()) {
+              throw preFetchErr;
+            }
+          }
+
           const bodyObj = {
             key: cfg.secret,
             action: action,
-            data: buildAppsScriptPayload(currentState)
+            data: buildAppsScriptPayload(stateToPush)
           };
 
           const res = await fetch(cfg.execUrl, {
@@ -8000,12 +8839,15 @@
           if (queuedScriptPush) {
             const nextPush = queuedScriptPush;
             queuedScriptPush = null;
-            pushToAppsScript(nextPush.action, nextPush.silent);
+            pushToAppsScript(nextPush.action, nextPush.silent, nextPush.options || {});
           }
         }
       }
 
       function scheduleAppsScriptAutoSync() {
+        if (typeof canUserAutoSyncToDrive === 'function' && !canUserAutoSyncToDrive()) {
+          return;
+        }
         const cfg = getCfg();
         const currentState = getCurrentAppStateForSync();
         stampChangedEntriesMeta(currentState);
@@ -8025,6 +8867,7 @@
       function flushPendingAppsScriptSync() {
         const cfg = getCfg();
         if (!cfg.pendingPush) return;
+        if (typeof canUserAutoSyncToDrive === 'function' && !canUserAutoSyncToDrive()) return;
         if (!cfg.autoSync || !cfg.execUrl || !cfg.secret) return;
         clearTimeout(scriptAutoSyncTimer);
         scriptAutoSyncTimer = null;
@@ -8111,7 +8954,7 @@
           updateScriptSyncUI();
           if (current.execUrl && current.secret) {
             showSyncToast('Configuração guardada! A sincronizar...');
-            if (current.pendingPush) {
+            if (current.pendingPush && typeof canUserAutoSyncToDrive === 'function' && canUserAutoSyncToDrive()) {
               pushToAppsScript('saveAll', false);
             } else {
               pullFromAppsScript(false);
@@ -8154,7 +8997,7 @@
         });
 
         if (cfg.execUrl && cfg.secret) {
-          if (cfg.pendingPush && cfg.autoSync) {
+          if (cfg.pendingPush && cfg.autoSync && typeof canUserAutoSyncToDrive === 'function' && canUserAutoSyncToDrive()) {
             pushToAppsScript('saveAll', true).then(() => {
               pullFromAppsScript(true);
             });
