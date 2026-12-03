@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.20)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.21)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -4480,9 +4480,11 @@
             const scaleNum = String(rawEl?.scaleNum || '').trim();
             const scaleName = String(rawEl?.scaleName || rawEl?.nomeEscala || '').trim();
             const srh = String(rawEl?.srh || '').trim();
-            const email = String(rawEl?.email || '').trim().toLowerCase();
+            const rawEmail = rawEl?.email ?? rawEl?.mail ?? '';
+            const rawPass = rawEl?.password ?? rawEl?.pass ?? rawEl?.senha ?? '';
+            const email = String(rawEmail || '').trim().toLowerCase();
             const level = [1, 2, 3].includes(Number(rawEl?.level)) ? Number(rawEl.level) : 2;
-            const password = String(rawEl?.password || '').trim();
+            const password = String(rawPass || '').trim();
 
             const existing = appState.elements.find((cur) =>
               (scaleNum && cur.scaleNum && cur.scaleNum === scaleNum) ||
@@ -7093,13 +7095,42 @@
             return;
           }
           const prevSnap = snapshotCalendarDiffState(appState);
-          appState = {
+          const prevElementsById = new Map();
+          const prevElementsByKey = new Map();
+          (Array.isArray(appState.elements) ? appState.elements : []).forEach((prevEl) => {
+            if (!prevEl) return;
+            if (prevEl.id !== undefined && prevEl.id !== null) prevElementsById.set(Number(prevEl.id), prevEl);
+            const k = `${String(prevEl.scaleNum || '').trim().toLowerCase()}|${String(prevEl.name || '').trim().toLowerCase()}`;
+            if (k !== '|') prevElementsByKey.set(k, prevEl);
+          });
+
+          const nextState = normalizeAppState({
             ...createInitialState(),
             ...parsed,
             appBgColor: parsed.appBgColor || '#020617',
             t1Minus1: Boolean(parsed.t1Minus1),
             shifts: { ...DEFAULT_SHIFTS, ...(parsed.shifts || {}) }
-          };
+          });
+
+          nextState.elements = (nextState.elements || []).map((impEl) => {
+            if (!impEl) return impEl;
+            const k = `${String(impEl.scaleNum || '').trim().toLowerCase()}|${String(impEl.name || '').trim().toLowerCase()}`;
+            const oldMatch = (impEl.id !== undefined && prevElementsById.get(Number(impEl.id))) || (k !== '|' && prevElementsByKey.get(k)) || null;
+            if (!oldMatch) return impEl;
+            return {
+              ...oldMatch,
+              ...impEl,
+              email: String(impEl.email || '').trim() ? String(impEl.email).trim().toLowerCase() : (oldMatch.email || ''),
+              password: String(impEl.password || '').trim() ? String(impEl.password).trim() : (oldMatch.password || ''),
+              level: (impEl.level !== undefined && impEl.level !== null && impEl.level !== '') ? Number(impEl.level) : (oldMatch.level || 2),
+              guestPreferredElementId: impEl.guestPreferredElementId !== undefined ? impEl.guestPreferredElementId : (oldMatch.guestPreferredElementId || null),
+              observations: impEl.observations !== undefined ? impEl.observations : (oldMatch.observations || ''),
+              customShifts: impEl.customShifts || oldMatch.customShifts,
+              customAppBgColor: impEl.customAppBgColor || oldMatch.customAppBgColor
+            };
+          });
+
+          appState = nextState;
           saveState();
           syncControlsUI();
           applyCalendarUpdateAfterDiff(prevSnap);
