@@ -971,8 +971,8 @@
           <input
             id="scriptExecUrlInput"
             type="url"
-            value="https://script.google.com/macros/library/d/1sCePGTv0WsvNYWxC9xjyJzWZo7hep-_l4AwAL5dcYv8RryQbM989LM80/6"
-            placeholder="https://script.google.com/macros/library/d/1sCePGTv0WsvNYWxC9xjyJzWZo7hep-_l4AwAL5dcYv8RryQbM989LM80/6"
+            value="https://script.google.com/macros/s/AKfycbwZ56sOSsQzvQPU-WvPEbeGEr625QXOTqi94FqzslH4UxM7Wm-at6sNma3zeXhvHLCokw/exec"
+            placeholder="https://script.google.com/macros/s/AKfycbwZ56sOSsQzvQPU-WvPEbeGEr625QXOTqi94FqzslH4UxM7Wm-at6sNma3zeXhvHLCokw/exec"
             class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
           />
         </div>
@@ -7238,7 +7238,7 @@
     (function () {
       const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
-      const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/library/d/1sCePGTv0WsvNYWxC9xjyJzWZo7hep-_l4AwAL5dcYv8RryQbM989LM80/6';
+      const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwZ56sOSsQzvQPU-WvPEbeGEr625QXOTqi94FqzslH4UxM7Wm-at6sNma3zeXhvHLCokw/exec';
       const POLL_INTERVAL_MS = 3000;
 
       function loadScriptSyncCfg() {
@@ -7256,7 +7256,7 @@
           }
           const p = JSON.parse(raw);
           return {
-            execUrl: String(p.execUrl || DEFAULT_APPS_SCRIPT_URL).trim(),
+            execUrl: (String(p.execUrl || '').includes('/macros/library/') ? DEFAULT_APPS_SCRIPT_URL : String(p.execUrl || DEFAULT_APPS_SCRIPT_URL)).trim(),
             secret: String(p.secret || '').trim(),
             autoSync: p.autoSync !== undefined ? Boolean(p.autoSync) : true,
             lastSyncAt: String(p.lastSyncAt || ''),
