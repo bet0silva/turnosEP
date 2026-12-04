@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.27)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.28)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -511,15 +511,31 @@
     <div class="bg-slate-900 border border-slate-700 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
         <div>
-          <h3 class="font-extrabold text-base text-white">Menu Elementos</h3>
-          <p class="text-xs text-slate-400">Adicione, edite ou importe/exporte os elementos</p>
+          <h3 id="elementsModalTitle" class="font-extrabold text-base text-white">Menu Elementos</h3>
+          <p id="elementsModalSubtitle" class="text-xs text-slate-400">Adicione, edite ou importe/exporte os elementos</p>
         </div>
         <button id="btnCloseElementsModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
       </div>
 
-      <div class="p-4 overflow-y-auto space-y-4 text-xs sm:text-sm">
-        <!-- Backup / Importação rápida apenas dos Elementos -->
-        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/50 border border-slate-700/80 rounded-2xl px-3 py-2">
+      <div id="elementsModalScrollBody" class="p-4 overflow-y-auto space-y-4 text-xs sm:text-sm">
+        <!-- Secção Exclusiva Nível 1: Procura em cima + Elevador de Elementos -->
+        <div id="adminElementsTopSearchSection" class="bg-slate-800/80 border border-sky-500/40 rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="elSearchInput" class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Procurar e Selecionar Elemento</label>
+            <span class="text-[10px] text-slate-400">Ao clicar no elevador, foca em Nome</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="elSearchInput" type="text" placeholder="Procurar por Nome, Nr. Escala ou SRH..."
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500" />
+            <select id="elQuickPickSelect" aria-label="Elevador de Elementos"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-100 focus:outline-none focus:border-sky-500">
+              <option value="">-- Elevador: escolher elemento --</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Backup / Importação rápida apenas dos Elementos (Nível 1) -->
+        <div id="adminElementsBackupBar" class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/50 border border-slate-700/80 rounded-2xl px-3 py-2">
           <span class="text-[11px] font-semibold text-slate-300">Backup de Elementos:</span>
           <div class="flex items-center gap-2">
             <button id="btnExportElementsOnly" type="button" class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs transition">
@@ -531,8 +547,8 @@
           </div>
         </div>
 
-        <!-- Formulário de Adição / Edição de Elemento -->
-        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5 space-y-3">
+        <!-- Formulário de Adição / Edição de Elemento (Nível 1) -->
+        <div id="adminElementFormSection" class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5 space-y-3">
           <div class="flex items-center justify-between">
             <h4 id="elementFormTitle" class="font-bold text-emerald-300 text-xs uppercase tracking-wider">Novo Elemento</h4>
             <button id="btnCancelEditElement" type="button" class="hidden text-xs text-slate-400 hover:text-white underline">Cancelar edição</button>
@@ -542,11 +558,11 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nome *</label>
-              <input id="elInputName" type="text" placeholder="Ex.: João Carlos Silva" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+              <label for="elInputName" class="block text-[11px] font-semibold text-slate-300 mb-1">Nome *</label>
+              <input id="elInputName" type="text" placeholder="Ex.: João Carlos Silva" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:outline-none focus:border-emerald-500" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Categoria</label>
+              <label for="elInputCategory" class="block text-[11px] font-semibold text-slate-300 mb-1">Categoria</label>
               <select id="elInputCategory" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-medium">
                 <option value="Guarda">Guarda</option>
                 <option value="Guarda Principal">Guarda Principal</option>
@@ -557,41 +573,33 @@
               </select>
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nr. Escala *</label>
+              <label for="elInputScaleNum" class="block text-[11px] font-semibold text-slate-300 mb-1">Nr. Escala *</label>
               <input id="elInputScaleNum" type="text" placeholder="Ex.: 1042" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nome Escala</label>
+              <label for="elInputScaleName" class="block text-[11px] font-semibold text-slate-300 mb-1">Nome Escala</label>
               <input id="elInputScaleName" type="text" placeholder="Ex.: Roque" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">SRH</label>
+              <label for="elInputSRH" class="block text-[11px] font-semibold text-slate-300 mb-1">SRH</label>
               <input id="elInputSRH" type="text" placeholder="Ex.: 123456" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Email / Utilizador</label>
+              <label for="elInputEmail" class="block text-[11px] font-semibold text-slate-300 mb-1">Email / Utilizador</label>
               <input id="elInputEmail" type="email" placeholder="Ex.: elemento@ep.pt" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nível de Acesso</label>
+              <label for="elInputLevel" class="block text-[11px] font-semibold text-slate-300 mb-1">Nível de Acesso</label>
               <select id="elInputLevel" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-medium">
                 <option value="2">Nível 2 — Utilizador</option>
                 <option value="1">Nível 1 — Administrador</option>
               </select>
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe (deixe vazio para o utilizador definir na 1.ª entrada)</label>
+              <label for="elInputPassword" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe (deixe vazio para o utilizador definir na 1.ª entrada)</label>
               <input id="elInputPassword" type="text" placeholder="Vazio = pedir nova palavra-passe na 1.ª entrada" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
           </div>
-
-          <label class="flex items-center gap-2.5 bg-slate-900/80 border border-slate-700/80 rounded-xl px-3 py-2 cursor-pointer select-none">
-            <input id="elInputPreferred" type="checkbox" class="w-4 h-4 rounded accent-amber-400 cursor-pointer" />
-            <div>
-              <div class="text-xs font-bold text-amber-300">Elemento Preferencial (ao abrir a app)</div>
-              <div class="text-[10px] text-slate-400">Só pode haver um. Abre sempre no modo Individual neste elemento.</div>
-            </div>
-          </label>
 
           <button id="btnSaveElement" type="button" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold transition shadow">
             Guardar Elemento
@@ -602,9 +610,14 @@
         <div class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h4 class="font-bold text-slate-300 text-xs uppercase tracking-wider">Elementos Registados (<span id="elementsCountLabel">0</span>)</h4>
-            <button id="btnGoToScheduleFromElements" type="button" class="text-xs font-bold text-indigo-300 hover:text-indigo-200 underline">
-              Ir para Menu Escala →
-            </button>
+            <div class="flex items-center gap-3">
+              <button id="btnExportElementsPdf" type="button" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs transition flex items-center gap-1">
+                <span>📄</span><span>Criar PDF</span>
+              </button>
+              <button id="btnGoToScheduleFromElements" type="button" class="text-xs font-bold text-indigo-300 hover:text-indigo-200 underline">
+                Ir para Menu Escala →
+              </button>
+            </div>
           </div>
 
           <div class="flex items-center justify-between gap-2 bg-slate-800/60 border border-slate-700/80 rounded-xl px-2.5 py-1.5">
@@ -3953,6 +3966,72 @@
 
     /* ==================== MENU 1: ELEMENTOS + VERIFICAÇÃO NR ESCALA + BACKUP ==================== */
 
+    function focusElementNameInputAtTop() {
+      const scrollBody = document.getElementById('elementsModalScrollBody');
+      const nameInput = document.getElementById('elInputName');
+      if (scrollBody) scrollBody.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(() => {
+        if (nameInput) {
+          nameInput.focus();
+          if (typeof nameInput.select === 'function') {
+            try { nameInput.select(); } catch (e) {}
+          }
+        }
+      }, 60);
+    }
+
+    function getFilteredSortedElements() {
+      const baseList = getSortedElements();
+      const q = String(document.getElementById('elSearchInput')?.value || '').trim().toLowerCase();
+      if (!q) return baseList;
+      return baseList.filter((el) => {
+        const hay = `${el.name || ''} ${el.scaleNum || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''} ${el.email || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function populateAdminQuickPickSelect(selectedId = '') {
+      const pickSel = document.getElementById('elQuickPickSelect');
+      if (!pickSel) return;
+      const list = getFilteredSortedElements();
+      pickSel.innerHTML =
+        `<option value="">-- Elevador: escolher elemento (${list.length}) --</option>` +
+        list.map((el) => `<option value="${el.id}">${formatElementShortLabel(el)}${el.category ? ` (${el.category})` : ''}</option>`).join('');
+      if (selectedId && list.some((el) => String(el.id) === String(selectedId))) {
+        pickSel.value = String(selectedId);
+      } else {
+        pickSel.value = '';
+      }
+    }
+
+    function loadElementIntoAdminForm(el, focusName = true) {
+      if (!el || !isAdmin()) return;
+      document.getElementById('editElementId').value = String(el.id);
+      document.getElementById('elementFormTitle').textContent = `Editar Elemento: ${el.name}`;
+      document.getElementById('btnCancelEditElement').classList.remove('hidden');
+      document.getElementById('elInputName').value = el.name || '';
+      const catSelect = document.getElementById('elInputCategory');
+      if (el.category && !Array.from(catSelect.options).some((o) => o.value === el.category)) {
+        const opt = document.createElement('option');
+        opt.value = el.category;
+        opt.textContent = el.category;
+        catSelect.appendChild(opt);
+      }
+      catSelect.value = el.category || 'Guarda';
+      document.getElementById('elInputScaleNum').value = el.scaleNum || '';
+      document.getElementById('elInputScaleName').value = el.scaleName || '';
+      document.getElementById('elInputSRH').value = el.srh || '';
+      if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
+      if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = String(el.level || 2);
+      if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = el.password || '';
+
+      const pickSel = document.getElementById('elQuickPickSelect');
+      if (pickSel) pickSel.value = String(el.id);
+
+      renderElementsManagementList();
+      if (focusName) focusElementNameInputAtTop();
+    }
+
     function resetElementForm() {
       document.getElementById('editElementId').value = '';
       document.getElementById('elementFormTitle').textContent = 'Novo Elemento';
@@ -3965,25 +4044,90 @@
       if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = '';
       if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = '2';
       if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = '';
-      document.getElementById('elInputPreferred').checked = false;
+      const pickSel = document.getElementById('elQuickPickSelect');
+      if (pickSel) pickSel.value = '';
     }
 
-    function setPreferredElement(elementId) {
-      const idNum = Number(elementId);
-      if (Number(appState.preferredElementId) === idNum) {
-        appState.preferredElementId = null;
-        showToast('Elemento preferencial desmarcado.');
-      } else {
-        appState.preferredElementId = idNum;
-        appState.selectedElement = idNum;
-        appState.displayMode = 'individual';
-        const el = getElementById(idNum);
-        showToast(`${el ? getFirstAndLastName(el.name) : 'Elemento'} definido como preferencial.`);
+    function exportElementsListToPDF() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('Biblioteca PDF a carregar. Tente novamente dentro de instantes.');
+        return;
       }
-      saveState();
-      syncControlsUI();
-      renderElementsManagementList();
-      renderActiveView();
+      const list = getFilteredSortedElements();
+      if (list.length === 0) {
+        showToast('Não existem elementos na listagem para exportar.');
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const sortMode = document.getElementById('elementsSortSelect')?.value || appState.elementsSortMode || 'scaleNum';
+      const sortLabelMap = {
+        scaleNum: 'Nr. Escala (Ordem Numérica)',
+        alpha: 'Ordem Alfabética (Nome)',
+        category: 'Categoria (Hierarquia + Nr. Escala)'
+      };
+
+      doc.setTextColor(0, 0, 0);
+      doc.setDrawColor(0, 0, 0);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.text('Listagem de Elementos — Turnos EP', 14, 16);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.text(
+        `Ordenação: ${sortLabelMap[sortMode] || sortMode}  |  Data: ${formatDatePT(formatDateISO(new Date()))}  |  Total: ${list.length}`,
+        14,
+        22
+      );
+
+      let y = 30;
+      const drawTableHeader = (yPos) => {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.text('#', 14, yPos);
+        doc.text('Nr. Escala', 23, yPos);
+        doc.text('Nome', 44, yPos);
+        doc.text('Nome Escala', 112, yPos);
+        doc.text('Categoria', 146, yPos);
+        doc.text('SRH', 180, yPos);
+        doc.setLineWidth(0.35);
+        doc.line(14, yPos + 2, 196, yPos + 2);
+      };
+
+      drawTableHeader(y);
+      y += 7;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+
+      list.forEach((el, idx) => {
+        if (y > 278) {
+          doc.addPage('a4', 'portrait');
+          y = 18;
+          drawTableHeader(y);
+          y += 7;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+        }
+        doc.text(String(idx + 1), 14, y);
+        doc.text(String(el.scaleNum || '—'), 23, y);
+        doc.text(String(el.name || '').slice(0, 38), 44, y);
+        doc.text(String(el.scaleName || '—').slice(0, 18), 112, y);
+        doc.text(String(el.category || '—').slice(0, 18), 146, y);
+        doc.text(String(el.srh || '—').slice(0, 14), 180, y);
+        doc.setLineWidth(0.1);
+        doc.setDrawColor(210, 210, 210);
+        doc.line(14, y + 1.8, 196, y + 1.8);
+        doc.setDrawColor(0, 0, 0);
+        y += 6;
+      });
+
+      const fileName = `listagem_elementos_${formatDateISO(new Date())}.pdf`;
+      doc.save(fileName);
+      showToast(`PDF criado: ${fileName}`);
     }
 
     function openElementsModal() {
@@ -3991,20 +4135,38 @@
         showToast('Acesso não disponível para convidados.');
         return;
       }
-      resetElementForm();
       const admin = isAdmin();
-      const modalBody = document.querySelector('#elementsModal > div > div.overflow-y-auto');
-      if (modalBody) {
-        const children = modalBody.children;
-        if (children[0]) children[0].classList.toggle('hidden', !admin);
-        if (children[1]) children[1].classList.toggle('hidden', !admin);
+      const searchInp = document.getElementById('elSearchInput');
+      if (searchInp) searchInp.value = '';
+      resetElementForm();
+
+      const titleEl = document.getElementById('elementsModalTitle');
+      const subEl = document.getElementById('elementsModalSubtitle');
+      if (titleEl) titleEl.textContent = admin ? 'Menu Elementos' : 'Listagem de Elementos';
+      if (subEl) {
+        subEl.textContent = admin
+          ? 'Pesquise no topo, edite ou adicione elementos'
+          : 'Consulte, ordene e exporte a listagem em PDF';
       }
+
+      document.getElementById('adminElementsTopSearchSection')?.classList.toggle('hidden', !admin);
+      document.getElementById('adminElementsBackupBar')?.classList.toggle('hidden', !admin);
+      document.getElementById('adminElementFormSection')?.classList.toggle('hidden', !admin);
+
       const sortWrap = document.getElementById('elementsSortSelect')?.parentElement;
-      if (sortWrap) sortWrap.classList.toggle('hidden', !admin);
+      if (sortWrap) sortWrap.classList.remove('hidden');
+
+      const pdfBtn = document.getElementById('btnExportElementsPdf');
+      if (pdfBtn) pdfBtn.classList.toggle('hidden', admin);
+
       const goScheduleBtn = document.getElementById('btnGoToScheduleFromElements');
       if (goScheduleBtn) goScheduleBtn.classList.toggle('hidden', !admin);
+
       renderElementsManagementList();
       document.getElementById('elementsModal').classList.remove('hidden');
+      if (admin) {
+        setTimeout(() => document.getElementById('elSearchInput')?.focus(), 50);
+      }
     }
 
     function closeElementsModal() {
@@ -4113,20 +4275,26 @@
 
       const admin = isAdmin();
       const uid = getCurrentUserId();
-      const sortedElements = admin
-        ? getSortedElements()
-        : appState.elements.filter((el) => Number(el.id) === uid);
+      const sortedElements = getFilteredSortedElements();
 
       countLbl.textContent = sortedElements.length;
+
+      if (admin) {
+        const curEditId = document.getElementById('editElementId')?.value || '';
+        populateAdminQuickPickSelect(curEditId);
+      }
 
       if (sortedElements.length === 0) {
         list.innerHTML = `<p class="text-xs text-slate-400 bg-slate-800/50 border border-slate-700/70 rounded-xl p-3 text-center">Ainda não existem elementos disponíveis.</p>`;
         return;
       }
 
-      list.innerHTML = sortedElements.map((el) => {
-        const isPref = Number(appState.preferredElementId) === Number(el.id);
-        const elementGuests = (appState.guests || []).filter((g) => Number(g.hostElementId) === Number(el.id));
+      list.innerHTML = sortedElements.map((el, idx) => {
+        const isEditing = admin && String(document.getElementById('editElementId')?.value || '') === String(el.id);
+        const canCreateGuest = admin || Number(el.id) === uid;
+        const elementGuests = canCreateGuest
+          ? (appState.guests || []).filter((g) => Number(g.hostElementId) === Number(el.id))
+          : [];
 
         const guestsChipsHtml = elementGuests.length > 0 ? `
           <div class="mt-2 pt-2 border-t border-slate-700/70 space-y-1">
@@ -4143,14 +4311,13 @@
         ` : '';
 
         return `
-          <div class="bg-slate-800/80 border ${isPref && admin ? 'border-amber-400/70' : 'border-slate-700'} rounded-xl p-3">
+          <div class="bg-slate-800/80 border ${isEditing ? 'border-emerald-400' : 'border-slate-700'} rounded-xl p-3">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2.5 min-w-0">
-                ${admin ? `<input type="checkbox" data-id="${el.id}" ${isPref ? 'checked' : ''} title="Elemento preferencial ao abrir a app" class="chk-pref-el w-4 h-4 rounded accent-amber-400 cursor-pointer shrink-0" />` : ''}
                 <div class="min-w-0">
                   <div class="font-bold text-white text-xs sm:text-sm truncate flex items-center gap-1.5">
+                    ${!admin ? `<span class="text-slate-400 font-semibold">${idx + 1}.</span>` : ''}
                     <span class="truncate">${el.name}</span>
-                    ${isPref && admin ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">Preferencial</span>' : ''}
                   </div>
                   <div class="text-[11px] text-slate-300 mt-0.5">
                     Categoria: <span class="text-slate-100 font-medium">${el.category || '—'}</span> •
@@ -4167,10 +4334,12 @@
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" data-host-id="${el.id}" title="Criar Convidado (Nível 3)"
-                  class="btn-add-guest-for-el px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white">
-                  👤+ Convidado
-                </button>
+                ${canCreateGuest ? `
+                  <button type="button" data-host-id="${el.id}" title="Criar Convidado (Nível 3)"
+                    class="btn-add-guest-for-el px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white">
+                    👤+ Convidado
+                  </button>
+                ` : ''}
                 ${admin ? `
                   <button type="button" data-id="${el.id}" class="btn-edit-el px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white">Editar</button>
                   <button type="button" data-id="${el.id}" class="btn-del-el px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs font-bold">✕</button>
@@ -4202,35 +4371,11 @@
       });
 
       if (admin) {
-        list.querySelectorAll('.chk-pref-el').forEach((chk) => {
-          chk.addEventListener('change', () => {
-            setPreferredElement(Number(chk.dataset.id));
-          });
-        });
-
         list.querySelectorAll('.btn-edit-el').forEach((btn) => {
           btn.addEventListener('click', () => {
             const el = getElementById(btn.dataset.id);
             if (!el) return;
-            document.getElementById('editElementId').value = String(el.id);
-            document.getElementById('elementFormTitle').textContent = `Editar Elemento: ${el.name}`;
-            document.getElementById('btnCancelEditElement').classList.remove('hidden');
-            document.getElementById('elInputName').value = el.name || '';
-            const catSelect = document.getElementById('elInputCategory');
-            if (el.category && !Array.from(catSelect.options).some((o) => o.value === el.category)) {
-              const opt = document.createElement('option');
-              opt.value = el.category;
-              opt.textContent = el.category;
-              catSelect.appendChild(opt);
-            }
-            catSelect.value = el.category || 'Guarda';
-            document.getElementById('elInputScaleNum').value = el.scaleNum || '';
-            document.getElementById('elInputScaleName').value = el.scaleName || '';
-            document.getElementById('elInputSRH').value = el.srh || '';
-            if (document.getElementById('elInputEmail')) document.getElementById('elInputEmail').value = el.email || '';
-            if (document.getElementById('elInputLevel')) document.getElementById('elInputLevel').value = String(el.level || 2);
-            if (document.getElementById('elInputPassword')) document.getElementById('elInputPassword').value = el.password || '';
-            document.getElementById('elInputPreferred').checked = Number(appState.preferredElementId) === Number(el.id);
+            loadElementIntoAdminForm(el, true);
           });
         });
 
@@ -4451,7 +4596,6 @@
     }
 
     function commitSaveElement(editId, name, category, scaleNum, scaleName, srh, isPreferred = false, email = '', level = 2, password = '') {
-      let savedId = null;
       if (editId) {
         const el = getElementById(editId);
         if (el) {
@@ -4463,7 +4607,6 @@
           el.email = email;
           el.level = Number(level) === 1 ? 1 : 2;
           el.password = password;
-          savedId = Number(el.id);
         }
         showToast('Elemento atualizado.');
       } else {
@@ -4479,21 +4622,10 @@
           password
         };
         appState.elements.push(newEl);
-        savedId = Number(newEl.id);
         if (!appState.selectedElement) {
           appState.selectedElement = newEl.id;
         }
         showToast('Elemento adicionado.');
-      }
-
-      if (savedId !== null) {
-        if (isPreferred) {
-          appState.preferredElementId = savedId;
-          appState.selectedElement = savedId;
-          appState.displayMode = 'individual';
-        } else if (Number(appState.preferredElementId) === savedId) {
-          appState.preferredElementId = null;
-        }
       }
 
       saveState();
@@ -4513,10 +4645,11 @@
       const email = (document.getElementById('elInputEmail')?.value || '').trim().toLowerCase();
       const level = Number(document.getElementById('elInputLevel')?.value || 2);
       const password = (document.getElementById('elInputPassword')?.value || '').trim();
-      const isPreferred = document.getElementById('elInputPreferred').checked;
+      const isPreferred = false;
 
       if (!name) {
         showToast('Introduza o Nome do elemento.');
+        focusElementNameInputAtTop();
         return;
       }
 
@@ -7610,6 +7743,23 @@
       document.getElementById('btnCloseElementsModal').addEventListener('click', closeElementsModal);
       document.getElementById('btnSaveElement').addEventListener('click', saveElementFromForm);
       document.getElementById('btnCancelEditElement').addEventListener('click', resetElementForm);
+      document.getElementById('btnExportElementsPdf')?.addEventListener('click', exportElementsListToPDF);
+      document.getElementById('elSearchInput')?.addEventListener('input', () => {
+        renderElementsManagementList();
+      });
+      document.getElementById('elQuickPickSelect')?.addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (!val) {
+          focusElementNameInputAtTop();
+          return;
+        }
+        const el = getElementById(Number(val));
+        if (el && isAdmin()) {
+          loadElementIntoAdminForm(el, true);
+        } else {
+          focusElementNameInputAtTop();
+        }
+      });
       document.getElementById('elementsSortSelect').addEventListener('change', (e) => {
         appState.elementsSortMode = e.target.value;
         saveState();
@@ -7795,6 +7945,7 @@
       // Pesquisa rápida por Nr. Escala ou Nome ao digitar com qualquer elevador de elementos selecionado
       const ELEMENT_SELECT_IDS = new Set([
         'elementSelect',
+        'elQuickPickSelect',
         'scheduleFilterElementSelect',
         'scheduleElementSelect',
         'swapsFilterElementSelect',
