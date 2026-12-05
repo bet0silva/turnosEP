@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.40)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.42)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -301,16 +301,16 @@
   </div>
 
   <!-- ==================== MODAL NOTIFICAÇÕES DE TROCAS ==================== -->
-  <div id="notificationsModal" class="fixed inset-0 bg-black/75 z-[65] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
-      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+  <div id="notificationsModal" class="fixed inset-0 bg-black/75 z-[65] hidden flex items-start sm:items-center justify-center p-2 sm:p-4 pt-2 sm:pt-4">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-2xl sm:rounded-3xl max-h-[94dvh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between shrink-0">
         <div>
-          <h3 class="font-extrabold text-base text-white">Notificações de Trocas</h3>
-          <p class="text-xs text-slate-400">Confirme ou recuse os pedidos em que está envolvido</p>
+          <h3 class="font-extrabold text-sm sm:text-base text-white">Notificações de Trocas</h3>
+          <p class="text-[11px] text-slate-400">Confirme ou recuse os pedidos em que está envolvido</p>
         </div>
-        <button id="btnCloseNotificationsModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
+        <button id="btnCloseNotificationsModal" type="button" class="p-1.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
       </div>
-      <div id="notificationsModalBody" class="p-4 overflow-y-auto space-y-3 text-xs sm:text-sm"></div>
+      <div id="notificationsModalBody" class="p-3 overflow-y-auto space-y-2.5 text-xs sm:text-sm"></div>
     </div>
   </div>
 
@@ -1322,11 +1322,12 @@
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.40'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.42'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
     let lastNotifCount = 0;
+    let lastAcceptedResponsesSignature = '';
 
     function isAdmin() {
       return Boolean(currentUser && Number(currentUser.level) === 1);
@@ -1585,10 +1586,24 @@
         bellBtn.classList.toggle('border-amber-400/70', count > 0);
         bellBtn.classList.toggle('text-amber-300', count > 0);
       }
-      if (notifyIfIncreased && count > lastNotifCount) {
-        showToast(`🔔 Tem ${count} notificação(ões) de troca pendente(s)!`);
+      const uidNow = getCurrentUserId();
+      const acceptedSig = uidNow
+        ? awaitingMe.map((r) => `${r.id}:${getAcceptedBroadcastResponsesForRequester(r, uidNow).map((x) => x.elementId).join(',')}`).join('|')
+        : '';
+      const hasNewAcceptance = Boolean(
+        notifyIfIncreased &&
+        acceptedSig &&
+        acceptedSig !== lastAcceptedResponsesSignature &&
+        count > 0 &&
+        count === lastNotifCount
+      );
+      if (notifyIfIncreased && (count > lastNotifCount || hasNewAcceptance)) {
+        showToast(hasNewAcceptance
+          ? '🔔 Um elemento aceitou o seu pedido de troca!'
+          : `🔔 Tem ${count} notificação(ões) de troca pendente(s)!`);
       }
       lastNotifCount = count;
+      lastAcceptedResponsesSignature = acceptedSig;
     }
 
     function maybeAutoOpenNotificationsOnStartup() {
@@ -1985,6 +2000,12 @@
 
             if (isRequesterChoosing) {
               const reqShiftDesc = formatShiftCodeAndHoursForUser(r.shiftCode1 || r.shiftCode || '');
+              const acceptedIdsSet = new Set(requesterResponses.map((resp) => Number(resp.elementId)));
+              const allTargets = Array.isArray(r.targetIds)
+                ? r.targetIds.map(Number).filter((tid) => tid > 0 && tid !== Number(r.el1))
+                : [];
+              const pendingTargetIds = allTargets.filter((tid) => !acceptedIdsSet.has(tid));
+
               const choicesHtml = requesterResponses.map((resp) => {
                 const candEl = getElementById(resp.elementId);
                 const candName = candEl ? getFirstAndLastName(candEl.name) : `Elemento ${resp.elementId}`;
@@ -2007,18 +2028,32 @@
                 `;
               }).join('');
 
+              const missingChipsHtml = pendingTargetIds.length > 0
+                ? pendingTargetIds.map((tid) => {
+                    const mEl = getElementById(tid);
+                    const mScale = mEl && mEl.scaleNum ? `[${mEl.scaleNum}] ` : '';
+                    const mName = mEl ? getFirstAndLastName(mEl.name) : `Elemento ${tid}`;
+                    return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35">⏳ ${mScale}${mName}</span>`;
+                  }).join(' ')
+                : `<span class="text-[11px] text-emerald-300 font-semibold">Todos os destinatários já responderam.</span>`;
+
               html += `
                 <div class="bg-slate-800/90 border border-emerald-500/60 rounded-2xl p-3 space-y-2" data-notif-card-id="${r.id}">
                   <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <span class="font-extrabold text-emerald-300 text-xs">Troca Aceite — Escolha o Elemento</span>
+                    <span class="font-extrabold text-emerald-300 text-xs">Estado da Troca (${requesterResponses.length}/${allTargets.length || requesterResponses.length} aceitaram)</span>
                     <span class="text-[10px] text-slate-300">Dia da Troca: <strong class="text-white">${formatDatePT(r.startDate)}</strong>${reqShiftDesc ? ` • <strong class="text-amber-300">${reqShiftDesc}</strong>` : ''}</span>
                   </div>
-                  <div class="text-[11px] text-slate-300">
-                    ${requesterResponses.length} elemento(s) aceitaram o seu pedido. Escolha com quem pretende efetivar a troca:
+
+                  <div class="space-y-1">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">Já aceitaram (${requesterResponses.length}):</div>
+                    <div class="space-y-1.5">${choicesHtml}</div>
                   </div>
-                  <div class="space-y-1.5">
-                    ${choicesHtml}
+
+                  <div class="space-y-1 pt-0.5 border-t border-slate-700/70">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Faltam aceitar (${pendingTargetIds.length}):</div>
+                    <div class="flex flex-wrap gap-1">${missingChipsHtml}</div>
                   </div>
+
                   <div class="flex gap-2 pt-1">
                     <button type="button" data-id="${r.id}" class="btn-reject-swap flex-1 py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-xs transition">
                       ✕ Cancelar Pedido de Troca
@@ -2053,7 +2088,7 @@
                     <div class="flex items-center justify-between gap-2">
                       <label class="text-[10px] font-semibold text-sky-300">Data de Destroca (opcional ao aceitar):</label>
                       <button type="button" data-id="${r.id}" class="btn-toggle-mini-cal px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-emerald-300">
-                        📅 Ver Calendário (Verde)
+                        📅 Ocultar Calendário
                       </button>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -2062,7 +2097,7 @@
                         <option value="">Sem destroca / definir depois</option>
                       </select>
                     </div>
-                    <div class="notif-mini-cal-container hidden"></div>
+                    <div class="notif-mini-cal-container"></div>
                   </div>
                 ` : ''}
                 <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r)}</div>
@@ -2180,7 +2215,9 @@
           if (!rule || !wrapEl || !calContainer) return;
 
           calContainer.classList.toggle('hidden');
-          if (!calContainer.classList.contains('hidden')) {
+          const isHidden = calContainer.classList.contains('hidden');
+          btn.textContent = isHidden ? '📅 Ver Calendário (Verde)' : '📅 Ocultar Calendário';
+          if (!isHidden) {
             if (dateInp && dateInp.value) {
               const dt = parseDateISO(dateInp.value);
               wrapEl.dataset.calYear = String(dt.getFullYear());
@@ -2189,6 +2226,17 @@
             renderMiniCalInsideWrap(wrapEl, rule, dateInp ? dateInp.value : '');
           }
         });
+      });
+
+      // Abre e renderiza imediatamente o Mini-Calendário em cada notificação sem data de destroca
+      body.querySelectorAll('[data-notif-card-id]').forEach((cardEl) => {
+        const ruleId = Number(cardEl.dataset.notifCardId);
+        const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+        const wrapEl = cardEl.querySelector('[data-cal-year]');
+        const calContainer = wrapEl ? wrapEl.querySelector('.notif-mini-cal-container') : null;
+        if (rule && wrapEl && calContainer && !calContainer.classList.contains('hidden')) {
+          renderMiniCalInsideWrap(wrapEl, rule, '');
+        }
       });
 
       body.querySelectorAll('.notif-destroca-date').forEach((inp) => {
@@ -2238,6 +2286,7 @@
           rule.status = 'approved';
 
           saveState();
+          if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
           updateNotificationsBadge(false);
           renderActiveView();
           openNotificationsModal();
@@ -2297,6 +2346,7 @@
               rule.approvals[uid] = true;
               rule.status = 'pending';
               saveState();
+              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
               updateNotificationsBadge(false);
               renderActiveView();
               openNotificationsModal();
@@ -2315,6 +2365,7 @@
             rule.approvals = { [Number(rule.el1)]: true, [uid]: true };
             rule.status = 'approved';
             saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
             updateNotificationsBadge(false);
             renderActiveView();
             openNotificationsModal();
@@ -10669,6 +10720,11 @@
                   if (typeof renderElementsManagementList === 'function') renderElementsManagementList();
                 }
 
+                const notifModalEl = document.getElementById('notificationsModal');
+                if (notifModalEl && !notifModalEl.classList.contains('hidden') && !isUserTypingInField()) {
+                  if (typeof openNotificationsModal === 'function') openNotificationsModal();
+                }
+
                 if (scrollContainer) {
                   scrollContainer.scrollTop = savedScrollTop;
                 }
@@ -10750,7 +10806,10 @@
           if (r.category === 'certas') {
             return [Number(r.elA), Number(r.elB), Number(r.elC)].includes(uid);
           }
-          return [Number(r.el1), Number(r.el2)].includes(uid);
+          if ([Number(r.el1), Number(r.el2), Number(r.requestedBy)].includes(uid)) return true;
+          if (Array.isArray(r.targetIds) && r.targetIds.map(Number).includes(uid)) return true;
+          if (Array.isArray(r.acceptedBy) && r.acceptedBy.some((a) => Number(a && a.elementId) === uid)) return true;
+          return false;
         };
 
         // 2. Convidados: preserva os de outros anfitriões e aplica os do próprio
@@ -10761,9 +10820,42 @@
         const otherSchedules = normRemote.schedules.filter((s) => Number(s.elementId) !== uid);
         const mySchedules = normLocal.schedules.filter((s) => Number(s.elementId) === uid);
 
-        // 4. Trocas: preserva todas as que não envolvem o próprio e aplica apenas as suas
+        // 4. Trocas: preserva todas as de outros e funde respostas concorrentes em pedidos multi-alvo
+        const remoteSwapsById = new Map(
+          normRemote.swapRules.map((r) => [Number(r.id), r])
+        );
         const otherSwaps = normRemote.swapRules.filter((r) => !isMySwap(r));
-        const mySwaps = normLocal.swapRules.filter((r) => isMySwap(r));
+        const mySwaps = normLocal.swapRules.filter((r) => isMySwap(r)).map((localSwap) => {
+          const remoteSwap = remoteSwapsById.get(Number(localSwap.id));
+          if (
+            remoteSwap &&
+            remoteSwap.category === 'normal' &&
+            remoteSwap.status === 'pending' &&
+            localSwap.status === 'pending' &&
+            Number(localSwap.el1) !== uid
+          ) {
+            const mergedAccepted = new Map();
+            (Array.isArray(remoteSwap.acceptedBy) ? remoteSwap.acceptedBy : []).forEach((item) => {
+              if (item && Number(item.elementId) > 0) mergedAccepted.set(Number(item.elementId), item);
+            });
+            (Array.isArray(localSwap.acceptedBy) ? localSwap.acceptedBy : []).forEach((item) => {
+              if (item && Number(item.elementId) === uid) mergedAccepted.set(uid, item);
+            });
+            const mergedApprovals = {
+              ...(remoteSwap.approvals || {}),
+              ...(localSwap.approvals || {})
+            };
+            if (localSwap.approvals && localSwap.approvals[uid] !== undefined) {
+              mergedApprovals[uid] = localSwap.approvals[uid];
+            }
+            return {
+              ...remoteSwap,
+              acceptedBy: Array.from(mergedAccepted.values()),
+              approvals: mergedApprovals
+            };
+          }
+          return localSwap;
+        });
 
         // 5. Turnos avulsos (manualOverrides): preserva chaves de outros e aplica apenas "|uid"
         const suffix = `|${uid}`;
