@@ -4132,8 +4132,22 @@
             }
             if (elId === elB) {
               items = [
-                { code: 'T0', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameA}` },
-                { code: 'F', swapped: false, swapFolga: true, swappedShiftCode: 'T3', doerEl: objC, ownerEl: objB, note: `Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T3')} (16-00))` }
+                {
+                  code: 'T0',
+                  swapped: true,
+                  doerEl: objB,
+                  ownerEl: objA,
+                  t0Minus1Folga: {
+                    code: 'F',
+                    swapped: false,
+                    swapFolga: true,
+                    swappedShiftCode: 'T3',
+                    doerEl: objC,
+                    ownerEl: objB,
+                    note: `Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T3')} (16-00))`
+                  },
+                  note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameA}`
+                }
               ];
             }
             if (elId === elC) {
@@ -4158,8 +4172,22 @@
             }
             if (elId === elC) {
               items = [
-                { code: 'T0', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameB}` },
-                { code: 'F', swapped: false, swapFolga: true, swappedShiftCode: 'T3', doerEl: objA, ownerEl: objC, note: `Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T3')} (16-00))` }
+                {
+                  code: 'T0',
+                  swapped: true,
+                  doerEl: objC,
+                  ownerEl: objB,
+                  t0Minus1Folga: {
+                    code: 'F',
+                    swapped: false,
+                    swapFolga: true,
+                    swappedShiftCode: 'T3',
+                    doerEl: objA,
+                    ownerEl: objC,
+                    note: `Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T3')} (16-00))`
+                  },
+                  note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameB}`
+                }
               ];
             }
           } else if (phase === 5) {
@@ -4598,10 +4626,15 @@
 
       let items = [];
       let hadAutoT1RemovedToday = false;
+      let shiftedT0ReplacementFolga = null;
 
       if (!useComputedToday) {
         items = manualToday.map((it) => ({ ...it }));
       } else {
+        const removedT0Item = computedToday.find((it) => it.code === 'T0');
+        if (removedT0Item && removedT0Item.t0Minus1Folga) {
+          shiftedT0ReplacementFolga = { ...removedT0Item.t0Minus1Folga };
+        }
         items = computedToday
           .filter((it) => it.code !== 'T0')
           .map((it) => {
@@ -4611,7 +4644,7 @@
             }
             return { ...it };
           });
-        if (computedToday.some((it) => it.code === 'T0')) {
+        if (removedT0Item) {
           hadAutoT1RemovedToday = true;
         }
       }
@@ -4651,8 +4684,12 @@
           }];
         }
       } else if (hadAutoT1RemovedToday && items.length === 0) {
-        const t0Sig = getCustomShiftSigla('T0');
-        items = [{ code: 'F', swapped: false, note: `${t0Sig} antecipado para o dia anterior (${t0Sig}-1)` }];
+        if (shiftedT0ReplacementFolga) {
+          items = [shiftedT0ReplacementFolga];
+        } else {
+          const t0Sig = getCustomShiftSigla('T0');
+          items = [{ code: 'F', swapped: false, note: `${t0Sig} antecipado para o dia anterior (${t0Sig}-1)` }];
+        }
       }
 
       return items;
