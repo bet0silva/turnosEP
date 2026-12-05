@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.13)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.15)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -8492,10 +8492,12 @@
         const elC = document.getElementById('swapElC').value;
         const elev = document.getElementById('swap24Elevador').value;
         const hasElev = activeCertasSubType === '2_4' ? Boolean(elev) : true;
+        const endEligibleOk = Boolean(dataTroca && dataDestroca && isCertasEndDateEligible(dataTroca, dataDestroca));
         const isReady = Boolean(
           dataTroca &&
           dataDestroca &&
           dataDestroca > dataTroca &&
+          endEligibleOk &&
           elA &&
           elB &&
           elC &&
@@ -10178,6 +10180,10 @@
       }
       if (endDate <= startDate) {
         showToast('A Data Final deve ser um dia posterior à Data Inicial.');
+        return;
+      }
+      if (!isCertasEndDateEligible(startDate, endDate)) {
+        showToast('Escolha apenas um dia verde elegível no Mini-Calendário para a Data Final.');
         return;
       }
       if (!elA || !elB || !elC || new Set([elA, elB, elC]).size < 3) {
@@ -13432,6 +13438,45 @@
         }
       }
 
+      // Verifica se todos os dias no intervalo [startISO, endISO] estão livres de conflitos e com escalas válidas para os 3 elementos
+      function isCertasRangeCleanForTrio(prefId, startISO, endISO) {
+        if (!prefId || !startISO || !endISO || endISO <= startISO) return false;
+        const startCheck = checkCertasEligibilityForPreferredOnDate(prefId, startISO, endISO);
+        if (!startCheck.ok) return false;
+
+        // Identifica os 3 elementos (preferencial + os 2 parceiros do dia inicial, ou os selecionados em A/B/C se válidos)
+        const selA = Number(document.getElementById('swapElA')?.value || 0);
+        const selB = Number(document.getElementById('swapElB')?.value || 0);
+        const selC = Number(document.getElementById('swapElC')?.value || 0);
+        let trioIds = [];
+        if (selA > 0 && selB > 0 && selC > 0 && new Set([selA, selB, selC]).size === 3 && [selA, selB, selC].includes(prefId)) {
+          trioIds = [selA, selB, selC];
+        } else {
+          trioIds = [prefId, ...startCheck.partners.map((p) => Number(p.el.id))];
+        }
+
+        const totalDays = diffDays(startISO, endISO);
+        for (let offset = 0; offset <= totalDays; offset++) {
+          const curISO = addDaysISO(startISO, offset);
+          for (const memberId of trioIds) {
+            if (hasCertaSwapInRangeForElement(memberId, curISO, curISO)) return false;
+            if (hasNormalSwapOnDateOrRangeForElement(memberId, curISO, curISO)) return false;
+            if (getAbsenceScheduleOnDate(memberId, curISO)) return false;
+            if (!hasLaunchedScheduleCoveringDate(memberId, curISO)) return false;
+          }
+        }
+        return true;
+      }
+
+      function isCertasEndDateEligible(startISO, candidateEndISO, prefId = null) {
+        if (!startISO || !candidateEndISO || candidateEndISO <= startISO) return false;
+        const resolvedPrefId = Number(prefId || (getPreferredElementForCertas() && getPreferredElementForCertas().id) || 0);
+        if (!resolvedPrefId) return false;
+        const startCheckOnDay = checkCertasEligibilityForPreferredOnDate(resolvedPrefId, candidateEndISO, candidateEndISO);
+        if (startCheckOnDay.ok) return false;
+        return isCertasRangeCleanForTrio(resolvedPrefId, startISO, candidateEndISO);
+      }
+
       function renderCertasEndMiniCalendar() {
         const container = document.getElementById('menuSwapEndMiniCalContainer');
         const startInp = document.getElementById('swapStartDate');
@@ -13450,6 +13495,8 @@
         container.dataset.certasMode = '1';
         const startISO = (startInp && startInp.value) ? startInp.value : '';
         const selectedEndISO = endInp.value || '';
+        const prefEl = getPreferredElementForCertas();
+        const prefId = prefEl ? Number(prefEl.id) : 0;
 
         const baseISO = selectedEndISO || (startISO ? addDaysISO(startISO, 1) : (appState.focusedDate || formatDateISO(new Date())));
         const refDate = parseDateISO(baseISO);
@@ -13464,6 +13511,7 @@
         const startOffset = (firstDay.getDay() + 6) % 7;
         const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
 
+        let eligibleEndCount = 0;
         let cellsHtml = '';
         for (let i = 0; i < startOffset; i++) {
           cellsHtml += `<div class="h-8"></div>`;
@@ -13473,14 +13521,20 @@
           const dateISO = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
           const isStartDay = Boolean(startISO && dateISO === startISO);
           const isPosterior = Boolean(startISO && dateISO > startISO);
-          const isSelected = Boolean(selectedEndISO && dateISO === selectedEndISO && isPosterior);
+
+          // Os dias elegíveis na Data Inicial são "dia sim" (T0, T1, T3).
+          // Os dias elegíveis para a Data Final são os dias "não" da Data Inicial (Folga ou T2 do elemento preferencial, posteriores à Data Inicial, sem conflitos no intervalo).
+          const isEligibleEnd = isPosterior ? isCertasEndDateEligible(startISO, dateISO, prefId) : false;
+          if (isEligibleEnd) eligibleEndCount++;
+
+          const isSelected = Boolean(selectedEndISO && dateISO === selectedEndISO && isEligibleEnd);
 
           let cls = 'h-8 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight transition ';
           if (isSelected) {
             cls += 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer shadow';
           } else if (isStartDay) {
             cls += 'bg-amber-400 text-slate-950 font-extrabold ring-1 ring-amber-200 cursor-not-allowed';
-          } else if (isPosterior) {
+          } else if (isEligibleEnd) {
             cls += 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer shadow-xs';
           } else {
             cls += 'bg-slate-900/50 text-slate-600 cursor-not-allowed';
@@ -13490,11 +13544,13 @@
             ? 'Selecione primeiro a Data Inicial (dia verde)'
             : (isStartDay
               ? `Data Inicial (${formatDatePT(startISO)}) — escolha um dia posterior`
-              : (isPosterior
+              : (isEligibleEnd
                 ? `Definir Data Final: ${formatDatePT(dateISO)}`
-                : 'Indisponível (tem de ser posterior à Data Inicial)'));
+                : (isPosterior
+                  ? 'Dia de início de ciclo (não elegível para Data Final)'
+                  : 'Indisponível (tem de ser posterior à Data Inicial)')));
 
-          cellsHtml += `<button type="button" data-date="${dateISO}" data-can-end="${isPosterior ? '1' : '0'}" title="${titleAttr.replace(/"/g, '&quot;')}" class="certas-end-mini-day ${cls}">
+          cellsHtml += `<button type="button" data-date="${dateISO}" data-can-end="${isEligibleEnd ? '1' : '0'}" title="${titleAttr.replace(/"/g, '&quot;')}" class="certas-end-mini-day ${cls}">
             <span>${d}</span>
             ${isStartDay ? '<span class="text-[7px] font-black uppercase">Início</span>' : ''}
           </button>`;
@@ -13504,7 +13560,7 @@
           { label: '+1 Ciclo (6d)', iso: addDaysISO(startISO, 5) },
           { label: '+2 Ciclos (12d)', iso: addDaysISO(startISO, 11) },
           { label: '+4 Ciclos (24d)', iso: addDaysISO(startISO, 23) }
-        ].map((q) => `
+        ].filter((q) => !prefId || isCertasRangeCleanForTrio(prefId, startISO, q.iso)).map((q) => `
           <button type="button" data-quick-end="${q.iso}"
             class="certas-end-quick-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600/40 border border-slate-600 hover:border-sky-400 text-[9px] font-bold text-sky-200 transition">
             ${q.label} (${formatDatePT(q.iso).slice(0, 5)})
@@ -13530,7 +13586,7 @@
             <div class="flex flex-wrap items-center justify-between gap-1.5 text-[9px] text-slate-300 pt-0.5">
               <span class="inline-flex items-center gap-1">
                 <span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Início
-                <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block ml-1.5"></span> Dias posteriores válidos
+                <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block ml-1.5"></span> Dias finais elegíveis (${eligibleEndCount})
               </span>
               <div class="flex items-center gap-1">
                 <button type="button" class="certas-end-cal-back-start px-1.5 py-0.5 rounded bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold">📅 Data Inicial</button>
@@ -13926,9 +13982,14 @@
       document.getElementById('swapEndDate')?.addEventListener('change', (e) => {
         if (isCertasPanelActive()) {
           const startInp = document.getElementById('swapStartDate');
-          if (startInp && startInp.value && e.target.value && e.target.value <= startInp.value) {
-            showToast('A Data Final deve ser um dia posterior à Data Inicial.');
-            e.target.value = '';
+          if (startInp && startInp.value && e.target.value) {
+            if (e.target.value <= startInp.value) {
+              showToast('A Data Final deve ser um dia posterior à Data Inicial.');
+              e.target.value = '';
+            } else if (!isCertasEndDateEligible(startInp.value, e.target.value)) {
+              showToast('A Data Final tem de ser um dia verde elegível no Mini-Calendário.');
+              e.target.value = '';
+            }
           }
           renderCertasStartMiniCalendar();
           renderCertasEndMiniCalendar();
@@ -13956,9 +14017,12 @@
         });
       });
 
-      document.getElementById('swapElA')?.addEventListener('change', () => {
-        syncCertasMiniCalButtonVisibility();
-        renderCertasStartMiniCalendar();
+      ['swapElA', 'swapElB', 'swapElC'].forEach((selId) => {
+        document.getElementById(selId)?.addEventListener('change', () => {
+          syncCertasMiniCalButtonVisibility();
+          renderCertasStartMiniCalendar();
+          renderCertasEndMiniCalendar();
+        });
       });
     })();
 
