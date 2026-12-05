@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.43)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.44)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1322,7 +1322,7 @@
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.43'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.44'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -1981,8 +1981,7 @@
           ownerLabel = dayResponses.map((resp) => {
             const cEl = getElementById(resp.elementId);
             if (!cEl) return `El.${resp.elementId}`;
-            const firstName = String(cEl.name || '').trim().split(/\s+/)[0] || '';
-            return cEl.scaleNum ? `${cEl.scaleNum} ${firstName}`.trim() : getFirstAndLastName(cEl.name);
+            return formatElementScaleNameOnly(cEl);
           }).join(' / ');
           const rawS2 = String(dayResponses[0].shiftCode2 || '').split('|')[0];
           shiftTag = rawS2 ? getShiftConfig(rawS2).code : '';
@@ -2262,8 +2261,16 @@
                       </div>
                       <div class="edit-mini-cal-container"></div>
                       <button type="button" data-id="${r.id}" class="btn-save-edited-destroca w-full py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-[11px] transition">
-                        💾 Guardar Nova Data da Destroca
+                        💾 Guardar Alteração da Destroca
                       </button>
+                      <div class="flex gap-1.5 pt-0.5">
+                        <button type="button" data-id="${r.id}" class="btn-revert-to-pending flex-1 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-[11px] transition">
+                          ↩️ Reverter p/ Pendente
+                        </button>
+                        <button type="button" data-id="${r.id}" class="btn-reject-swap flex-1 py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-[11px] transition">
+                          ✕ Recusar
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ` : ''}
@@ -2549,6 +2556,9 @@
           }
 
           if (Number(rule.el2) === Number(uid) && (!Array.isArray(rule.targetIds) || rule.targetIds.length <= 1)) {
+            rule.el2 = uid;
+            rule.targetIds = [uid];
+            rule.isBroadcast = true;
             rule.endDate = newDestroca || '';
             rule.shiftCode2 = newShift2 || '';
           }
@@ -2560,7 +2570,35 @@
           openNotificationsModal();
           showToast(newDestroca
             ? `Data da destroca atualizada para ${formatDatePT(newDestroca)}!`
-            : 'Destroca removida (definir depois).');
+            : 'Data da destroca removida (mantém-se em + Pend.).');
+        });
+      });
+
+      body.querySelectorAll('.btn-revert-to-pending').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          if (!rule || rule.status !== 'pending') return;
+
+          if (Array.isArray(rule.acceptedBy)) {
+            rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== Number(uid));
+          }
+          if (!rule.approvals || typeof rule.approvals !== 'object') rule.approvals = {};
+          rule.approvals[uid] = false;
+
+          if (Number(rule.el2) === Number(uid) && (!Array.isArray(rule.targetIds) || rule.targetIds.length <= 1)) {
+            rule.endDate = '';
+            rule.shiftCode2 = '';
+            rule.isBroadcast = true;
+            rule.targetIds = [uid];
+          }
+
+          saveState();
+          if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+          showToast('Aceitação revertida para pendente (como não respondida).');
         });
       });
 
@@ -11243,7 +11281,9 @@
           ) {
             const mergedAccepted = new Map();
             (Array.isArray(remoteSwap.acceptedBy) ? remoteSwap.acceptedBy : []).forEach((item) => {
-              if (item && Number(item.elementId) > 0) mergedAccepted.set(Number(item.elementId), item);
+              if (item && Number(item.elementId) > 0 && Number(item.elementId) !== uid) {
+                mergedAccepted.set(Number(item.elementId), item);
+              }
             });
             (Array.isArray(localSwap.acceptedBy) ? localSwap.acceptedBy : []).forEach((item) => {
               if (item && Number(item.elementId) === uid) mergedAccepted.set(uid, item);
@@ -11255,8 +11295,16 @@
             if (localSwap.approvals && localSwap.approvals[uid] !== undefined) {
               mergedApprovals[uid] = localSwap.approvals[uid];
             }
+            const isSingleTargetMe = Number(localSwap.el2) === uid && (!Array.isArray(localSwap.targetIds) || localSwap.targetIds.length <= 1);
             return {
               ...remoteSwap,
+              ...(isSingleTargetMe ? {
+                el2: localSwap.el2,
+                targetIds: localSwap.targetIds,
+                isBroadcast: localSwap.isBroadcast,
+                endDate: localSwap.endDate,
+                shiftCode2: localSwap.shiftCode2
+              } : {}),
               acceptedBy: Array.from(mergedAccepted.values()),
               approvals: mergedApprovals
             };
