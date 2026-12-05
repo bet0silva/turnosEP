@@ -6706,12 +6706,18 @@
         const prefEl = prefId ? getElementById(prefId) : null;
 
         const myUidModal = getCurrentUserId();
-        const visibleModalElements = (isGuest() && currentUser.preferredElementId)
-          ? appState.elements.filter((el) => Number(el.id) === Number(currentUser.preferredElementId))
-          : appState.elements.filter((el) =>
-              elementHasScheduleOrShifts(el.id) ||
-              (myUidModal && Number(el.id) === Number(myUidModal) && hasAnyNoteForElementOnDate(dateISO, el.id))
-            );
+        const baseLoginElId = (appState.preferredElementId ? Number(appState.preferredElementId) : null) || myUidModal || Number(appState.selectedElement);
+        let visibleModalElements;
+        if (isGuest() && currentUser.preferredElementId) {
+          visibleModalElements = appState.elements.filter((el) => Number(el.id) === Number(currentUser.preferredElementId));
+        } else if (appState.displayMode === 'el_trocas' && baseLoginElId) {
+          visibleModalElements = getSwapPartnersOnDate(baseLoginElId, dateISO);
+        } else {
+          visibleModalElements = appState.elements.filter((el) =>
+            elementHasScheduleOrShifts(el.id) ||
+            (myUidModal && Number(el.id) === Number(myUidModal) && hasAnyNoteForElementOnDate(dateISO, el.id))
+          );
+        }
         const validPrefEl = prefEl && visibleModalElements.some((el) => Number(el.id) === Number(prefEl.id)) ? prefEl : null;
 
         const otherElements = visibleModalElements
