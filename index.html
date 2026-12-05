@@ -4111,66 +4111,57 @@
         if (elev === '16-00' || elev === '00-08') {
           if (phase === 0) {
             if (elId === elA) {
-              if (elev === '16-00' && d === 0) {
-                items = [
-                  {
-                    code: 'F',
-                    swapped: false,
-                    swapFolga: true,
-                    swappedShiftCode: 'T3',
-                    doerEl: objB,
-                    ownerEl: objA,
-                    note: `Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`
-                  },
-                  {
-                    code: 'T0',
-                    swapped: true,
-                    doerEl: objA,
-                    ownerEl: objC,
-                    note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameC}`
-                  }
-                ];
-              } else {
-                setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objB, objA, 'T3');
-              }
+              setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objB, objA, 'T3');
             }
-            if (elId === elB) items = [
-              { code: 'T1', swapped: false, note: '' },
-              { code: 'T3', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameA}` }
-            ];
+            if (elId === elB) {
+              items = [
+                { code: 'T1', swapped: false, note: '' },
+                { code: 'T3', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameA}` }
+              ];
+            }
             if (elId === elC) {
-              if (elev === '16-00' && d === 0) {
-                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objA, objC, 'T0');
-              } else {
-                items = [{ code: 'T0', swapped: false, note: '' }];
-              }
+              items = [{ code: 'T0', swapped: false, note: '' }];
             }
           } else if (phase === 1) {
             if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
             if (elId === elB) items = [{ code: 'T2', swapped: false, note: '' }];
             if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
           } else if (phase === 2) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objB, objA, 'T0');
-            if (elId === elB) items = [
-              { code: 'T0', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameA}` }
-            ];
-            if (elId === elC) items = [
-              { code: 'T1', swapped: false, note: '' },
-              { code: 'T3', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameB}` }
-            ];
+            if (elId === elA) {
+              setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objB, objA, 'T0');
+            }
+            if (elId === elB) {
+              items = [
+                { code: 'T0', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameA}` },
+                { code: 'F', swapped: false, swapFolga: true, swappedShiftCode: 'T3', doerEl: objC, ownerEl: objB, note: `Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T3')} (16-00))` }
+              ];
+            }
+            if (elId === elC) {
+              items = [
+                { code: 'T1', swapped: false, note: '' },
+                { code: 'T3', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameB}` }
+              ];
+            }
           } else if (phase === 3) {
             if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
             if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
             if (elId === elC) items = [{ code: 'T2', swapped: false, note: '' }];
           } else if (phase === 4) {
-            if (elId === elA) items = [
-              { code: 'T1', swapped: false, note: '' },
-              { code: 'T3', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameC}` }
-            ];
-            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objC, objB, 'T0');
-            if (elId === elC) items = [
-              { code: 'T0', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameB}` }
-            ];
+            if (elId === elA) {
+              items = [
+                { code: 'T1', swapped: false, note: '' },
+                { code: 'T3', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameC}` }
+              ];
+            }
+            if (elId === elB) {
+              setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objC, objB, 'T0');
+            }
+            if (elId === elC) {
+              items = [
+                { code: 'T0', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameB}` },
+                { code: 'F', swapped: false, swapFolga: true, swappedShiftCode: 'T3', doerEl: objA, ownerEl: objC, note: `Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T3')} (16-00))` }
+              ];
+            }
           } else if (phase === 5) {
             if (elId === elA) items = [{ code: 'T2', swapped: false, note: '' }];
             if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
@@ -13318,13 +13309,62 @@
         }
       }
 
+      function getHistoricalCertasPartnerIds(prefElId) {
+        const prefId = Number(prefElId);
+        if (!prefId) return new Set();
+        const partnerCounts = new Map();
+        const pastCertas = (appState.swapRules || [])
+          .filter((r) => r && r.category === 'certas' && r.status !== 'rejected')
+          .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+
+        pastCertas.forEach((rule, idx) => {
+          const trio = [Number(rule.elA), Number(rule.elB), Number(rule.elC)].filter((n) => n > 0);
+          if (!trio.includes(prefId)) return;
+          const weight = idx === 0 ? 100 : 1; // Dá prioridade máxima ao trio mais recente
+          trio.forEach((pid) => {
+            if (pid !== prefId) {
+              partnerCounts.set(pid, (partnerCounts.get(pid) || 0) + weight);
+            }
+          });
+        });
+
+        return new Set(
+          Array.from(partnerCounts.entries())
+            .sort((a, b) => b[1] - a[1])
+            .map(([pid]) => pid)
+        );
+      }
+
       function autoAssignTrioToCertasSelectors(prefEl, checkResult) {
         if (!prefEl || !checkResult || !checkResult.ok) return;
+
+        const prefId = Number(prefEl.id);
+        const histPartnerIds = getHistoricalCertasPartnerIds(prefId);
+
+        // Se o elemento preferencial ainda NÃO tiver qualquer Troca Certa guardada,
+        // mantém todos os elevadores intactos mas deixa ao elemento preferencial a escolha manual de A, B e C.
+        if (histPartnerIds.size === 0) {
+          return;
+        }
+
+        const g1 = Array.isArray(checkResult.allGroup1) && checkResult.allGroup1.length > 0
+          ? checkResult.allGroup1
+          : [checkResult.partners[0]];
+        const g2 = Array.isArray(checkResult.allGroup2) && checkResult.allGroup2.length > 0
+          ? checkResult.allGroup2
+          : [checkResult.partners[1]];
+
+        const chosenP1 = g1.find((p) => histPartnerIds.has(Number(p.el.id))) || null;
+        const chosenP2 = g2.find((p) => histPartnerIds.has(Number(p.el.id))) || null;
+
+        // Só preenche automaticamente se os colegas habituais estiverem disponíveis nesse dia
+        if (!chosenP1 && !chosenP2) return;
+
         const byShift = {
-          [checkResult.prefShift]: prefEl,
-          [checkResult.partners[0].shift]: checkResult.partners[0].el,
-          [checkResult.partners[1].shift]: checkResult.partners[1].el
+          [checkResult.prefShift]: prefEl
         };
+        if (chosenP1) byShift[chosenP1.shift] = chosenP1.el;
+        if (chosenP2) byShift[chosenP2.shift] = chosenP2.el;
 
         const reqA = getCertasRequiredShiftForSlot('A');
         const reqB = getCertasRequiredShiftForSlot('B');
@@ -13506,11 +13546,19 @@
 
       document.getElementById('swapStartDate')?.addEventListener('change', (e) => {
         if (e.target.value) {
-          const d = parseDateISO(e.target.value);
+          const pickedISO = e.target.value;
+          const d = parseDateISO(pickedISO);
           certasCalYear = d.getFullYear();
           certasCalMonth = d.getMonth();
           if (isCertasPanelActive()) {
-            moveEndDateMonthToStartMonth(e.target.value);
+            moveEndDateMonthToStartMonth(pickedISO);
+            const prefEl = getPreferredElementForCertas();
+            const endInp = document.getElementById('swapEndDate');
+            const endCheck = (endInp && endInp.value && endInp.value >= pickedISO) ? endInp.value : pickedISO;
+            const check = prefEl ? checkCertasEligibilityForPreferredOnDate(Number(prefEl.id), pickedISO, endCheck) : null;
+            setTimeout(() => {
+              if (check && check.ok) autoAssignTrioToCertasSelectors(prefEl, check);
+            }, 0);
           }
         }
         renderCertasStartMiniCalendar();
