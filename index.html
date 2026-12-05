@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.38)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.39)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -47,7 +47,7 @@
     }
 
     .swap-circle-badge {
-      box-shadow: 0 0 0 2px #facc15, 0 0 8px rgba(250, 204, 21, 0.65);
+      box-shadow: 0 0 0 3.5px #facc15, 0 0 12px rgba(250, 204, 21, 0.85);
       border-radius: 9999px !important;
       position: relative;
       z-index: 2;
@@ -56,24 +56,24 @@
     .swap-circle-badge::after {
       content: '↻';
       position: absolute;
-      top: -5px;
-      right: -5px;
-      width: 13px;
-      height: 13px;
+      top: -7px;
+      right: -7px;
+      width: 18px;
+      height: 18px;
       background: #facc15;
       color: #0f172a;
-      font-size: 9px;
-      font-weight: 800;
+      font-size: 12px;
+      font-weight: 900;
       border-radius: 9999px;
       display: flex;
       align-items: center;
       justify-content: center;
       line-height: 1;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
     }
 
     .swap-folga-badge {
-      box-shadow: 0 0 0 2.5px #facc15, 0 0 10px rgba(250, 204, 21, 0.85);
+      box-shadow: 0 0 0 4px #facc15, 0 0 13px rgba(250, 204, 21, 0.95);
       border-radius: 9999px !important;
       position: relative;
       z-index: 2;
@@ -82,25 +82,25 @@
     .swap-folga-badge::after {
       content: '↻';
       position: absolute;
-      top: -5px;
-      right: -5px;
-      width: 13px;
-      height: 13px;
+      top: -7px;
+      right: -7px;
+      width: 18px;
+      height: 18px;
       background: #facc15;
       color: #0f172a;
-      font-size: 9px;
-      font-weight: 800;
+      font-size: 12px;
+      font-weight: 900;
       border-radius: 9999px;
       display: flex;
       align-items: center;
       justify-content: center;
       line-height: 1;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
     }
 
     .swap-pending-badge {
-      box-shadow: 0 0 0 2px #fb923c, 0 0 8px rgba(251, 146, 60, 0.6);
-      border: 1px dashed #fed7aa !important;
+      box-shadow: 0 0 0 3px #fb923c, 0 0 11px rgba(251, 146, 60, 0.8);
+      border: 1.5px dashed #fed7aa !important;
       border-radius: 9999px !important;
       position: relative;
       z-index: 2;
@@ -109,20 +109,20 @@
     .swap-pending-badge::after {
       content: '⏳';
       position: absolute;
-      top: -6px;
-      right: -6px;
-      width: 14px;
-      height: 14px;
+      top: -8px;
+      right: -8px;
+      width: 18px;
+      height: 18px;
       background: #fb923c;
       color: #0f172a;
-      font-size: 8px;
-      font-weight: 800;
+      font-size: 11px;
+      font-weight: 900;
       border-radius: 9999px;
       display: flex;
       align-items: center;
       justify-content: center;
       line-height: 1;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
     }
 
     .today-ring {
@@ -1321,6 +1321,8 @@
 
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
+    const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.39'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -1695,6 +1697,16 @@
     }
 
     function checkLoginOnStartup() {
+      let forceReauthForLinkUpdate = false;
+      try {
+        const lastSig = localStorage.getItem(APP_LINK_VERSION_KEY);
+        if (lastSig !== CURRENT_APP_LINK_SIGNATURE) {
+          localStorage.setItem(APP_LINK_VERSION_KEY, CURRENT_APP_LINK_SIGNATURE);
+          localStorage.removeItem(SESSION_KEY);
+          forceReauthForLinkUpdate = true;
+        }
+      } catch (e) {}
+
       const hasAnyEmailConfigured =
         appState.elements.some((el) => String(el.email || '').trim() !== '') ||
         (appState.guests || []).some((g) => String(g.email || '').trim() !== '');
@@ -1706,7 +1718,7 @@
         return;
       }
 
-      const saved = loadSession();
+      const saved = forceReauthForLinkUpdate ? null : loadSession();
       if (saved) {
         currentUser = saved;
         if (overlay) overlay.classList.add('hidden');
@@ -1839,6 +1851,9 @@
       const startOffset = (firstDay.getDay() + 6) % 7;
       const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
       const responderEl = responderId ? getElementById(responderId) : null;
+      const requesterEl = rule.el1 ? getElementById(rule.el1) : null;
+      const reqShiftCode = rule.shiftCode1 || rule.shiftCode || '';
+      const reqShiftLabel = reqShiftCode ? getShiftConfig(String(reqShiftCode).split('|')[0]).code : '';
 
       let cellsHtml = '';
       for (let i = 0; i < startOffset; i++) {
@@ -1847,11 +1862,12 @@
 
       for (let d = 1; d <= daysInMonth; d++) {
         const dateISO = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const canPay = canRequesterPayBackSwapOnDate(rule.el1, responderId, rule.startDate, dateISO);
+        const isRequesterSwapDay = Boolean(rule.startDate && dateISO === rule.startDate);
+        const canPay = !isRequesterSwapDay && canRequesterPayBackSwapOnDate(rule.el1, responderId, rule.startDate, dateISO);
         const isSelected = selectedDateISO && selectedDateISO === dateISO;
 
         const respItems = responderId ? getDayItemsForElement(responderId, dateISO) : [];
-        const shiftCodesText = respItems
+        const respCodesText = respItems
           .map((it) => getShiftConfig(it.code).code)
           .filter(Boolean)
           .join('+');
@@ -1859,19 +1875,25 @@
         let cls = 'h-8 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight transition ';
         if (isSelected) {
           cls += 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer';
+        } else if (isRequesterSwapDay) {
+          cls += 'bg-amber-400 text-slate-950 font-extrabold ring-1 ring-amber-200 cursor-not-allowed';
         } else if (canPay) {
           cls += 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer shadow-xs';
         } else {
           cls += 'bg-slate-900/60 text-slate-400 cursor-not-allowed';
         }
 
-        const shiftSubCls = isSelected
-          ? 'text-slate-900'
+        const shiftSubCls = (isSelected || isRequesterSwapDay)
+          ? 'text-slate-950'
           : (canPay ? 'text-emerald-950' : 'text-slate-300');
+
+        const cellSubText = isRequesterSwapDay
+          ? (reqShiftLabel || respCodesText || 'Troca')
+          : (respCodesText || '—');
 
         cellsHtml += `<button type="button" data-date="${dateISO}" data-can-pay="${canPay ? '1' : '0'}" class="mini-payback-day ${cls}">
           <span>${d}</span>
-          <span class="text-[8px] font-black tracking-tighter ${shiftSubCls}">${shiftCodesText || '—'}</span>
+          <span class="text-[8px] font-black tracking-tighter ${shiftSubCls}">${cellSubText}</span>
         </button>`;
       }
 
@@ -1890,8 +1912,9 @@
           <div class="grid grid-cols-7 gap-0.5">
             ${cellsHtml}
           </div>
-          <div class="flex items-center justify-between text-[9px] text-slate-400 pt-0.5">
-            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Dias possíveis p/ pagar troca</span>
+          <div class="flex flex-wrap items-center justify-between gap-1.5 text-[9px] text-slate-300 pt-0.5">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Dia pedido (${requesterEl ? getFirstAndLastName(requesterEl.name) : 'Pedido'})</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Destroca possível</span>
             <span>${selectedDateISO ? `Escolhido: ${formatDatePT(selectedDateISO)}` : 'Toque num dia verde'}</span>
           </div>
         </div>
@@ -4457,8 +4480,8 @@
       const scaleLabel = useScaleName ? formatElementScaleNameOnly(el) : formatElementScaleOnly(el);
 
       const widthClass = isFullWidthMonth ? 'w-full' : (useScaleName ? 'min-w-[118px]' : 'min-w-[92px]');
-      const swapOutline = hasAnyPending ? 'ring-1 ring-orange-400 border border-dashed border-orange-200' : (hasAnySwap ? 'ring-1 ring-amber-400' : '');
-      const swapSymbol = hasAnyPending ? ' ⏳' : (hasAnySwap ? ' ↻' : '');
+      const swapOutline = hasAnyPending ? 'ring-2 ring-orange-400 border border-dashed border-orange-200' : (hasAnySwap ? 'ring-2 ring-amber-400' : '');
+      const swapSymbol = hasAnyPending ? ' <span class="text-xs sm:text-sm font-black">⏳</span>' : (hasAnySwap ? ' <span class="text-xs sm:text-sm font-black">↻</span>' : '');
 
       return `
         <div class="${widthClass} flex items-center px-1.5 py-0.5 rounded-[4px] ${swapOutline}"
@@ -5966,6 +5989,9 @@
       }
 
       saveState();
+      if (isAdmin() && typeof pushToAppsScript === 'function') {
+        pushToAppsScript('saveAll', true);
+      }
       resetElementForm();
       syncControlsUI();
       renderElementsManagementList();
@@ -10373,9 +10399,26 @@
           t1Minus1: Boolean(normLocal.t1Minus1),
           appBgColor: normLocal.appBgColor || basePick.appBgColor || '#ffffff',
           userPrefs: mergedUserPrefs,
-          elements: Array.isArray(normRemote.elements) && normRemote.elements.length > 0
-            ? normRemote.elements
-            : normLocal.elements,
+          elements: (() => {
+            const byId = new Map();
+            const rList = Array.isArray(normRemote.elements) ? normRemote.elements : [];
+            const lList = Array.isArray(normLocal.elements) ? normLocal.elements : [];
+            const baseFirst = preferRemoteMeta ? lList : rList;
+            const newerSecond = preferRemoteMeta ? rList : lList;
+            baseFirst.forEach((el) => {
+              if (el && el.id !== undefined) byId.set(Number(el.id), { ...el });
+            });
+            newerSecond.forEach((el) => {
+              if (!el || el.id === undefined) return;
+              const prev = byId.get(Number(el.id));
+              byId.set(Number(el.id), prev ? {
+                ...prev,
+                ...el,
+                password: (el.password && String(el.password).trim()) ? el.password : (prev.password || '')
+              } : { ...el });
+            });
+            return Array.from(byId.values());
+          })(),
           guests: Array.isArray(normRemote.guests) && normRemote.guests.length > 0 && preferRemoteMeta
             ? normRemote.guests
             : (Array.isArray(normLocal.guests) ? normLocal.guests : []),
