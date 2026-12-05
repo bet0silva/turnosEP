@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.42)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.43)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1322,7 +1322,7 @@
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.42'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.43'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -1936,6 +1936,94 @@
       `;
     }
 
+    function buildRequesterResponsesMiniCalHTML(rule, responses, year, monthIndex, highlightedCandId = null) {
+      const firstDay = new Date(year, monthIndex, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      const requesterEl = rule.el1 ? getElementById(rule.el1) : null;
+      const reqShiftCode = rule.shiftCode1 || rule.shiftCode || '';
+      const reqShiftLabel = reqShiftCode ? getShiftConfig(String(reqShiftCode).split('|')[0]).code : '';
+
+      const responsesByDate = new Map();
+      (responses || []).forEach((resp) => {
+        if (!resp || !resp.endDate) return;
+        if (!responsesByDate.has(resp.endDate)) responsesByDate.set(resp.endDate, []);
+        responsesByDate.get(resp.endDate).push(resp);
+      });
+
+      let cellsHtml = '';
+      for (let i = 0; i < startOffset; i++) {
+        cellsHtml += `<div class="h-10"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateISO = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const isSwapDay = Boolean(rule.startDate && dateISO === rule.startDate);
+        const dayResponses = responsesByDate.get(dateISO) || [];
+        const hasDestroca = dayResponses.length > 0;
+        const isHighlighted = hasDestroca && highlightedCandId && dayResponses.some((r) => Number(r.elementId) === Number(highlightedCandId));
+
+        let cls = 'h-10 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight px-0.5 transition ';
+        let subCls = 'text-slate-400';
+        let ownerLabel = '';
+        let shiftTag = '';
+
+        if (isSwapDay) {
+          cls += 'bg-amber-400 text-slate-950 font-extrabold ring-2 ring-amber-200 cursor-default';
+          subCls = 'text-slate-950';
+          ownerLabel = 'Troca';
+          shiftTag = reqShiftLabel;
+        } else if (hasDestroca) {
+          cls += isHighlighted
+            ? 'bg-cyan-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer shadow'
+            : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer shadow-xs';
+          subCls = 'text-slate-950';
+          ownerLabel = dayResponses.map((resp) => {
+            const cEl = getElementById(resp.elementId);
+            if (!cEl) return `El.${resp.elementId}`;
+            const firstName = String(cEl.name || '').trim().split(/\s+/)[0] || '';
+            return cEl.scaleNum ? `${cEl.scaleNum} ${firstName}`.trim() : getFirstAndLastName(cEl.name);
+          }).join(' / ');
+          const rawS2 = String(dayResponses[0].shiftCode2 || '').split('|')[0];
+          shiftTag = rawS2 ? getShiftConfig(rawS2).code : '';
+        } else {
+          cls += 'bg-slate-900/60 text-slate-400 cursor-default';
+        }
+
+        const candAttr = hasDestroca ? `data-cand-id="${dayResponses[0].elementId}"` : '';
+        const titleAttr = isSwapDay
+          ? `Dia pedido por ${requesterEl ? getFirstAndLastName(requesterEl.name) : 'si'} (${reqShiftLabel || 'Troca'})`
+          : (hasDestroca ? `Destroca proposta por: ${ownerLabel}${shiftTag ? ' • ' + shiftTag : ''}` : '');
+
+        cellsHtml += `<button type="button" data-date="${dateISO}" ${candAttr} title="${titleAttr.replace(/"/g, '&quot;')}" class="req-resp-cal-day ${cls}">
+          <span class="leading-none">${d}${shiftTag ? ` <span class="text-[8px] font-black opacity-90">${shiftTag}</span>` : ''}</span>
+          <span class="w-full truncate text-center text-[7.5px] font-black tracking-tight ${subCls}">${ownerLabel || '—'}</span>
+        </button>`;
+      }
+
+      return `
+        <div class="bg-slate-950/90 border border-slate-700 rounded-xl p-2 space-y-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <button type="button" class="req-cal-prev px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
+            <span class="text-[10px] font-extrabold text-white">
+              Mini-Calendário • ${MONTH_NAMES[monthIndex]} ${year}
+            </span>
+            <button type="button" class="req-cal-next px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400">
+            <div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div><div>D</div>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5">
+            ${cellsHtml}
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-1.5 text-[9px] text-slate-300 pt-0.5">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Dia pedido (${formatDatePT(rule.startDate)})</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Destroca aceite (com dono)</span>
+          </div>
+        </div>
+      `;
+    }
+
     function openNotificationsModal() {
       const body = document.getElementById('notificationsModalBody');
       const uid = getCurrentUserId();
@@ -2005,6 +2093,8 @@
                 ? r.targetIds.map(Number).filter((tid) => tid > 0 && tid !== Number(r.el1))
                 : [];
               const pendingTargetIds = allTargets.filter((tid) => !acceptedIdsSet.has(tid));
+              const firstRespWithDate = requesterResponses.find((resp) => resp.endDate);
+              const calRefDateObj = parseDateISO((firstRespWithDate && firstRespWithDate.endDate) || r.startDate || formatDateISO(new Date()));
 
               const choicesHtml = requesterResponses.map((resp) => {
                 const candEl = getElementById(resp.elementId);
@@ -2014,7 +2104,7 @@
                 const shift2Desc = rawShift2 ? formatShiftCodeAndHoursForUser(rawShift2) : 'Sem turno definido';
                 const destrocaStr = resp.endDate ? formatDatePT(resp.endDate) : 'Por definir';
                 return `
-                  <div class="bg-slate-950/90 border border-emerald-500/40 rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div data-cand-card="${resp.elementId}" class="req-cand-card bg-slate-950/90 border border-emerald-500/40 rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition">
                     <div class="space-y-0.5 text-[11px]">
                       <div class="font-extrabold text-emerald-300">✓ ${candScale}${candName}</div>
                       <div class="text-slate-300">Dia da Destroca: <strong class="text-white">${destrocaStr}</strong></div>
@@ -2038,10 +2128,14 @@
                 : `<span class="text-[11px] text-emerald-300 font-semibold">Todos os destinatários já responderam.</span>`;
 
               html += `
-                <div class="bg-slate-800/90 border border-emerald-500/60 rounded-2xl p-3 space-y-2" data-notif-card-id="${r.id}">
+                <div class="bg-slate-800/90 border border-emerald-500/60 rounded-2xl p-3 space-y-2" data-notif-card-id="${r.id}" data-requester-choosing="1">
                   <div class="flex flex-wrap items-center justify-between gap-1.5">
                     <span class="font-extrabold text-emerald-300 text-xs">Estado da Troca (${requesterResponses.length}/${allTargets.length || requesterResponses.length} aceitaram)</span>
                     <span class="text-[10px] text-slate-300">Dia da Troca: <strong class="text-white">${formatDatePT(r.startDate)}</strong>${reqShiftDesc ? ` • <strong class="text-amber-300">${reqShiftDesc}</strong>` : ''}</span>
+                  </div>
+
+                  <div class="req-resp-cal-wrap" data-cal-year="${calRefDateObj.getFullYear()}" data-cal-month="${calRefDateObj.getMonth()}">
+                    <div class="req-resp-mini-cal-container"></div>
                   </div>
 
                   <div class="space-y-1">
@@ -2121,14 +2215,58 @@
           allPendingMine.forEach((r) => {
             const info = describeRule(r);
             const canCancelOwn = Number(r.el1) === uid || Number(r.requestedBy) === uid;
+            const myAcceptedEntry = (r.category === 'normal' && Array.isArray(r.acceptedBy))
+              ? r.acceptedBy.find((item) => Number(item.elementId) === Number(uid))
+              : null;
+            const canEditMyDestroca = Boolean(
+              r.category === 'normal' &&
+              r.status === 'pending' &&
+              Number(r.el1) !== Number(uid) &&
+              (myAcceptedEntry || (Number(r.el2) === Number(uid) && r.approvals && r.approvals[uid] === true))
+            );
+            const currentMyDestrocaDate = myAcceptedEntry
+              ? (myAcceptedEntry.endDate || '')
+              : (r.endDate || '');
+            const currentMyDestrocaShift = myAcceptedEntry
+              ? (myAcceptedEntry.shiftCode2 || '')
+              : (r.shiftCode2 || '');
+            const editCalRefObj = parseDateISO(currentMyDestrocaDate || r.startDate || formatDateISO(new Date()));
+            const currentMyDestrocaShiftClean = String(currentMyDestrocaShift || '').split('|')[0];
+            const currentMyDestrocaDesc = currentMyDestrocaDate
+              ? `${formatDatePT(currentMyDestrocaDate)}${currentMyDestrocaShiftClean ? ' (' + formatShiftCodeAndHoursForUser(currentMyDestrocaShiftClean) + ')' : ''}`
+              : 'Sem destroca definida';
+
             html += `
-              <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-3 space-y-1.5">
+              <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-3 space-y-1.5" data-pending-mine-id="${r.id}">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-bold text-sky-300 text-xs">${info.tipo}</span>
                   <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">⏳ Por autorizar</span>
                 </div>
                 <div class="text-xs text-white font-semibold">${info.resumo}</div>
                 <div class="text-[11px] text-slate-300">${info.datas}</div>
+                ${canEditMyDestroca ? `
+                  <div class="bg-slate-900/85 border border-sky-500/40 rounded-xl p-2 space-y-1.5"
+                    data-cal-year="${editCalRefObj.getFullYear()}" data-cal-month="${editCalRefObj.getMonth()}">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[10px] font-semibold text-sky-300">A sua destroca proposta: <strong class="text-white">${currentMyDestrocaDesc}</strong></span>
+                      <button type="button" data-id="${r.id}" class="btn-toggle-edit-my-destroca px-2 py-0.5 rounded bg-sky-600/30 hover:bg-sky-600/50 border border-sky-400/40 text-[10px] font-bold text-sky-200">
+                        ✏️ Editar Data Destroca
+                      </button>
+                    </div>
+                    <div class="edit-my-destroca-panel hidden space-y-1.5 pt-1 border-t border-slate-800">
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        <input type="date" data-id="${r.id}" value="${currentMyDestrocaDate}" class="edit-destroca-date bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white" />
+                        <select data-id="${r.id}" data-initial-shift="${currentMyDestrocaShift}" class="edit-destroca-shift bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white">
+                          <option value="">Sem destroca / definir depois</option>
+                        </select>
+                      </div>
+                      <div class="edit-mini-cal-container"></div>
+                      <button type="button" data-id="${r.id}" class="btn-save-edited-destroca w-full py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-[11px] transition">
+                        💾 Guardar Nova Data da Destroca
+                      </button>
+                    </div>
+                  </div>
+                ` : ''}
                 <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r)}</div>
                 ${(isAdmin() || canCancelOwn) ? `
                   <div class="flex gap-2 pt-1">
@@ -2228,15 +2366,202 @@
         });
       });
 
-      // Abre e renderiza imediatamente o Mini-Calendário em cada notificação sem data de destroca
+      // Renderiza Mini-Calendário imediato para quem pediu a troca (dia pedido vs destrocas aceites com identificação)
+      const renderRequesterRespCalInsideCard = (cardEl, rule, highlightedCandId = null) => {
+        const wrapEl = cardEl.querySelector('.req-resp-cal-wrap');
+        const calContainer = wrapEl ? wrapEl.querySelector('.req-resp-mini-cal-container') : null;
+        if (!wrapEl || !calContainer || !rule) return;
+        const yr = Number(wrapEl.dataset.calYear);
+        const mo = Number(wrapEl.dataset.calMonth);
+        const responses = getAcceptedBroadcastResponsesForRequester(rule, uid);
+        calContainer.innerHTML = buildRequesterResponsesMiniCalHTML(rule, responses, yr, mo, highlightedCandId);
+
+        calContainer.querySelector('.req-cal-prev')?.addEventListener('click', () => {
+          const prevD = new Date(yr, mo - 1, 1);
+          wrapEl.dataset.calYear = String(prevD.getFullYear());
+          wrapEl.dataset.calMonth = String(prevD.getMonth());
+          renderRequesterRespCalInsideCard(cardEl, rule, highlightedCandId);
+        });
+
+        calContainer.querySelector('.req-cal-next')?.addEventListener('click', () => {
+          const nextD = new Date(yr, mo + 1, 1);
+          wrapEl.dataset.calYear = String(nextD.getFullYear());
+          wrapEl.dataset.calMonth = String(nextD.getMonth());
+          renderRequesterRespCalInsideCard(cardEl, rule, highlightedCandId);
+        });
+
+        calContainer.querySelectorAll('.req-resp-cal-day[data-cand-id]').forEach((dayBtn) => {
+          dayBtn.addEventListener('click', () => {
+            const cid = Number(dayBtn.dataset.candId);
+            cardEl.querySelectorAll('.req-cand-card').forEach((c) => {
+              c.classList.remove('ring-2', 'ring-cyan-400');
+            });
+            const targetCard = cardEl.querySelector(`.req-cand-card[data-cand-card="${cid}"]`);
+            if (targetCard) {
+              targetCard.classList.add('ring-2', 'ring-cyan-400');
+              targetCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            renderRequesterRespCalInsideCard(cardEl, rule, cid);
+          });
+        });
+      };
+
+      // Abre e renderiza imediatamente o Mini-Calendário em cada notificação
       body.querySelectorAll('[data-notif-card-id]').forEach((cardEl) => {
         const ruleId = Number(cardEl.dataset.notifCardId);
         const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+        if (!rule) return;
+        if (cardEl.dataset.requesterChoosing === '1') {
+          renderRequesterRespCalInsideCard(cardEl, rule, null);
+          return;
+        }
         const wrapEl = cardEl.querySelector('[data-cal-year]');
         const calContainer = wrapEl ? wrapEl.querySelector('.notif-mini-cal-container') : null;
-        if (rule && wrapEl && calContainer && !calContainer.classList.contains('hidden')) {
+        if (wrapEl && calContainer && !calContainer.classList.contains('hidden')) {
           renderMiniCalInsideWrap(wrapEl, rule, '');
         }
+      });
+
+      // Edição da data de destroca pelo elemento que aceitou antes de quem pediu autorizar
+      const renderEditDestrocaMiniCal = (wrapEl, rule, selectedISO) => {
+        if (!wrapEl || !rule) return;
+        const yr = Number(wrapEl.dataset.calYear);
+        const mo = Number(wrapEl.dataset.calMonth);
+        const calContainer = wrapEl.querySelector('.edit-mini-cal-container');
+        if (!calContainer) return;
+
+        calContainer.innerHTML = buildMiniPaybackCalendarHTML(rule, uid, yr, mo, selectedISO);
+
+        calContainer.querySelector('.mini-cal-prev')?.addEventListener('click', () => {
+          const prevD = new Date(yr, mo - 1, 1);
+          wrapEl.dataset.calYear = String(prevD.getFullYear());
+          wrapEl.dataset.calMonth = String(prevD.getMonth());
+          renderEditDestrocaMiniCal(wrapEl, rule, selectedISO);
+        });
+
+        calContainer.querySelector('.mini-cal-next')?.addEventListener('click', () => {
+          const nextD = new Date(yr, mo + 1, 1);
+          wrapEl.dataset.calYear = String(nextD.getFullYear());
+          wrapEl.dataset.calMonth = String(nextD.getMonth());
+          renderEditDestrocaMiniCal(wrapEl, rule, selectedISO);
+        });
+
+        calContainer.querySelectorAll('.mini-payback-day').forEach((dayBtn) => {
+          if (dayBtn.dataset.canPay !== '1') return;
+          dayBtn.addEventListener('click', () => {
+            const pickedISO = dayBtn.dataset.date;
+            const dateInp = wrapEl.querySelector('.edit-destroca-date');
+            const shiftSel = wrapEl.querySelector('.edit-destroca-shift');
+            if (dateInp) dateInp.value = pickedISO;
+            syncDestrocaShiftsForRule(rule, pickedISO, shiftSel);
+            renderEditDestrocaMiniCal(wrapEl, rule, pickedISO);
+          });
+        });
+      };
+
+      body.querySelectorAll('.btn-toggle-edit-my-destroca').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          const wrapEl = btn.closest('[data-cal-year]');
+          const panel = wrapEl ? wrapEl.querySelector('.edit-my-destroca-panel') : null;
+          if (!rule || !wrapEl || !panel) return;
+
+          panel.classList.toggle('hidden');
+          const isOpen = !panel.classList.contains('hidden');
+          btn.textContent = isOpen ? '✕ Fechar Edição' : '✏️ Editar Data Destroca';
+          if (isOpen) {
+            const dateInp = panel.querySelector('.edit-destroca-date');
+            const shiftSel = panel.querySelector('.edit-destroca-shift');
+            const curDate = dateInp ? dateInp.value : '';
+            syncDestrocaShiftsForRule(rule, curDate, shiftSel);
+            const initShift = shiftSel ? shiftSel.dataset.initialShift : '';
+            if (shiftSel && initShift && Array.from(shiftSel.options).some((o) => o.value === initShift)) {
+              shiftSel.value = initShift;
+            }
+            if (curDate) {
+              const dt = parseDateISO(curDate);
+              wrapEl.dataset.calYear = String(dt.getFullYear());
+              wrapEl.dataset.calMonth = String(dt.getMonth());
+            }
+            renderEditDestrocaMiniCal(wrapEl, rule, curDate);
+          }
+        });
+      });
+
+      body.querySelectorAll('.edit-destroca-date').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const ruleId = Number(inp.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          const wrapEl = inp.closest('[data-cal-year]');
+          const shiftSel = wrapEl ? wrapEl.querySelector('.edit-destroca-shift') : null;
+          if (!rule || !wrapEl || !shiftSel) return;
+          const dDestroca = inp.value;
+          syncDestrocaShiftsForRule(rule, dDestroca, shiftSel);
+          if (dDestroca) {
+            const dt = parseDateISO(dDestroca);
+            wrapEl.dataset.calYear = String(dt.getFullYear());
+            wrapEl.dataset.calMonth = String(dt.getMonth());
+          }
+          renderEditDestrocaMiniCal(wrapEl, rule, dDestroca);
+        });
+      });
+
+      body.querySelectorAll('.btn-save-edited-destroca').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          if (!rule || rule.status !== 'pending') {
+            showToast('Esta troca já foi oficializada e não pode ser editada.');
+            return;
+          }
+          const wrapEl = btn.closest('[data-cal-year]');
+          const dateInp = wrapEl ? wrapEl.querySelector('.edit-destroca-date') : null;
+          const shiftSel = wrapEl ? wrapEl.querySelector('.edit-destroca-shift') : null;
+          const newDestroca = dateInp ? dateInp.value : '';
+          const newShift2 = shiftSel ? shiftSel.value : '';
+
+          if (newDestroca && !newShift2) {
+            showToast('Selecione um turno compatível na nova Data de Destroca ou deixe a data vazia.');
+            return;
+          }
+          if (newDestroca && newShift2) {
+            const cleanShift2 = String(newShift2).split('|')[0].trim().toUpperCase();
+            if (!canElementCoverShiftOnDate(rule.el1, cleanShift2, newDestroca)) {
+              showToast(`O elemento que pediu a troca não cumpre os critérios na Data da Destroca (${formatDatePT(newDestroca)}).`);
+              return;
+            }
+          }
+
+          if (!Array.isArray(rule.acceptedBy)) rule.acceptedBy = [];
+          const existingIdx = rule.acceptedBy.findIndex((item) => Number(item.elementId) === Number(uid));
+          if (existingIdx !== -1) {
+            rule.acceptedBy[existingIdx].endDate = newDestroca || '';
+            rule.acceptedBy[existingIdx].shiftCode2 = newShift2 || '';
+            rule.acceptedBy[existingIdx].updatedAt = new Date().toISOString();
+          } else {
+            rule.acceptedBy.push({
+              elementId: uid,
+              endDate: newDestroca || '',
+              shiftCode2: newShift2 || '',
+              acceptedAt: new Date().toISOString()
+            });
+          }
+
+          if (Number(rule.el2) === Number(uid) && (!Array.isArray(rule.targetIds) || rule.targetIds.length <= 1)) {
+            rule.endDate = newDestroca || '';
+            rule.shiftCode2 = newShift2 || '';
+          }
+
+          saveState();
+          if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+          showToast(newDestroca
+            ? `Data da destroca atualizada para ${formatDatePT(newDestroca)}!`
+            : 'Destroca removida (definir depois).');
+        });
       });
 
       body.querySelectorAll('.notif-destroca-date').forEach((inp) => {
@@ -2354,14 +2679,36 @@
               return;
             }
 
-            // Enviado apenas a 1 elemento: basta aceitar para ficar logo autorizada
+            // Enviado apenas a 1 elemento:
+            // Se o destinatário escolheu data de destroca, fica pendente de autorização final do requerente (permitindo editar a destroca antes da autorização)
+            if (chosenDestroca && chosenShift2) {
+              if (!Array.isArray(rule.acceptedBy)) rule.acceptedBy = [];
+              rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== Number(uid));
+              rule.acceptedBy.push({
+                elementId: uid,
+                endDate: chosenDestroca,
+                shiftCode2: chosenShift2,
+                acceptedAt: new Date().toISOString()
+              });
+              rule.el2 = uid;
+              rule.targetIds = [uid];
+              rule.isBroadcast = true;
+              rule.endDate = chosenDestroca;
+              rule.shiftCode2 = chosenShift2;
+              rule.approvals = { [Number(rule.el1)]: true, [uid]: true };
+              rule.status = 'pending';
+              saveState();
+              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+              updateNotificationsBadge(false);
+              renderActiveView();
+              openNotificationsModal();
+              showToast('Troca aceite com destroca! Pode editar a data da destroca até o requerente autorizar.');
+              return;
+            }
+
             rule.el2 = uid;
             rule.targetIds = [uid];
             rule.isBroadcast = false;
-            if (chosenDestroca && chosenShift2) {
-              rule.endDate = chosenDestroca;
-              rule.shiftCode2 = chosenShift2;
-            }
             rule.approvals = { [Number(rule.el1)]: true, [uid]: true };
             rule.status = 'approved';
             saveState();
@@ -2783,8 +3130,16 @@
           return Number(rule.elA) === elId || Number(rule.elB) === elId || Number(rule.elC) === elId;
         }
         if (rule.category === 'normal') {
-          if (dateISO !== rule.startDate && dateISO !== rule.endDate) return false;
-          return Number(rule.el1) === elId || Number(rule.el2) === elId;
+          if (dateISO === rule.startDate || dateISO === rule.endDate) {
+            if (Number(rule.el1) === elId || Number(rule.el2) === elId) return true;
+          }
+          if (isSwapRulePending(rule) && Array.isArray(rule.acceptedBy)) {
+            return rule.acceptedBy.some((acc) =>
+              acc && acc.endDate === dateISO &&
+              (Number(rule.el1) === elId || Number(acc.elementId) === elId)
+            );
+          }
+          return false;
         }
         return false;
       });
@@ -3196,7 +3551,8 @@
         const el1 = Number(rule.el1);
         const el2 = Number(rule.el2);
         const isPendingTarget = rulePending && Array.isArray(rule.targetIds) && rule.targetIds.map(Number).includes(elId);
-        if (elId !== el1 && elId !== el2 && !isPendingTarget) continue;
+        const isPendingAcceptedResponder = rulePending && Array.isArray(rule.acceptedBy) && rule.acceptedBy.some((acc) => Number(acc && acc.elementId) === elId);
+        if (elId !== el1 && elId !== el2 && !isPendingTarget && !isPendingAcceptedResponder) continue;
 
         const e1Obj = getElementById(el1);
         const e2Obj = getElementById(el2);
@@ -3304,7 +3660,7 @@
                 code: turnoEl2Clean,
                 swapped: true,
                 pending: rulePending,
-                note: `${pendPrefix}Destroca: faz ${turnoEl2Desc} de ${name2}`
+                note: `${pendPrefix}Destroca (ref. ${formatDatePT(dataTroca)}): faz ${turnoEl2Desc} de ${name2}`
               });
             } else if (elId === el2) {
               const idx = items.findIndex((it) => it.code === turnoEl2Clean);
@@ -3316,12 +3672,53 @@
                   swapped: false,
                   swapFolga: true,
                   pending: rulePending,
-                  note: `${pendPrefix}Folga derivada de destroca (${name1} faz ${turnoEl2Desc})`
+                  note: `${pendPrefix}Folga derivada de destroca (ref. ${formatDatePT(dataTroca)}: ${name1} faz ${turnoEl2Desc})`
                 }];
               } else {
                 items = items.filter((it) => it.code !== 'F');
               }
             }
+          }
+
+          // Mostrar também no calendário (+ Pend.) as propostas de destroca aceites ainda por autorizar
+          if (rulePending && Array.isArray(rule.acceptedBy) && rule.acceptedBy.length > 0) {
+            rule.acceptedBy.forEach((acc) => {
+              if (!acc || !acc.endDate || acc.endDate !== dateISO) return;
+              const candId = Number(acc.elementId);
+              if (!candId) return;
+              if (candId === el2 && dataDestroca === dateISO) return; // já processado acima
+              const candElObj = getElementById(candId);
+              const candName = candElObj ? getFirstAndLastName(candElObj.name) : `El.${candId}`;
+              const rawAccShift = String(acc.shiftCode2 || '').split('|')[0];
+              if (!rawAccShift || rawAccShift === 'F') return;
+              const accShiftDesc = formatShiftCodeAndHoursForUser(rawAccShift);
+
+              if (elId === el1) {
+                items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, rawAccShift);
+                items = items.filter((it) => it.code !== 'F');
+                items.push({
+                  code: rawAccShift,
+                  swapped: true,
+                  pending: true,
+                  note: `[Por autorizar] Destroca proposta por ${candName} (ref. ${formatDatePT(dataTroca)}): faz ${accShiftDesc}`
+                });
+              } else if (elId === candId) {
+                const idx = items.findIndex((it) => it.code === rawAccShift);
+                if (idx !== -1) items.splice(idx, 1);
+                const hasOtherWork = items.some((it) => WORK_SHIFT_CODES.includes(it.code));
+                if (!hasOtherWork) {
+                  items = [{
+                    code: 'F',
+                    swapped: false,
+                    swapFolga: true,
+                    pending: true,
+                    note: `[Por autorizar] Folga derivada da destroca proposta (ref. ${formatDatePT(dataTroca)}: ${name1} faz ${accShiftDesc})`
+                  }];
+                } else {
+                  items = items.filter((it) => it.code !== 'F');
+                }
+              }
+            });
           }
         }
       }
@@ -3414,11 +3811,21 @@
       for (const rule of appState.swapRules) {
         if (!isSwapRuleVisibleInCalendar(rule)) continue;
         if (rule.category === 'normal') {
-          if (dateISO !== rule.startDate && dateISO !== rule.endDate) continue;
           const e1 = Number(rule.el1);
           const e2 = Number(rule.el2);
-          if (e1 === elId && e2 !== elId) partnerIds.add(e2);
-          if (e2 === elId && e1 !== elId) partnerIds.add(e1);
+          if (dateISO === rule.startDate || dateISO === rule.endDate) {
+            if (e1 === elId && e2 && e2 !== elId) partnerIds.add(e2);
+            if (e2 === elId && e1 && e1 !== elId) partnerIds.add(e1);
+          }
+          if (isSwapRulePending(rule) && Array.isArray(rule.acceptedBy)) {
+            rule.acceptedBy.forEach((acc) => {
+              if (acc && acc.endDate === dateISO) {
+                const cid = Number(acc.elementId);
+                if (e1 === elId && cid && cid !== elId) partnerIds.add(cid);
+                if (cid === elId && e1 && e1 !== elId) partnerIds.add(e1);
+              }
+            });
+          }
         } else if (rule.category === 'certas') {
           if (dateISO < rule.startDate || dateISO > rule.endDate) continue;
           const trio = [Number(rule.elA), Number(rule.elB), Number(rule.elC)];
