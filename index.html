@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.44)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.45)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1322,7 +1322,7 @@
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.44'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.45'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -1839,26 +1839,86 @@
       return `${sig}${hrs}`;
     }
 
-    function canRequesterPayBackSwapOnDate(requesterId, coveringElId, dataTroca, candidateDestrocaISO) {
+    function getVisualPaybackCandidateOptions(requesterId, coveringElId, dataTroca, visualDateISO) {
       const reqId = Number(requesterId);
       const covId = Number(coveringElId);
-      if (!reqId || !candidateDestrocaISO) return false;
-      // A destroca tem de ser um dia distinto da Data da Troca
-      if (dataTroca && candidateDestrocaISO <= dataTroca) return false;
+      if (!reqId || !visualDateISO) return [];
 
       if (!covId) {
-        const st = getElementDayStatusForNormalSwap(reqId, candidateDestrocaISO);
-        return Boolean(st.valid && st.workShifts.length < 2);
+        if (dataTroca && visualDateISO <= dataTroca) return [];
+        const st = getElementDayStatusForNormalSwap(reqId, visualDateISO);
+        return (st.valid && st.workShifts.length < 2) ? [{ realDateISO: visualDateISO, code: '' }] : [];
       }
 
-      // O elemento que aceita tem de estar de Turno (e não de Folga, Férias ou Falta)
-      const covStatus = getElementDayStatusForNormalSwap(covId, candidateDestrocaISO);
-      if (!covStatus.valid || covStatus.isFolga || !covStatus.workShifts || covStatus.workShifts.length === 0) {
-        return false;
+      const results = [];
+      const t0Minus1 = getUserT1Minus1();
+
+      if (!t0Minus1) {
+        if (dataTroca && visualDateISO <= dataTroca) return [];
+        const covStatus = getElementDayStatusForNormalSwap(covId, visualDateISO);
+        if (!covStatus.valid || covStatus.isFolga || !covStatus.workShifts || covStatus.workShifts.length === 0) {
+          return [];
+        }
+        covStatus.workShifts.forEach((it) => {
+          const code = String(it.code || '').toUpperCase();
+          if (canElementCoverShiftOnDate(reqId, code, visualDateISO)) {
+            results.push({ realDateISO: visualDateISO, code });
+          }
+        });
+        return results;
       }
 
-      // O elemento que pediu a troca tem de poder assumir o turno do elemento que aceita (regras de compatibilidade)
-      return covStatus.workShifts.some((it) => canElementCoverShiftOnDate(reqId, it.code, candidateDestrocaISO));
+      // Com T0-1 ativo:
+      // - Turnos não-T0 de visualDateISO pertencem ao próprio dia visualDateISO
+      // - O turno T0 visível em visualDateISO pertence na realidade ao dia seguinte (addDaysISO(visualDateISO, 1))
+      const todayRealStatus = getElementDayStatusForNormalSwap(covId, visualDateISO);
+      if ((!dataTroca || visualDateISO > dataTroca) && todayRealStatus.valid && !todayRealStatus.isFolga && todayRealStatus.workShifts) {
+        todayRealStatus.workShifts.forEach((it) => {
+          const code = String(it.code || '').toUpperCase();
+          if (code === 'T0') return; // T0 deste dia real foi antecipado para visualDateISO - 1
+          if (canElementCoverShiftOnDate(reqId, code, visualDateISO)) {
+            results.push({ realDateISO: visualDateISO, code });
+          }
+        });
+      }
+
+      const nextRealDateISO = addDaysISO(visualDateISO, 1);
+      if (!dataTroca || nextRealDateISO > dataTroca) {
+        const nextRealStatus = getElementDayStatusForNormalSwap(covId, nextRealDateISO);
+        if (nextRealStatus.valid && !nextRealStatus.isFolga && nextRealStatus.workShifts) {
+          nextRealStatus.workShifts.forEach((it) => {
+            const code = String(it.code || '').toUpperCase();
+            if (code !== 'T0') return;
+            if (canElementCoverShiftOnDate(reqId, 'T0', nextRealDateISO)) {
+              results.push({ realDateISO: nextRealDateISO, code: 'T0' });
+            }
+          });
+        }
+      }
+
+      return results;
+    }
+
+    function toVisualDestrocaDateForT0Minus1(realDateISO, shiftCodeWithTag) {
+      if (!realDateISO) return '';
+      const cleanCode = String(shiftCodeWithTag || '').split('|')[0].trim().toUpperCase();
+      if (getUserT1Minus1() && cleanCode === 'T0') {
+        return addDaysISO(realDateISO, -1);
+      }
+      return realDateISO;
+    }
+
+    function fromVisualDestrocaDateForT0Minus1(visualDateISO, shiftCodeWithTag) {
+      if (!visualDateISO) return '';
+      const cleanCode = String(shiftCodeWithTag || '').split('|')[0].trim().toUpperCase();
+      if (getUserT1Minus1() && cleanCode === 'T0') {
+        return addDaysISO(visualDateISO, 1);
+      }
+      return visualDateISO;
+    }
+
+    function canRequesterPayBackSwapOnDate(requesterId, coveringElId, dataTroca, candidateDestrocaISO) {
+      return getVisualPaybackCandidateOptions(requesterId, coveringElId, dataTroca, candidateDestrocaISO).length > 0;
     }
 
     function buildMiniPaybackCalendarHTML(rule, responderId, year, monthIndex, selectedDateISO) {
@@ -2229,10 +2289,11 @@
             const currentMyDestrocaShift = myAcceptedEntry
               ? (myAcceptedEntry.shiftCode2 || '')
               : (r.shiftCode2 || '');
-            const editCalRefObj = parseDateISO(currentMyDestrocaDate || r.startDate || formatDateISO(new Date()));
+            const visualMyDestrocaDate = toVisualDestrocaDateForT0Minus1(currentMyDestrocaDate, currentMyDestrocaShift);
+            const editCalRefObj = parseDateISO(visualMyDestrocaDate || currentMyDestrocaDate || r.startDate || formatDateISO(new Date()));
             const currentMyDestrocaShiftClean = String(currentMyDestrocaShift || '').split('|')[0];
             const currentMyDestrocaDesc = currentMyDestrocaDate
-              ? `${formatDatePT(currentMyDestrocaDate)}${currentMyDestrocaShiftClean ? ' (' + formatShiftCodeAndHoursForUser(currentMyDestrocaShiftClean) + ')' : ''}`
+              ? `${formatDatePT(visualMyDestrocaDate || currentMyDestrocaDate)}${currentMyDestrocaShiftClean ? ' (' + formatShiftCodeAndHoursForUser(currentMyDestrocaShiftClean) + ')' : ''}`
               : 'Sem destroca definida';
 
             html += `
@@ -2254,7 +2315,7 @@
                     </div>
                     <div class="edit-my-destroca-panel hidden space-y-1.5 pt-1 border-t border-slate-800">
                       <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        <input type="date" data-id="${r.id}" value="${currentMyDestrocaDate}" class="edit-destroca-date bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white" />
+                        <input type="date" data-id="${r.id}" value="${visualMyDestrocaDate}" class="edit-destroca-date bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white" />
                         <select data-id="${r.id}" data-initial-shift="${currentMyDestrocaShift}" class="edit-destroca-shift bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white">
                           <option value="">Sem destroca / definir depois</option>
                         </select>
@@ -2302,15 +2363,15 @@
           shiftSel.innerHTML = `<option value="">Sem destroca / definir depois</option>`;
           return;
         }
-        const validShifts = getEligibleDestrocaShiftsForSwap(rule.el1, uid, rule.startDate, dDestroca);
-        if (validShifts.length === 0) {
+        const validOptions = getVisualPaybackCandidateOptions(rule.el1, uid, rule.startDate, dDestroca);
+        if (validOptions.length === 0) {
           shiftSel.innerHTML = `<option value="">Sem turno compatível nesta data</option>`;
           return;
         }
-        const isSameDay = rule.startDate === dDestroca;
-        shiftSel.innerHTML = validShifts.map((it) => {
-          const descShift = formatShiftCodeAndHoursForUser(it.code);
-          return `<option value="${it.code}|${isSameDay ? 'TROCA' : 'DESTROCA'}">${descShift}</option>`;
+        shiftSel.innerHTML = validOptions.map((opt) => {
+          const isSameDay = rule.startDate === opt.realDateISO;
+          const descShift = formatShiftCodeAndHoursForUser(opt.code);
+          return `<option value="${opt.code}|${isSameDay ? 'TROCA' : 'DESTROCA'}">${descShift}</option>`;
         }).join('');
       };
 
@@ -2525,8 +2586,9 @@
           const wrapEl = btn.closest('[data-cal-year]');
           const dateInp = wrapEl ? wrapEl.querySelector('.edit-destroca-date') : null;
           const shiftSel = wrapEl ? wrapEl.querySelector('.edit-destroca-shift') : null;
-          const newDestroca = dateInp ? dateInp.value : '';
+          const rawVisualDestroca = dateInp ? dateInp.value : '';
           const newShift2 = shiftSel ? shiftSel.value : '';
+          const newDestroca = fromVisualDestrocaDateForT0Minus1(rawVisualDestroca, newShift2);
 
           if (newDestroca && !newShift2) {
             showToast('Selecione um turno compatível na nova Data de Destroca ou deixe a data vazia.');
@@ -2667,8 +2729,9 @@
           if (rule.category === 'normal' && (rule.isBroadcast || !rule.el2 || (Array.isArray(rule.targetIds) && rule.targetIds.length > 1))) {
             const dateInp = body.querySelector(`.notif-destroca-date[data-id="${ruleId}"]`);
             const shiftSel = body.querySelector(`.notif-destroca-shift[data-id="${ruleId}"]`);
-            const chosenDestroca = dateInp ? dateInp.value : '';
+            const rawChosenVisualDestroca = dateInp ? dateInp.value : '';
             const chosenShift2 = shiftSel ? shiftSel.value : '';
+            const chosenDestroca = fromVisualDestrocaDateForT0Minus1(rawChosenVisualDestroca, chosenShift2);
 
             const hasValidPaybackSelection = Boolean(
               chosenDestroca &&
@@ -3631,6 +3694,7 @@
                   code: 'F',
                   swapped: false,
                   swapFolga: true,
+                  swappedShiftCode: String(turnoEl2Clean || '').toUpperCase(),
                   pending: rulePending,
                   note: `${pendPrefix}Folga derivada de troca (${name1} acumula ${turnoEl2Desc})`
                 }];
@@ -3650,6 +3714,7 @@
                   code: 'F',
                   swapped: false,
                   swapFolga: true,
+                  swappedShiftCode: String(turnoEl1 || '').toUpperCase(),
                   pending: rulePending,
                   note: `${pendPrefix}Folga derivada de troca (${name2} faz ${turnoEl1Desc})`
                 }];
@@ -3709,6 +3774,7 @@
                   code: 'F',
                   swapped: false,
                   swapFolga: true,
+                  swappedShiftCode: String(turnoEl2Clean || '').toUpperCase(),
                   pending: rulePending,
                   note: `${pendPrefix}Folga derivada de destroca (ref. ${formatDatePT(dataTroca)}: ${name1} faz ${turnoEl2Desc})`
                 }];
@@ -3749,6 +3815,7 @@
                     code: 'F',
                     swapped: false,
                     swapFolga: true,
+                    swappedShiftCode: String(rawAccShift || '').toUpperCase(),
                     pending: true,
                     note: `[Por autorizar] Folga derivada da destroca proposta (ref. ${formatDatePT(dataTroca)}: ${name1} faz ${accShiftDesc})`
                   }];
@@ -3808,7 +3875,15 @@
       if (!useComputedToday) {
         items = manualToday.map((it) => ({ ...it }));
       } else {
-        items = computedToday.filter((it) => it.code !== 'T0').map((it) => ({ ...it }));
+        items = computedToday
+          .filter((it) => it.code !== 'T0')
+          .map((it) => {
+            // Sob T0-1, a folga derivada de uma troca/destroca do T0 pertence ao dia anterior
+            if (it.swapFolga && String(it.swappedShiftCode || '').toUpperCase() === 'T0') {
+              return { code: 'F', swapped: false, note: '' };
+            }
+            return { ...it };
+          });
         if (computedToday.some((it) => it.code === 'T0')) {
           hadAutoT1RemovedToday = true;
         }
@@ -3817,9 +3892,11 @@
       const nextDateISO = addDaysISO(dateISO, 1);
       const manualNext = getManualItemsForElement(elementId, nextDateISO);
       const nextUseComputed = manualNext === null || hasSwapOverrideOnDate(elementId, nextDateISO);
-      const nextAutoT1Items = !nextUseComputed
-        ? []
-        : getComputedDayItemsForElement(elementId, nextDateISO).filter((it) => it.code === 'T0');
+      const computedNextItems = !nextUseComputed ? [] : getComputedDayItemsForElement(elementId, nextDateISO);
+      const nextAutoT1Items = computedNextItems.filter((it) => it.code === 'T0');
+      const nextShiftedT0SwapFolgaItems = computedNextItems.filter(
+        (it) => it.swapFolga && String(it.swappedShiftCode || '').toUpperCase() === 'T0'
+      );
 
       if (nextAutoT1Items.length > 0) {
         if (useComputedToday) {
@@ -3834,6 +3911,18 @@
             note: `${baseNote}${t0Sig} antecipado do dia ${formatDatePT(nextDateISO)} (${t0Sig}-1)`
           });
         });
+      } else if (nextShiftedT0SwapFolgaItems.length > 0 && useComputedToday) {
+        const hasWorkToday = items.some((it) => WORK_SHIFT_CODES.includes(it.code));
+        if (!hasWorkToday) {
+          const sf = nextShiftedT0SwapFolgaItems[0];
+          const baseNote = sf.note ? `${sf.note} • ` : '';
+          const t0Sig = getCustomShiftSigla('T0');
+          items = [{
+            ...sf,
+            isShiftedT1Folga: true,
+            note: `${baseNote}${t0Sig} antecipado do dia ${formatDatePT(nextDateISO)} (${t0Sig}-1)`
+          }];
+        }
       } else if (hadAutoT1RemovedToday && items.length === 0) {
         const t0Sig = getCustomShiftSigla('T0');
         items = [{ code: 'F', swapped: false, note: `${t0Sig} antecipado para o dia anterior (${t0Sig}-1)` }];
@@ -3851,13 +3940,22 @@
         if (rule.category === 'normal') {
           const e1 = Number(rule.el1);
           const e2 = Number(rule.el2);
-          if (dateISO === rule.startDate || dateISO === rule.endDate) {
+          const t0M1 = getUserT1Minus1();
+          const c1 = String(rule.shiftCode1 || rule.shiftCode || '').split('|')[0].toUpperCase();
+          const c2 = String(rule.shiftCode2 || rule.shiftCode || '').split('|')[0].toUpperCase();
+          const effStart = (t0M1 && c1 === 'T0' && rule.startDate) ? addDaysISO(rule.startDate, -1) : rule.startDate;
+          const effEnd = (t0M1 && c2 === 'T0' && rule.endDate) ? addDaysISO(rule.endDate, -1) : rule.endDate;
+
+          if (dateISO === effStart || dateISO === effEnd || dateISO === rule.startDate || dateISO === rule.endDate) {
             if (e1 === elId && e2 && e2 !== elId) partnerIds.add(e2);
             if (e2 === elId && e1 && e1 !== elId) partnerIds.add(e1);
           }
           if (isSwapRulePending(rule) && Array.isArray(rule.acceptedBy)) {
             rule.acceptedBy.forEach((acc) => {
-              if (acc && acc.endDate === dateISO) {
+              if (!acc || !acc.endDate) return;
+              const accC = String(acc.shiftCode2 || '').split('|')[0].toUpperCase();
+              const effAccEnd = (t0M1 && accC === 'T0') ? addDaysISO(acc.endDate, -1) : acc.endDate;
+              if (acc.endDate === dateISO || effAccEnd === dateISO) {
                 const cid = Number(acc.elementId);
                 if (e1 === elId && cid && cid !== elId) partnerIds.add(cid);
                 if (cid === elId && e1 && e1 !== elId) partnerIds.add(e1);
@@ -4205,7 +4303,7 @@
         return { valid: false, reason: abs.code };
       }
 
-      const items = getDayItemsForElement(elId, dateISO);
+      const items = getRawDayItemsForElement(elId, dateISO);
       if (!items || items.length === 0) {
         return { valid: false, reason: 'no_schedule' };
       }
