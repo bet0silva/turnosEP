@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.49)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.50)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1358,7 +1358,7 @@
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.49'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.50'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -3679,6 +3679,22 @@
       return ownerName ? ` (${ownerName}${ownerScale})` : '';
     }
 
+    function formatElementAbbreviatedName(el) {
+      if (!el) return '';
+      if (el.scaleName && String(el.scaleName).trim()) return String(el.scaleName).trim();
+      const parts = String(el.name || '').trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 0) return '';
+      if (parts.length === 1) return parts[0];
+      return `${parts[0][0].toUpperCase()}. ${parts[parts.length - 1]}`;
+    }
+
+    function formatElementFirstLastAndScale(el) {
+      if (!el) return '';
+      const flName = getFirstAndLastName(el.name);
+      const scalePart = el.scaleNum ? `, Nr. ${el.scaleNum}` : '';
+      return `${flName}${scalePart}`;
+    }
+
     /* ==================== UTILITÁRIOS DE DATA ==================== */
 
     function parseDateISO(iso) {
@@ -3893,13 +3909,21 @@
       const nameC = objC ? getFirstAndLastName(objC.name) : 'C';
 
       const curElObj = getElementById(elId);
-      const setRestFromSwap = (noteText, coveringEl = null, ownerEl = curElObj) => {
-        items = [{ code: 'F', swapped: false, swapFolga: true, doerEl: coveringEl || curElObj, ownerEl: ownerEl || curElObj, note: noteText }];
+      const setRestFromSwap = (noteText, coveringEl = null, ownerEl = curElObj, swappedShiftCode = '') => {
+        items = [{
+          code: 'F',
+          swapped: false,
+          swapFolga: true,
+          swappedShiftCode: String(swappedShiftCode || '').toUpperCase(),
+          doerEl: coveringEl || curElObj,
+          ownerEl: ownerEl || curElObj,
+          note: noteText
+        }];
       };
 
       if (rule.subType === '1_2') {
         if (phase === 0) {
-          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objB, objA);
+          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objB, objA, 'T3');
           if (elId === elB) items = [
             { code: 'T1', swapped: false, note: '' },
             { code: 'T3', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 1/2: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameA}` }
@@ -3907,11 +3931,11 @@
           if (elId === elC) items = [{ code: 'T0', swapped: false, note: '' }];
         } else if (phase === 1) {
           if (elId === elA) items = [{ code: 'T2', swapped: true, doerEl: objA, ownerEl: objB, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameB}` }];
-          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objA, objB);
+          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objA, objB, 'T2');
           if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
         } else if (phase === 2) {
           if (elId === elA) items = [{ code: 'T0', swapped: false, note: '' }];
-          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objC, objB);
+          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objC, objB, 'T3');
           if (elId === elC) items = [
             { code: 'T1', swapped: false, note: '' },
             { code: 'T3', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 1/2: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameB}` }
@@ -3919,16 +3943,16 @@
         } else if (phase === 3) {
           if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
           if (elId === elB) items = [{ code: 'T2', swapped: true, doerEl: objB, ownerEl: objC, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameC}` }];
-          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objB, objC);
+          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objB, objC, 'T2');
         } else if (phase === 4) {
           if (elId === elA) items = [
             { code: 'T1', swapped: false, note: '' },
             { code: 'T3', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 1/2: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameC}` }
           ];
           if (elId === elB) items = [{ code: 'T0', swapped: false, note: '' }];
-          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objA, objC);
+          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objA, objC, 'T3');
         } else if (phase === 5) {
-          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objC, objA);
+          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objC, objA, 'T2');
           if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
           if (elId === elC) items = [{ code: 'T2', swapped: true, doerEl: objC, ownerEl: objA, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameA}` }];
         }
@@ -3943,7 +3967,7 @@
               } else if (d >= 6) {
                 items = [{ code: 'T0', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameC}` }];
               } else {
-                setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objB, objA);
+                setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objB, objA, 'T3');
               }
             }
             if (elId === elB) items = [
@@ -3952,9 +3976,9 @@
             ];
             if (elId === elC) {
               if (elev === '16-00') {
-                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objA, objC);
+                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objA, objC, 'T0');
               } else if (d >= 6) {
-                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objA, objC);
+                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objA, objC, 'T0');
               } else {
                 items = [{ code: 'T0', swapped: false, note: '' }];
               }
@@ -3964,7 +3988,7 @@
             if (elId === elB) items = [{ code: 'T2', swapped: false, note: '' }];
             if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
           } else if (phase === 2) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objB, objA);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objB, objA, 'T0');
             if (elId === elB) items = [
               { code: 'T0', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameA}` }
             ];
@@ -3981,7 +4005,7 @@
               { code: 'T1', swapped: false, note: '' },
               { code: 'T3', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameC}` }
             ];
-            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objC, objB);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objC, objB, 'T0');
             if (elId === elC) items = [
               { code: 'T0', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameB}` }
             ];
@@ -3992,14 +4016,14 @@
           }
         } else if (elev === '08-16') {
           if (phase === 0) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T1')} (08-16))`, objB, objA);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T1')} (08-16))`, objB, objA, 'T1');
             if (elId === elB) items = [
               { code: 'T1', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) de ${nameA} + T3 (16-00) próprio` },
               { code: 'T3', swapped: false, note: '' }
             ];
             if (elId === elC) items = [{ code: 'T0', swapped: false, note: '' }];
           } else if (phase === 1) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objB, objA);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objB, objA, 'T2');
             if (elId === elB) items = [
               { code: 'T2', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameA}` }
             ];
@@ -4010,23 +4034,23 @@
               { code: 'T3', swapped: false, note: '' }
             ];
             if (elId === elB) items = [{ code: 'T0', swapped: false, note: '' }];
-            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T1')} (08-16))`, objA, objC);
+            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T1')} (08-16))`, objA, objC, 'T1');
           } else if (phase === 3) {
             if (elId === elA) items = [
               { code: 'T2', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameC}` }
             ];
             if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
-            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objA, objC);
+            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objA, objC, 'T2');
           } else if (phase === 4) {
             if (elId === elA) items = [{ code: 'T0', swapped: false, note: '' }];
-            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T1')} (08-16))`, objC, objB);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T1')} (08-16))`, objC, objB, 'T1');
             if (elId === elC) items = [
               { code: 'T1', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) de ${nameB} + T3 (16-00) próprio` },
               { code: 'T3', swapped: false, note: '' }
             ];
           } else if (phase === 5) {
             if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
-            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objC, objB);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objC, objB, 'T2');
             if (elId === elC) items = [
               { code: 'T2', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameB}` }
             ];
@@ -4039,22 +4063,22 @@
             items.unshift({ code, swapped: true, doerEl: curElObj, ownerEl, note: noteText });
           };
           if (phase === 0) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu ${getCustomShiftSigla('T2')}`, objB, objA);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu ${getCustomShiftSigla('T2')}`, objB, objA, 'T2');
             if (elId === elB) addSwappedShift('T2', `Troca 2/4: faz ${getCustomShiftSigla('T2')} de ${nameA}`, objA);
           } else if (phase === 1) {
-            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu ${getCustomShiftSigla('T1')}`, objA, objC);
+            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu ${getCustomShiftSigla('T1')}`, objA, objC, 'T1');
             if (elId === elA) addSwappedShift('T1', `Troca 2/4: faz ${getCustomShiftSigla('T1')} de ${nameC}`, objC);
           } else if (phase === 2) {
-            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu ${getCustomShiftSigla('T2')}`, objA, objC);
+            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu ${getCustomShiftSigla('T2')}`, objA, objC, 'T2');
             if (elId === elA) addSwappedShift('T2', `Troca 2/4: faz ${getCustomShiftSigla('T2')} de ${nameC}`, objC);
           } else if (phase === 3) {
-            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu ${getCustomShiftSigla('T1')}`, objC, objB);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu ${getCustomShiftSigla('T1')}`, objC, objB, 'T1');
             if (elId === elC) addSwappedShift('T1', `Troca 2/4: faz ${getCustomShiftSigla('T1')} de ${nameB}`, objB);
           } else if (phase === 4) {
-            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu ${getCustomShiftSigla('T2')}`, objC, objB);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu ${getCustomShiftSigla('T2')}`, objC, objB, 'T2');
             if (elId === elC) addSwappedShift('T2', `Troca 2/4: faz ${getCustomShiftSigla('T2')} de ${nameB}`, objB);
           } else if (phase === 5) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu ${getCustomShiftSigla('T1')}`, objB, objA);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu ${getCustomShiftSigla('T1')}`, objB, objA, 'T1');
             if (elId === elB) addSwappedShift('T1', `Troca 2/4: faz ${getCustomShiftSigla('T1')} de ${nameA}`, objA);
           }
         }
@@ -5786,14 +5810,25 @@
               } else {
                 const cfg = getShiftConfig(it.code);
                 const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
-                const doerEl = it.doerEl || elObj;
-                const doerScale = doerEl && doerEl.scaleNum ? `Nr.${doerEl.scaleNum}` : (doerEl ? getFirstAndLastName(doerEl.name) : '');
-                const ownerParens = it.ownerEl ? formatOwnerInParens(it.ownerEl) : '';
+                const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
+                let subLineHtml = '';
+                if (isFolgaItem) {
+                  const coveringEl = it.doerEl && (!elObj || Number(it.doerEl.id) !== Number(elObj.id)) ? it.doerEl : null;
+                  const coveringShort = coveringEl ? formatElementAbbreviatedName(coveringEl) : '';
+                  const swappedSigla = it.swappedShiftCode ? getCustomShiftSigla(it.swappedShiftCode) : '';
+                  const parts = [];
+                  if (coveringShort) parts.push(`Faz ${coveringShort}`);
+                  if (swappedSigla) parts.push(`[${swappedSigla}]`);
+                  subLineHtml = parts.join(' ');
+                } else {
+                  const ownerShort = it.ownerEl ? formatElementAbbreviatedName(it.ownerEl) : '';
+                  subLineHtml = ownerShort ? `Fazer a ${ownerShort}` : '';
+                }
                 content.innerHTML += `
                   <div class="w-full flex flex-col items-center justify-center rounded-lg px-1 py-1 leading-tight shadow-xs ${swapClass}"
                     style="background-color:${cfg.bg};color:${cfg.text};">
                     <span class="text-xs sm:text-sm font-extrabold tracking-wide">${cfg.code}</span>
-                    <span class="text-[9px] font-bold opacity-95 truncate max-w-full">${doerScale}${ownerParens}</span>
+                    ${subLineHtml ? `<span class="text-[8.5px] sm:text-[9px] font-bold opacity-95 truncate max-w-full">${subLineHtml}</span>` : ''}
                   </div>
                 `;
               }
@@ -5979,9 +6014,24 @@
           const renderWeekShiftChips = (shiftItems) => shiftItems.map((it) => {
             const cfg = getShiftConfig(it.code);
             const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
-            const ownerSuffix = it.ownerEl ? ` <span class="font-semibold opacity-95">${formatOwnerInParens(it.ownerEl)}</span>` : '';
+            const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending);
+            const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
+            let swapText = '';
+            if (hasSwap) {
+              if (isFolgaItem) {
+                const coveringEl = it.doerEl && Number(it.doerEl.id) !== Number(el.id) ? it.doerEl : null;
+                const coveringFull = coveringEl ? formatElementFirstLastAndScale(coveringEl) : '';
+                const swappedSigla = it.swappedShiftCode ? getCustomShiftSigla(it.swappedShiftCode) : '';
+                if (coveringFull || swappedSigla) {
+                  swapText = ` <span class="font-semibold opacity-95">• ${coveringFull ? `Faz ${coveringFull}` : ''}${swappedSigla ? ` [${swappedSigla}]` : ''}</span>`;
+                }
+              } else if (it.ownerEl) {
+                const ownerFull = formatElementFirstLastAndScale(it.ownerEl);
+                swapText = ` <span class="font-semibold opacity-95">• Fazer a ${ownerFull} [${cfg.code}]</span>`;
+              }
+            }
             return `<span class="inline-flex items-center gap-1 font-extrabold rounded-md text-[10px] px-1.5 py-0.5 leading-tight ${swapClass}"
-              style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}${ownerSuffix}</span>`;
+              style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}${swapText}</span>`;
           }).join('');
 
           if (appState.displayMode !== 'individual' && items.length > 0) {
@@ -6152,9 +6202,24 @@
         const renderDayShiftBadges = (shiftItems) => shiftItems.map((it) => {
           const cfg = getShiftConfig(it.code);
           const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
-          const ownerSuffix = it.ownerEl ? ` <span class="font-semibold opacity-95">${formatOwnerInParens(it.ownerEl)}</span>` : '';
+          const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending);
+          const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
+          let swapText = '';
+          if (hasSwap) {
+            if (isFolgaItem) {
+              const coveringEl = it.doerEl && Number(it.doerEl.id) !== Number(el.id) ? it.doerEl : null;
+              const coveringFull = coveringEl ? formatElementFirstLastAndScale(coveringEl) : '';
+              const swappedSigla = it.swappedShiftCode ? getCustomShiftSigla(it.swappedShiftCode) : '';
+              if (coveringFull || swappedSigla) {
+                swapText = ` <span class="font-semibold opacity-95">• ${coveringFull ? `Faz ${coveringFull}` : ''}${swappedSigla ? ` [${swappedSigla}]` : ''}</span>`;
+              }
+            } else if (it.ownerEl) {
+              const ownerFull = formatElementFirstLastAndScale(it.ownerEl);
+              swapText = ` <span class="font-semibold opacity-95">• Fazer a ${ownerFull} [${cfg.code}]</span>`;
+            }
+          }
           return `<span class="inline-flex items-center gap-1 font-extrabold rounded-md text-xs px-2 py-0.5 leading-tight ${swapClass}"
-            style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}${ownerSuffix}</span>`;
+            style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}${swapText}</span>`;
         }).join('');
 
         const row = document.createElement('div');
