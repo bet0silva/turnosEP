@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.28)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.38)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -72,6 +72,32 @@
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
     }
 
+    .swap-folga-badge {
+      box-shadow: 0 0 0 2.5px #facc15, 0 0 10px rgba(250, 204, 21, 0.85);
+      border-radius: 9999px !important;
+      position: relative;
+      z-index: 2;
+    }
+
+    .swap-folga-badge::after {
+      content: '↻';
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      width: 13px;
+      height: 13px;
+      background: #facc15;
+      color: #0f172a;
+      font-size: 9px;
+      font-weight: 800;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
     .swap-pending-badge {
       box-shadow: 0 0 0 2px #fb923c, 0 0 8px rgba(251, 146, 60, 0.6);
       border: 1px dashed #fed7aa !important;
@@ -101,6 +127,23 @@
 
     .today-ring {
       box-shadow: inset 0 0 0 2px #38bdf8;
+    }
+
+    @keyframes bellShake {
+      0%, 100% { transform: rotate(0deg); }
+      10% { transform: rotate(16deg); }
+      20% { transform: rotate(-14deg); }
+      30% { transform: rotate(12deg); }
+      40% { transform: rotate(-10deg); }
+      50% { transform: rotate(6deg); }
+      60% { transform: rotate(-4deg); }
+      70% { transform: rotate(0deg); }
+    }
+
+    .bell-shake-anim {
+      display: inline-block;
+      transform-origin: top center;
+      animation: bellShake 1.35s ease-in-out infinite;
     }
 
     :root {
@@ -314,7 +357,7 @@
 
       <button id="btnOpenNotifications" type="button" title="Notificações de trocas por autorizar"
         class="relative px-2 py-1 text-xs font-extrabold rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition active:scale-95 shrink-0">
-        🔔
+        <span id="notifBellIcon" class="inline-block">🔔</span>
         <span id="notifBadgeCount" class="hidden absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center shadow">0</span>
       </button>
 
@@ -359,7 +402,7 @@
         Hoje
       </button>
       <button id="btnQuickElements" type="button" class="px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-xs font-bold text-white shadow transition">
-        + Elementos
+        Elementos
       </button>
       <button id="btnQuickSchedule" type="button" class="px-2.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-xs font-bold text-white shadow transition">
         Escala
@@ -370,17 +413,8 @@
     </div>
 
     <nav class="p-3 space-y-1.5 flex-1 overflow-y-auto text-sm">
-      <button data-nav="elements" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-emerald-200">
-        <span>👥</span><span>Elementos (Nome, Cat., Nr, SRH)</span>
-      </button>
       <button data-nav="guests" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-purple-200 hidden">
         <span>👤</span><span>Convidados (Nível 3)</span>
-      </button>
-      <button data-nav="schedule" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-indigo-200">
-        <span>🗓️</span><span>Escala (Por Elemento e Datas)</span>
-      </button>
-      <button data-nav="swaps" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-amber-200">
-        <span>🔄</span><span>Trocas (Normais & Certas)</span>
       </button>
       <button data-nav="customize" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-slate-100">
         <span>🎨</span><span>Personalizar Cores e Siglas dos Turnos</span>
@@ -673,7 +707,13 @@
               <input id="scheduleStartDate" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">3. Data Final</label>
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <label class="block text-[11px] font-semibold text-slate-300">3. Data Final <span class="text-slate-400 font-normal">(vazio = 3 anos)</span></label>
+                <button id="btnClearScheduleEndDate" type="button" title="Retirar Data Final para escala contínua até 3 anos à frente"
+                  class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-indigo-300 transition">
+                  ✕ Retirar Data (3 anos)
+                </button>
+              </div>
               <input id="scheduleEndDate" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
           </div>
@@ -753,20 +793,36 @@
         </div>
 
         <!-- Datas Comuns -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-800/60 p-3 rounded-2xl border border-slate-700">
-          <div>
-            <label id="swapStartDateLabel" class="block text-[11px] font-semibold text-slate-300 mb-1">Data da Troca</label>
-            <input id="swapStartDate" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+        <div class="bg-slate-800/60 p-3 rounded-2xl border border-slate-700 space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <label id="swapStartDateLabel" class="block text-[11px] font-semibold text-slate-300">Data da Troca</label>
+                <button id="btnToggleMenuTrocaMiniCal" type="button"
+                  class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-emerald-300 transition">
+                  📅 Calendário
+                </button>
+              </div>
+              <input id="swapStartDate" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <label id="swapEndDateLabel" class="block text-[11px] font-semibold text-slate-300">Data da Destroca <span class="text-slate-400 font-normal">(opcional)</span></label>
+                <button id="btnToggleMenuDestrocaMiniCal" type="button"
+                  class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-sky-300 transition">
+                  📅 Calendário
+                </button>
+              </div>
+              <input id="swapEndDate" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+            </div>
           </div>
-          <div>
-            <label id="swapEndDateLabel" class="block text-[11px] font-semibold text-slate-300 mb-1">Data da Destroca</label>
-            <input id="swapEndDate" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
-          </div>
+          <div id="menuSwapStartMiniCalContainer" class="hidden"></div>
+          <div id="menuSwapEndMiniCalContainer" class="hidden"></div>
         </div>
 
         <!-- PAINEL A: TROCAS NORMAIS -->
         <div id="normalSwapsPanel" class="space-y-3 bg-slate-800/80 border border-slate-700 p-3.5 rounded-2xl">
-          <h4 class="font-bold text-amber-300 text-xs uppercase tracking-wider">Configurar Troca Normal (2 Elementos)</h4>
+          <h4 class="font-bold text-amber-300 text-xs uppercase tracking-wider">Configurar Troca Normal</h4>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -779,7 +835,12 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div id="normalPendingWarningBox" class="hidden text-xs text-amber-200 bg-amber-500/15 border border-amber-400/40 rounded-xl px-3 py-2">
+            ⏳ Este elemento já tem um pedido de troca pendente neste dia a aguardar aceitação. Não é possível voltar a pedir troca para o mesmo dia.
+          </div>
+
+          <!-- Modo 1: Com Data da Destroca preenchida (1 para 1) -->
+          <div id="normalWithDestrocaFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento 2 (Assume o turno do El. 1)</label>
               <select id="normalEl2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
@@ -788,6 +849,19 @@
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Turno a Trocar</label>
               <select id="normalShiftCode2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100"></select>
             </div>
+          </div>
+
+          <!-- Modo 2: Sem Data da Destroca (Notificar Todos ou Vários Elementos Elegíveis) -->
+          <div id="normalNoDestrocaBroadcastFields" class="hidden space-y-2 bg-slate-900/80 border border-sky-500/40 rounded-2xl p-3">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Enviar Notificação a Elementos Elegíveis</label>
+              <button id="btnNormalSelectAllTargets" type="button" class="px-2 py-1 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 border border-sky-400/40 text-sky-200 font-bold text-[10px] transition">
+                ✓ Selecionar Todos
+              </button>
+            </div>
+            <input id="normalTargetSearchInput" type="text" placeholder="🔎 Procurar elemento por nome ou nr. escala..."
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-400" />
+            <div id="normalTargetChecklist" class="max-h-44 overflow-y-auto space-y-1 pr-1"></div>
           </div>
 
           <button id="btnApplyNormalSwap" type="button" disabled class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold transition shadow">
@@ -943,6 +1017,34 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: PRÉ-VISUALIZAÇÃO PDF LISTAGEM DE ELEMENTOS ==================== -->
+  <div id="elementsPdfModal" class="fixed inset-0 bg-black/80 z-[65] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-4xl rounded-t-3xl sm:rounded-3xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="font-extrabold text-base text-white">Listagem de Elementos (PDF)</h3>
+          <p id="elementsPdfModalSubtitle" class="text-xs text-slate-400">Pré-visualização antes de transferir ou partilhar</p>
+        </div>
+        <button id="btnCloseElementsPdfModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3 text-xs sm:text-sm">
+        <div class="flex flex-wrap items-center gap-2 bg-slate-800/80 border border-slate-700 rounded-2xl p-2.5">
+          <button id="btnDownloadElementsPdfFile" type="button" class="flex-1 min-w-[140px] py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs shadow transition flex items-center justify-center gap-1.5">
+            <span>⬇️</span><span>Transferir PDF</span>
+          </button>
+          <button id="btnShareElementsPdfFile" type="button" class="flex-1 min-w-[140px] py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow transition flex items-center justify-center gap-1.5">
+            <span>📤</span><span>Partilhar (Gmail, WhatsApp, Files...)</span>
+          </button>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-700 rounded-2xl p-2 overflow-x-auto">
+          <div id="elementsPdfSheetPreview" class="bg-white text-black mx-auto shadow-lg" style="min-width: 680px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: CRIAR / EDITAR CONVIDADO (NÍVEL 3) ==================== -->
   <div id="guestFormModal" class="fixed inset-0 bg-black/75 z-[60] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
@@ -968,6 +1070,12 @@
           <label for="guestInputEmail" class="block text-[11px] font-semibold text-slate-300 mb-1">Email *</label>
           <input id="guestInputEmail" type="email" placeholder="Ex.: convidado@email.pt"
             class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
+        </div>
+
+        <div>
+          <label for="guestInputNotes" class="block text-[11px] font-semibold text-slate-300 mb-1">Observações</label>
+          <textarea id="guestInputNotes" rows="2" placeholder="Ex.: Familiar, contacto, autorização..."
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 resize-y"></textarea>
         </div>
 
         <!-- Campos exclusivos do Administrador (Nível 1) -->
@@ -1059,7 +1167,7 @@
       </div>
 
       <div class="p-4 space-y-3 text-xs sm:text-sm">
-        <div>
+        <div id="scriptExecUrlFieldWrap">
           <label for="scriptExecUrlInput" class="block text-[11px] font-semibold text-slate-300 mb-1">
             URL de Implantação do Apps Script (/exec) *
           </label>
@@ -1184,6 +1292,33 @@
 
     let appState = loadState();
 
+    function getThreeYearsAheadISO(baseDateISO) {
+      const d = parseDateISO(baseDateISO);
+      d.setFullYear(d.getFullYear() + 3);
+      return formatDateISO(d);
+    }
+
+    function advanceRollingSchedulesToToday(persist = false) {
+      if (!appState || !Array.isArray(appState.schedules)) return false;
+      const todayISO = formatDateISO(new Date());
+      const targetEndISO = getThreeYearsAheadISO(todayISO);
+      let changed = false;
+      appState.schedules.forEach((sch) => {
+        if (!sch || !sch.autoRolling || !sch.startDate) return;
+        const minEnd = targetEndISO >= sch.startDate ? targetEndISO : getThreeYearsAheadISO(sch.startDate);
+        if (!sch.endDate || sch.endDate < minEnd) {
+          sch.endDate = minEnd;
+          changed = true;
+        }
+      });
+      if (changed && persist) {
+        saveState();
+      }
+      return changed;
+    }
+
+    advanceRollingSchedulesToToday(false);
+
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
@@ -1244,10 +1379,14 @@
       if (!appState.userPrefs[key]) {
         appState.userPrefs[key] = {
           appBgColor: '#ffffff',
+          t1Minus1: false,
           shifts: JSON.parse(JSON.stringify(DEFAULT_SHIFTS))
         };
       }
       const prefs = appState.userPrefs[key];
+      if (prefs.t1Minus1 === undefined) {
+        prefs.t1Minus1 = false;
+      }
       if (!prefs.shifts || typeof prefs.shifts !== 'object') {
         prefs.shifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
       }
@@ -1274,6 +1413,10 @@
       return getCurrentUserPrefs().appBgColor || '#ffffff';
     }
 
+    function getUserT1Minus1() {
+      return Boolean(getCurrentUserPrefs().t1Minus1);
+    }
+
     function isSwapRuleVisibleInCalendar(rule) {
       if (!rule) return false;
       const status = rule.status || 'approved';
@@ -1283,9 +1426,7 @@
         if (isAdmin()) return true;
         const uid = getCurrentUserId();
         if (!uid) return false;
-        const participants = rule.category === 'certas'
-          ? [Number(rule.elA), Number(rule.elB), Number(rule.elC)]
-          : [Number(rule.el1), Number(rule.el2)];
+        const participants = getSwapParticipants(rule);
         return participants.includes(uid);
       }
       return false;
@@ -1300,7 +1441,15 @@
       if (rule.category === 'certas') {
         return [Number(rule.elA), Number(rule.elB), Number(rule.elC)].filter((n) => !Number.isNaN(n) && n > 0);
       }
-      return [Number(rule.el1), Number(rule.el2)].filter((n) => !Number.isNaN(n) && n > 0);
+      const ids = new Set();
+      if (Number(rule.el1) > 0) ids.add(Number(rule.el1));
+      if (Number(rule.el2) > 0) ids.add(Number(rule.el2));
+      if (rule.status === 'pending' && Array.isArray(rule.targetIds)) {
+        rule.targetIds.forEach((tid) => {
+          if (Number(tid) > 0) ids.add(Number(tid));
+        });
+      }
+      return Array.from(ids);
     }
 
     function loadSession() {
@@ -1347,13 +1496,59 @@
       } catch (e) {}
     }
 
+    let autoOpenedNotifModalForUser = null;
+
+    function getAcceptedBroadcastResponsesForRequester(rule, uid) {
+      if (!rule || rule.category !== 'normal' || rule.status !== 'pending') return [];
+      if (Number(rule.el1) !== Number(uid) && Number(rule.requestedBy) !== Number(uid)) return [];
+      const isMulti = Boolean(rule.isBroadcast) || (Array.isArray(rule.targetIds) && rule.targetIds.length > 1) || (Array.isArray(rule.acceptedBy) && rule.acceptedBy.length > 0);
+      if (!isMulti) return [];
+
+      const list = [];
+      const seenIds = new Set();
+      if (Array.isArray(rule.acceptedBy)) {
+        rule.acceptedBy.forEach((entry) => {
+          const cid = Number(entry && entry.elementId);
+          if (cid > 0 && !seenIds.has(cid)) {
+            seenIds.add(cid);
+            list.push({
+              elementId: cid,
+              endDate: entry.endDate || '',
+              shiftCode2: entry.shiftCode2 || '',
+              acceptedAt: entry.acceptedAt || ''
+            });
+          }
+        });
+      }
+      // Compatibilidade com pedidos onde approvals[cid] === true antes de existir acceptedBy
+      if (rule.approvals && typeof rule.approvals === 'object') {
+        Object.keys(rule.approvals).forEach((k) => {
+          const cid = Number(k);
+          if (cid > 0 && cid !== Number(rule.el1) && rule.approvals[k] === true && !seenIds.has(cid)) {
+            seenIds.add(cid);
+            list.push({
+              elementId: cid,
+              endDate: rule.endDate || '',
+              shiftCode2: rule.shiftCode2 || '',
+              acceptedAt: ''
+            });
+          }
+        });
+      }
+      return list;
+    }
+
     function getPendingSwapsAwaitingMe() {
       const uid = getCurrentUserId();
       if (!uid) return [];
       return appState.swapRules.filter((r) => {
         if (r.status !== 'pending') return false;
-        if (!r.approvals || r.approvals[uid] === undefined) return false;
-        return r.approvals[uid] === false;
+        // Caso 1: Pedido dirigido a este elemento e ainda não aceitou
+        if (r.approvals && r.approvals[uid] === false) return true;
+        // Caso 2: Este elemento pediu troca para vários e já há pelo menos 1 aceitação para escolher/autorizar
+        const responses = getAcceptedBroadcastResponsesForRequester(r, uid);
+        if (responses.length > 0) return true;
+        return false;
       });
     }
 
@@ -1371,6 +1566,8 @@
       const awaitingMe = getPendingSwapsAwaitingMe();
       const count = awaitingMe.length;
       const badge = document.getElementById('notifBadgeCount');
+      const bellIcon = document.getElementById('notifBellIcon');
+      const bellBtn = document.getElementById('btnOpenNotifications');
       if (badge) {
         if (count > 0) {
           badge.textContent = String(count);
@@ -1379,10 +1576,29 @@
           badge.classList.add('hidden');
         }
       }
+      if (bellIcon) {
+        bellIcon.classList.toggle('bell-shake-anim', count > 0);
+      }
+      if (bellBtn) {
+        bellBtn.classList.toggle('border-amber-400/70', count > 0);
+        bellBtn.classList.toggle('text-amber-300', count > 0);
+      }
       if (notifyIfIncreased && count > lastNotifCount) {
-        showToast(`🔔 Tem ${count} pedido(s) de troca a aguardar a sua confirmação!`);
+        showToast(`🔔 Tem ${count} notificação(ões) de troca pendente(s)!`);
       }
       lastNotifCount = count;
+    }
+
+    function maybeAutoOpenNotificationsOnStartup() {
+      if (isGuest()) return;
+      const uid = getCurrentUserId();
+      if (!uid) return;
+      if (autoOpenedNotifModalForUser === uid) return;
+      const awaitingMe = getPendingSwapsAwaitingMe();
+      if (awaitingMe.length > 0) {
+        autoOpenedNotifModalForUser = uid;
+        openNotificationsModal();
+      }
     }
 
     function syncSwapVisibilityFilterUI() {
@@ -1408,13 +1624,13 @@
       }
       const el = !guest && currentUser && currentUser.id ? getElementById(currentUser.id) : null;
 
-      // Exclusivos do Administrador (Nível 1): Backup, Convidados (Nível 3) e botão rápido + Elementos
-      document.querySelectorAll('[data-nav="backup"], [data-nav="guests"], #btnQuickElements').forEach((btn) => {
+      // Exclusivos do Administrador (Nível 1): Backup e Convidados (Nível 3)
+      document.querySelectorAll('[data-nav="backup"], [data-nav="guests"]').forEach((btn) => {
         btn.classList.toggle('hidden', !admin);
       });
 
-      // Nível 3 (Convidado) NÃO vê Elementos, Escala, Trocas nem botões rápidos de Escala/Trocas
-      document.querySelectorAll('[data-nav="elements"], [data-nav="schedule"], [data-nav="swaps"], #btnQuickSchedule, #btnQuickSwaps').forEach((btn) => {
+      // Nível 3 (Convidado) NÃO vê os botões rápidos de Elementos, Escala e Trocas
+      document.querySelectorAll('#btnQuickElements, #btnQuickSchedule, #btnQuickSwaps').forEach((btn) => {
         btn.classList.toggle('hidden', guest);
       });
 
@@ -1438,7 +1654,7 @@
         appState.preferredElementId = guestPrefId;
         appState.selectedElement = guestPrefId;
         appState.displayMode = 'individual';
-      } else if (el && !admin) {
+      } else if (el) {
         appState.preferredElementId = Number(el.id);
         if (forceSelectOwn || !appState.selectedElement) {
           appState.selectedElement = Number(el.id);
@@ -1461,6 +1677,7 @@
 
       syncSwapVisibilityFilterUI();
       updateNotificationsBadge(false);
+      if (typeof updateScriptSyncUI === 'function') updateScriptSyncUI();
     }
 
     function resetLoginFormUI() {
@@ -1561,6 +1778,9 @@
           preferredElementId: guest.preferredElementId ? Number(guest.preferredElementId) : null
         });
       } else {
+        appState.preferredElementId = Number(el.id);
+        appState.selectedElement = Number(el.id);
+        appState.displayMode = 'individual';
         saveSession({
           id: Number(el.id),
           email: String(el.email).trim(),
@@ -1580,6 +1800,102 @@
         pushToAppsScript('saveAll', true, { allowPasswordOnly: true });
       }
       showToast(`Sessão iniciada: ${getFirstAndLastName(account.name)}`);
+      maybeAutoOpenNotificationsOnStartup();
+    }
+
+    function formatShiftCodeAndHoursForUser(code) {
+      if (!code) return '';
+      const cleanCode = String(code).split('|')[0];
+      const cfg = getShiftConfig(cleanCode);
+      const sig = cfg.code || cleanCode;
+      const hrs = cfg.hours ? ` (${cfg.hours})` : '';
+      return `${sig}${hrs}`;
+    }
+
+    function canRequesterPayBackSwapOnDate(requesterId, coveringElId, dataTroca, candidateDestrocaISO) {
+      const reqId = Number(requesterId);
+      const covId = Number(coveringElId);
+      if (!reqId || !candidateDestrocaISO) return false;
+      // A destroca tem de ser um dia distinto da Data da Troca
+      if (dataTroca && candidateDestrocaISO <= dataTroca) return false;
+
+      if (!covId) {
+        const st = getElementDayStatusForNormalSwap(reqId, candidateDestrocaISO);
+        return Boolean(st.valid && st.workShifts.length < 2);
+      }
+
+      // O elemento que aceita tem de estar de Turno (e não de Folga, Férias ou Falta)
+      const covStatus = getElementDayStatusForNormalSwap(covId, candidateDestrocaISO);
+      if (!covStatus.valid || covStatus.isFolga || !covStatus.workShifts || covStatus.workShifts.length === 0) {
+        return false;
+      }
+
+      // O elemento que pediu a troca tem de poder assumir o turno do elemento que aceita (regras de compatibilidade)
+      return covStatus.workShifts.some((it) => canElementCoverShiftOnDate(reqId, it.code, candidateDestrocaISO));
+    }
+
+    function buildMiniPaybackCalendarHTML(rule, responderId, year, monthIndex, selectedDateISO) {
+      const firstDay = new Date(year, monthIndex, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      const responderEl = responderId ? getElementById(responderId) : null;
+
+      let cellsHtml = '';
+      for (let i = 0; i < startOffset; i++) {
+        cellsHtml += `<div class="h-8"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateISO = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const canPay = canRequesterPayBackSwapOnDate(rule.el1, responderId, rule.startDate, dateISO);
+        const isSelected = selectedDateISO && selectedDateISO === dateISO;
+
+        const respItems = responderId ? getDayItemsForElement(responderId, dateISO) : [];
+        const shiftCodesText = respItems
+          .map((it) => getShiftConfig(it.code).code)
+          .filter(Boolean)
+          .join('+');
+
+        let cls = 'h-8 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight transition ';
+        if (isSelected) {
+          cls += 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer';
+        } else if (canPay) {
+          cls += 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer shadow-xs';
+        } else {
+          cls += 'bg-slate-900/60 text-slate-400 cursor-not-allowed';
+        }
+
+        const shiftSubCls = isSelected
+          ? 'text-slate-900'
+          : (canPay ? 'text-emerald-950' : 'text-slate-300');
+
+        cellsHtml += `<button type="button" data-date="${dateISO}" data-can-pay="${canPay ? '1' : '0'}" class="mini-payback-day ${cls}">
+          <span>${d}</span>
+          <span class="text-[8px] font-black tracking-tighter ${shiftSubCls}">${shiftCodesText || '—'}</span>
+        </button>`;
+      }
+
+      return `
+        <div class="bg-slate-950/90 border border-slate-700 rounded-xl p-2 space-y-1.5 mt-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <button type="button" class="mini-cal-prev px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
+            <span class="text-[10px] font-extrabold text-white">
+              ${MONTH_NAMES[monthIndex]} ${year}${responderEl ? ` <span class="text-sky-300 font-semibold">• Turnos: ${getFirstAndLastName(responderEl.name)}</span>` : ''}
+            </span>
+            <button type="button" class="mini-cal-next px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400">
+            <div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div><div>D</div>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5">
+            ${cellsHtml}
+          </div>
+          <div class="flex items-center justify-between text-[9px] text-slate-400 pt-0.5">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Dias possíveis p/ pagar troca</span>
+            <span>${selectedDateISO ? `Escolhido: ${formatDatePT(selectedDateISO)}` : 'Toque num dia verde'}</span>
+          </div>
+        </div>
+      `;
     }
 
     function openNotificationsModal() {
@@ -1593,15 +1909,23 @@
       const describeRule = (r) => {
         if (r.category === 'normal') {
           const e1 = getElementById(r.el1);
-          const e2 = getElementById(r.el2);
-          const c1 = r.shiftCode1 || r.shiftCode || '';
-          const rawC2 = String(r.shiftCode2 || r.shiftCode || '').split('|')[0];
+          const e2 = r.el2 ? getElementById(r.el2) : null;
+          const c1Formatted = formatShiftCodeAndHoursForUser(r.shiftCode1 || r.shiftCode || '');
+          const rawC2 = String(r.shiftCode2 || '').split('|')[0];
+          const c2Formatted = rawC2 ? formatShiftCodeAndHoursForUser(rawC2) : '';
+          const isOpenDestroca = !r.endDate;
+          const targetCount = Array.isArray(r.targetIds) ? r.targetIds.length : 0;
+          const el2Label = e2
+            ? `${formatElementShortLabel(e2)}${c2Formatted ? ` • ${c2Formatted}` : ''}`
+            : (targetCount > 1 ? `${targetCount} elementos elegíveis` : 'A aguardar aceitação');
           return {
-            tipo: 'Troca Normal',
-            resumo: `${e1 ? formatElementShortLabel(e1) : 'El.1'} (${c1}) ↔ ${e2 ? formatElementShortLabel(e2) : 'El.2'} (${rawC2})`,
-            datas: r.startDate === r.endDate
-              ? `Data: ${formatDatePT(r.startDate)}`
-              : `Troca: ${formatDatePT(r.startDate)} • Destroca: ${formatDatePT(r.endDate)}`
+            tipo: isOpenDestroca ? 'Troca Normal (Sem Destroca)' : 'Troca Normal',
+            resumo: `${e1 ? formatElementShortLabel(e1) : 'El.1'}${c1Formatted ? ` • ${c1Formatted}` : ''} ↔ ${el2Label}`,
+            datas: isOpenDestroca
+              ? `Troca: ${formatDatePT(r.startDate)} • Destroca: Por definir`
+              : (r.startDate === r.endDate
+                ? `Data: ${formatDatePT(r.startDate)}`
+                : `Troca: ${formatDatePT(r.startDate)} • Destroca: ${formatDatePT(r.endDate)}`)
           };
         }
         const eA = getElementById(r.elA);
@@ -1631,23 +1955,97 @@
       } else {
         if (awaitingMe.length > 0) {
           html += `<div class="space-y-2">
-            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">A aguardar a sua confirmação (${awaitingMe.length})</h4>`;
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">A aguardar a sua decisão (${awaitingMe.length})</h4>`;
           awaitingMe.forEach((r) => {
-            const reqEl = getElementById(r.requestedBy);
-            const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'Colega';
+            const requesterResponses = getAcceptedBroadcastResponsesForRequester(r, uid);
+            const isRequesterChoosing = requesterResponses.length > 0 && Number(r.el1) === Number(uid);
+
+            if (isRequesterChoosing) {
+              const reqShiftDesc = formatShiftCodeAndHoursForUser(r.shiftCode1 || r.shiftCode || '');
+              const choicesHtml = requesterResponses.map((resp) => {
+                const candEl = getElementById(resp.elementId);
+                const candName = candEl ? getFirstAndLastName(candEl.name) : `Elemento ${resp.elementId}`;
+                const candScale = candEl && candEl.scaleNum ? `[${candEl.scaleNum}] ` : '';
+                const rawShift2 = String(resp.shiftCode2 || '').split('|')[0];
+                const shift2Desc = rawShift2 ? formatShiftCodeAndHoursForUser(rawShift2) : 'Sem turno definido';
+                const destrocaStr = resp.endDate ? formatDatePT(resp.endDate) : 'Por definir';
+                return `
+                  <div class="bg-slate-950/90 border border-emerald-500/40 rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="space-y-0.5 text-[11px]">
+                      <div class="font-extrabold text-emerald-300">✓ ${candScale}${candName}</div>
+                      <div class="text-slate-300">Dia da Destroca: <strong class="text-white">${destrocaStr}</strong></div>
+                      <div class="text-slate-300">Turno da Destroca: <strong class="text-amber-300">${shift2Desc}</strong></div>
+                    </div>
+                    <button type="button" data-id="${r.id}" data-cand-id="${resp.elementId}"
+                      class="btn-finalize-broadcast-swap px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition shrink-0 shadow">
+                      ✓ Autorizar Troca
+                    </button>
+                  </div>
+                `;
+              }).join('');
+
+              html += `
+                <div class="bg-slate-800/90 border border-emerald-500/60 rounded-2xl p-3 space-y-2" data-notif-card-id="${r.id}">
+                  <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <span class="font-extrabold text-emerald-300 text-xs">Troca Aceite — Escolha o Elemento</span>
+                    <span class="text-[10px] text-slate-300">Dia da Troca: <strong class="text-white">${formatDatePT(r.startDate)}</strong>${reqShiftDesc ? ` • <strong class="text-amber-300">${reqShiftDesc}</strong>` : ''}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-300">
+                    ${requesterResponses.length} elemento(s) aceitaram o seu pedido. Escolha com quem pretende efetivar a troca:
+                  </div>
+                  <div class="space-y-1.5">
+                    ${choicesHtml}
+                  </div>
+                  <div class="flex gap-2 pt-1">
+                    <button type="button" data-id="${r.id}" class="btn-reject-swap flex-1 py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-xs transition">
+                      ✕ Cancelar Pedido de Troca
+                    </button>
+                  </div>
+                </div>
+              `;
+              return;
+            }
+
+            const reqEl = getElementById(r.requestedBy || r.el1);
+            const reqName = reqEl ? formatElementShortLabel(reqEl) : 'Colega';
+            const reqShiftDesc = r.category === 'normal'
+              ? formatShiftCodeAndHoursForUser(r.shiftCode1 || r.shiftCode || '')
+              : '';
             const info = describeRule(r);
+            const isOpenDestroca = r.category === 'normal' && !r.endDate;
+            const baseDateObj = parseDateISO(r.startDate || formatDateISO(new Date()));
             html += `
-              <div class="bg-slate-800/90 border border-amber-500/50 rounded-2xl p-3 space-y-2">
-                <div class="flex items-center justify-between gap-2">
+              <div class="bg-slate-800/90 border border-amber-500/50 rounded-2xl p-3 space-y-2" data-notif-card-id="${r.id}">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
                   <span class="font-extrabold text-amber-300 text-xs">${info.tipo}</span>
-                  <span class="text-[10px] text-slate-400">Pedido por: <strong class="text-slate-200">${reqName}</strong></span>
+                  <span class="text-[10px] text-slate-300">
+                    Pedido por: <strong class="text-white">${reqName}</strong>${reqShiftDesc ? ` • <strong class="text-amber-300">${reqShiftDesc}</strong>` : ''}
+                  </span>
                 </div>
                 <div class="text-xs text-white font-semibold">${info.resumo}</div>
                 <div class="text-[11px] text-slate-300">${info.datas}</div>
+                ${isOpenDestroca ? `
+                  <div class="bg-slate-900/80 border border-slate-700 rounded-xl p-2 space-y-1.5"
+                    data-cal-year="${baseDateObj.getFullYear()}" data-cal-month="${baseDateObj.getMonth()}">
+                    <div class="flex items-center justify-between gap-2">
+                      <label class="text-[10px] font-semibold text-sky-300">Data de Destroca (opcional ao aceitar):</label>
+                      <button type="button" data-id="${r.id}" class="btn-toggle-mini-cal px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-emerald-300">
+                        📅 Ver Calendário (Verde)
+                      </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <input type="date" data-id="${r.id}" class="notif-destroca-date bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white" />
+                      <select data-id="${r.id}" class="notif-destroca-shift bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white">
+                        <option value="">Sem destroca / definir depois</option>
+                      </select>
+                    </div>
+                    <div class="notif-mini-cal-container hidden"></div>
+                  </div>
+                ` : ''}
                 <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r)}</div>
                 <div class="flex gap-2 pt-1.5">
                   <button type="button" data-id="${r.id}" class="btn-approve-swap flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
-                    ✓ Autorizar Troca
+                    ✓ Aceitar Troca
                   </button>
                   <button type="button" data-id="${r.id}" class="btn-reject-swap flex-1 py-2 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-xs transition">
                     ✕ Recusar
@@ -1664,6 +2062,7 @@
             <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">Pedidos em espera de outros elementos (${allPendingMine.length})</h4>`;
           allPendingMine.forEach((r) => {
             const info = describeRule(r);
+            const canCancelOwn = Number(r.el1) === uid || Number(r.requestedBy) === uid;
             html += `
               <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-3 space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
@@ -1673,13 +2072,15 @@
                 <div class="text-xs text-white font-semibold">${info.resumo}</div>
                 <div class="text-[11px] text-slate-300">${info.datas}</div>
                 <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r)}</div>
-                ${isAdmin() ? `
+                ${(isAdmin() || canCancelOwn) ? `
                   <div class="flex gap-2 pt-1">
-                    <button type="button" data-id="${r.id}" class="btn-admin-force-approve flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px]">
-                      ✓ Autorizar (Admin)
-                    </button>
-                    <button type="button" data-id="${r.id}" class="btn-reject-swap px-3 py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900 text-rose-200 font-bold text-[11px]">
-                      ✕ Cancelar
+                    ${isAdmin() && !r.isBroadcast ? `
+                      <button type="button" data-id="${r.id}" class="btn-admin-force-approve flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px]">
+                        ✓ Autorizar (Admin)
+                      </button>
+                    ` : ''}
+                    <button type="button" data-id="${r.id}" class="btn-reject-swap ${isAdmin() && !r.isBroadcast ? 'px-3' : 'flex-1'} py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900 text-rose-200 font-bold text-[11px]">
+                      ✕ Cancelar Pedido
                     </button>
                   </div>
                 ` : ''}
@@ -1692,10 +2093,196 @@
 
       body.innerHTML = html;
 
+      const syncDestrocaShiftsForRule = (rule, dDestroca, shiftSel) => {
+        if (!rule || !shiftSel) return;
+        if (!dDestroca) {
+          shiftSel.innerHTML = `<option value="">Sem destroca / definir depois</option>`;
+          return;
+        }
+        const validShifts = getEligibleDestrocaShiftsForSwap(rule.el1, uid, rule.startDate, dDestroca);
+        if (validShifts.length === 0) {
+          shiftSel.innerHTML = `<option value="">Sem turno compatível nesta data</option>`;
+          return;
+        }
+        const isSameDay = rule.startDate === dDestroca;
+        shiftSel.innerHTML = validShifts.map((it) => {
+          const descShift = formatShiftCodeAndHoursForUser(it.code);
+          return `<option value="${it.code}|${isSameDay ? 'TROCA' : 'DESTROCA'}">${descShift}</option>`;
+        }).join('');
+      };
+
+      const renderMiniCalInsideWrap = (wrapEl, rule, selectedISO) => {
+        if (!wrapEl || !rule) return;
+        const yr = Number(wrapEl.dataset.calYear);
+        const mo = Number(wrapEl.dataset.calMonth);
+        const calContainer = wrapEl.querySelector('.notif-mini-cal-container');
+        if (!calContainer) return;
+
+        calContainer.innerHTML = buildMiniPaybackCalendarHTML(rule, uid, yr, mo, selectedISO);
+
+        calContainer.querySelector('.mini-cal-prev')?.addEventListener('click', () => {
+          const prevD = new Date(yr, mo - 1, 1);
+          wrapEl.dataset.calYear = String(prevD.getFullYear());
+          wrapEl.dataset.calMonth = String(prevD.getMonth());
+          renderMiniCalInsideWrap(wrapEl, rule, selectedISO);
+        });
+
+        calContainer.querySelector('.mini-cal-next')?.addEventListener('click', () => {
+          const nextD = new Date(yr, mo + 1, 1);
+          wrapEl.dataset.calYear = String(nextD.getFullYear());
+          wrapEl.dataset.calMonth = String(nextD.getMonth());
+          renderMiniCalInsideWrap(wrapEl, rule, selectedISO);
+        });
+
+        calContainer.querySelectorAll('.mini-payback-day').forEach((dayBtn) => {
+          if (dayBtn.dataset.canPay !== '1') return;
+          dayBtn.addEventListener('click', () => {
+            const pickedISO = dayBtn.dataset.date;
+            const dateInp = wrapEl.querySelector('.notif-destroca-date');
+            const shiftSel = wrapEl.querySelector('.notif-destroca-shift');
+            if (dateInp) dateInp.value = pickedISO;
+            syncDestrocaShiftsForRule(rule, pickedISO, shiftSel);
+            renderMiniCalInsideWrap(wrapEl, rule, pickedISO);
+          });
+        });
+      };
+
+      body.querySelectorAll('.btn-toggle-mini-cal').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          const dateInp = body.querySelector(`.notif-destroca-date[data-id="${ruleId}"]`);
+          const wrapEl = dateInp ? dateInp.closest('[data-cal-year]') : null;
+          const calContainer = wrapEl ? wrapEl.querySelector('.notif-mini-cal-container') : null;
+          if (!rule || !wrapEl || !calContainer) return;
+
+          calContainer.classList.toggle('hidden');
+          if (!calContainer.classList.contains('hidden')) {
+            if (dateInp && dateInp.value) {
+              const dt = parseDateISO(dateInp.value);
+              wrapEl.dataset.calYear = String(dt.getFullYear());
+              wrapEl.dataset.calMonth = String(dt.getMonth());
+            }
+            renderMiniCalInsideWrap(wrapEl, rule, dateInp ? dateInp.value : '');
+          }
+        });
+      });
+
+      body.querySelectorAll('.notif-destroca-date').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const ruleId = Number(inp.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          const shiftSel = body.querySelector(`.notif-destroca-shift[data-id="${ruleId}"]`);
+          const wrapEl = inp.closest('[data-cal-year]');
+          if (!rule || !shiftSel) return;
+          const dDestroca = inp.value;
+          syncDestrocaShiftsForRule(rule, dDestroca, shiftSel);
+          if (wrapEl && !wrapEl.querySelector('.notif-mini-cal-container')?.classList.contains('hidden')) {
+            if (dDestroca) {
+              const dt = parseDateISO(dDestroca);
+              wrapEl.dataset.calYear = String(dt.getFullYear());
+              wrapEl.dataset.calMonth = String(dt.getMonth());
+            }
+            renderMiniCalInsideWrap(wrapEl, rule, dDestroca);
+          }
+        });
+      });
+
+      body.querySelectorAll('.btn-finalize-broadcast-swap').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const chosenCandId = Number(btn.dataset.candId);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          if (!rule || !chosenCandId) return;
+
+          const responses = getAcceptedBroadcastResponsesForRequester(rule, uid);
+          const chosenResp = responses.find((resp) => Number(resp.elementId) === chosenCandId);
+          if (!chosenResp) return;
+
+          if (!canElementCoverShiftOnDate(chosenCandId, rule.shiftCode1, rule.startDate)) {
+            showToast('O elemento escolhido já não cumpre os critérios na Data da Troca.');
+            return;
+          }
+
+          rule.el2 = chosenCandId;
+          rule.targetIds = [chosenCandId];
+          rule.isBroadcast = false;
+          if (chosenResp.endDate && chosenResp.shiftCode2) {
+            rule.endDate = chosenResp.endDate;
+            rule.shiftCode2 = chosenResp.shiftCode2;
+          }
+          rule.approvals = { [Number(rule.el1)]: true, [chosenCandId]: true };
+          rule.status = 'approved';
+
+          saveState();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+          const candEl = getElementById(chosenCandId);
+          showToast(`Troca oficializada e autorizada com ${candEl ? getFirstAndLastName(candEl.name) : 'o elemento'}!`);
+        });
+      });
+
       body.querySelectorAll('.btn-approve-swap').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const rule = appState.swapRules.find((r) => Number(r.id) === Number(btn.dataset.id));
+          const ruleId = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
           if (!rule) return;
+
+          if (rule.category === 'normal' && (rule.isBroadcast || !rule.el2 || (Array.isArray(rule.targetIds) && rule.targetIds.length > 1))) {
+            if (!canElementCoverShiftOnDate(uid, rule.shiftCode1, rule.startDate)) {
+              showToast('Já não cumpre os critérios para assumir este turno na Data da Troca.');
+              return;
+            }
+            const dateInp = body.querySelector(`.notif-destroca-date[data-id="${ruleId}"]`);
+            const shiftSel = body.querySelector(`.notif-destroca-shift[data-id="${ruleId}"]`);
+            const chosenDestroca = dateInp ? dateInp.value : '';
+            const chosenShift2 = shiftSel ? shiftSel.value : '';
+            if (chosenDestroca && !chosenShift2) {
+              showToast('Selecione um turno compatível na Data de Destroca ou deixe a data vazia.');
+              return;
+            }
+
+            const isMultiTarget = Array.isArray(rule.targetIds) && rule.targetIds.length > 1;
+            if (isMultiTarget) {
+              // Enviado a vários elementos: regista a aceitação deste elemento e notifica quem pediu para escolher e autorizar
+              if (!Array.isArray(rule.acceptedBy)) rule.acceptedBy = [];
+              rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== Number(uid));
+              rule.acceptedBy.push({
+                elementId: uid,
+                endDate: chosenDestroca || '',
+                shiftCode2: chosenShift2 || '',
+                acceptedAt: new Date().toISOString()
+              });
+              if (!rule.approvals) rule.approvals = { [Number(rule.el1)]: true };
+              rule.approvals[uid] = true;
+              rule.status = 'pending';
+              saveState();
+              updateNotificationsBadge(false);
+              renderActiveView();
+              openNotificationsModal();
+              showToast('Aceitação enviada! O elemento que pediu a troca foi notificado para escolher e oficializar.');
+              return;
+            }
+
+            // Enviado apenas a 1 elemento: basta aceitar para ficar logo autorizada
+            rule.el2 = uid;
+            rule.targetIds = [uid];
+            rule.isBroadcast = false;
+            if (chosenDestroca && chosenShift2) {
+              rule.endDate = chosenDestroca;
+              rule.shiftCode2 = chosenShift2;
+            }
+            rule.approvals = { [Number(rule.el1)]: true, [uid]: true };
+            rule.status = 'approved';
+            saveState();
+            updateNotificationsBadge(false);
+            renderActiveView();
+            openNotificationsModal();
+            showToast('Troca aceite e oficializada no calendário!');
+            return;
+          }
+
           if (!rule.approvals) rule.approvals = {};
           rule.approvals[uid] = true;
           const parts = getSwapParticipants(rule);
@@ -1730,10 +2317,41 @@
           const id = Number(btn.dataset.id);
           const rule = appState.swapRules.find((r) => Number(r.id) === id);
           if (!rule) return;
+
+          if (
+            rule.category === 'normal' &&
+            rule.status === 'pending' &&
+            Array.isArray(rule.targetIds) &&
+            rule.targetIds.length > 1 &&
+            rule.targetIds.map(Number).includes(uid) &&
+            Number(rule.el1) !== uid &&
+            !isAdmin()
+          ) {
+            openConfirmDialog('Recusar Pedido de Troca', 'Deseja recusar este pedido de troca para si?', () => {
+              rule.targetIds = rule.targetIds.map(Number).filter((tid) => tid !== uid);
+              if (Array.isArray(rule.acceptedBy)) {
+                rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== uid);
+              }
+              if (rule.approvals) delete rule.approvals[uid];
+              if (rule.targetIds.length === 1) {
+                rule.el2 = rule.targetIds[0];
+              }
+              saveState();
+              updateNotificationsBadge(false);
+              renderActiveView();
+              openNotificationsModal();
+              showToast('Pedido de troca recusado.');
+            });
+            return;
+          }
+
           const info = describeRule(rule);
           const confirmMsg =
-            `Tem a certeza que pretende recusar/eliminar esta Troca (${info.tipo})?\n\n` +
-            `• ${info.datas}\n` +
+            `Tem a certeza que pretende recusar/eliminar esta Troca (${info.tipo})?
+
+` +
+            `• ${info.datas}
+` +
             `• Elementos: ${info.resumo}`;
           openConfirmDialog('Recusar / Eliminar Troca', confirmMsg, () => {
             if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
@@ -1749,6 +2367,7 @@
 
       document.getElementById('notificationsModal').classList.remove('hidden');
     }
+
     let renderedMonths = [];
     let renderedWeeks = [];
     let renderedDays = [];
@@ -1889,6 +2508,19 @@
         swapRules: Array.isArray(migrated.swapRules) ? migrated.swapRules : [],
         manualOverrides: (migrated.manualOverrides && typeof migrated.manualOverrides === 'object') ? migrated.manualOverrides : {},
         notes: (migrated.notes && typeof migrated.notes === 'object') ? migrated.notes : {},
+        schedules: Array.isArray(migrated.schedules) ? migrated.schedules.map((sch) => {
+          if (sch && sch.autoRolling && sch.startDate) {
+            const todayISO = formatDateISO(new Date());
+            const baseISO = sch.startDate > todayISO ? sch.startDate : todayISO;
+            const d = parseDateISO(baseISO);
+            d.setFullYear(d.getFullYear() + 3);
+            const targetEnd = formatDateISO(d);
+            if (!sch.endDate || sch.endDate < targetEnd) {
+              return { ...sch, endDate: targetEnd };
+            }
+          }
+          return sch;
+        }) : [],
         entryMeta: (migrated.entryMeta && typeof migrated.entryMeta === 'object') ? migrated.entryMeta : {
           manualOverrides: {},
           notes: {},
@@ -2180,6 +2812,12 @@
       return null;
     }
 
+    function getCustomShiftSigla(code) {
+      if (!code) return '';
+      const clean = String(code).split('|')[0];
+      return getShiftConfig(clean).code || clean;
+    }
+
     function applyCertaRuleToItems(rule, elId, dateISO, currentItems) {
       const elA = Number(rule.elA);
       const elB = Number(rule.elB);
@@ -2203,38 +2841,38 @@
 
       if (rule.subType === '1_2') {
         if (phase === 0) {
-          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu T3 16-00)`);
+          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`);
           if (elId === elB) items = [
             { code: 'T1', swapped: false, note: '' },
-            { code: 'T3', swapped: true, note: `Troca 1/2: faz T1 (08-16) próprio + T3 (16-00) de ${nameA}` }
+            { code: 'T3', swapped: true, note: `Troca 1/2: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameA}` }
           ];
           if (elId === elC) items = [{ code: 'T0', swapped: false, note: '' }];
         } else if (phase === 1) {
-          if (elId === elA) items = [{ code: 'T2', swapped: true, note: `Troca 1/2: faz T2 (08-19) de ${nameB}` }];
-          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu T2 08-19)`);
+          if (elId === elA) items = [{ code: 'T2', swapped: true, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameB}` }];
+          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu ${getCustomShiftSigla('T2')} (08-19))`);
           if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
         } else if (phase === 2) {
           if (elId === elA) items = [{ code: 'T0', swapped: false, note: '' }];
-          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu T3 16-00)`);
+          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu ${getCustomShiftSigla('T3')} (16-00))`);
           if (elId === elC) items = [
             { code: 'T1', swapped: false, note: '' },
-            { code: 'T3', swapped: true, note: `Troca 1/2: faz T1 (08-16) próprio + T3 (16-00) de ${nameB}` }
+            { code: 'T3', swapped: true, note: `Troca 1/2: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameB}` }
           ];
         } else if (phase === 3) {
           if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
-          if (elId === elB) items = [{ code: 'T2', swapped: true, note: `Troca 1/2: faz T2 (08-19) de ${nameC}` }];
-          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu T2 08-19)`);
+          if (elId === elB) items = [{ code: 'T2', swapped: true, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameC}` }];
+          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu ${getCustomShiftSigla('T2')} (08-19))`);
         } else if (phase === 4) {
           if (elId === elA) items = [
             { code: 'T1', swapped: false, note: '' },
-            { code: 'T3', swapped: true, note: `Troca 1/2: faz T1 (08-16) próprio + T3 (16-00) de ${nameC}` }
+            { code: 'T3', swapped: true, note: `Troca 1/2: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameC}` }
           ];
           if (elId === elB) items = [{ code: 'T0', swapped: false, note: '' }];
-          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu T3 16-00)`);
+          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu ${getCustomShiftSigla('T3')} (16-00))`);
         } else if (phase === 5) {
-          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu T2 08-19)`);
+          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu ${getCustomShiftSigla('T2')} (08-19))`);
           if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
-          if (elId === elC) items = [{ code: 'T2', swapped: true, note: `Troca 1/2: faz T2 (08-19) de ${nameA}` }];
+          if (elId === elC) items = [{ code: 'T2', swapped: true, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameA}` }];
         }
       } else if (rule.subType === '2_4') {
         const elev = rule.elevador || '16-00';
@@ -2243,22 +2881,22 @@
           if (phase === 0) {
             if (elId === elA) {
               if (elev === '16-00') {
-                items = [{ code: 'T0', swapped: true, note: `Troca 2/4: faz T0 (00-08) de ${nameC}` }];
+                items = [{ code: 'T0', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameC}` }];
               } else if (d >= 6) {
-                items = [{ code: 'T0', swapped: true, note: `Troca 2/4: faz T0 (00-08) de ${nameC}` }];
+                items = [{ code: 'T0', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameC}` }];
               } else {
-                setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu T3 16-00)`);
+                setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`);
               }
             }
             if (elId === elB) items = [
               { code: 'T1', swapped: false, note: '' },
-              { code: 'T3', swapped: true, note: `Troca 2/4: faz T1 (08-16) próprio + T3 (16-00) de ${nameA}` }
+              { code: 'T3', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameA}` }
             ];
             if (elId === elC) {
               if (elev === '16-00') {
-                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T0 00-08)`);
+                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T0')} (00-08))`);
               } else if (d >= 6) {
-                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T0 00-08)`);
+                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T0')} (00-08))`);
               } else {
                 items = [{ code: 'T0', swapped: false, note: '' }];
               }
@@ -2268,13 +2906,13 @@
             if (elId === elB) items = [{ code: 'T2', swapped: false, note: '' }];
             if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
           } else if (phase === 2) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu T0 00-08)`);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T0')} (00-08))`);
             if (elId === elB) items = [
-              { code: 'T0', swapped: true, note: `Troca 2/4: faz T0 (00-08) de ${nameA}` }
+              { code: 'T0', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameA}` }
             ];
             if (elId === elC) items = [
               { code: 'T1', swapped: false, note: '' },
-              { code: 'T3', swapped: true, note: `Troca 2/4: faz T1 (08-16) próprio + T3 (16-00) de ${nameB}` }
+              { code: 'T3', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameB}` }
             ];
           } else if (phase === 3) {
             if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
@@ -2283,11 +2921,11 @@
           } else if (phase === 4) {
             if (elId === elA) items = [
               { code: 'T1', swapped: false, note: '' },
-              { code: 'T3', swapped: true, note: `Troca 2/4: faz T1 (08-16) próprio + T3 (16-00) de ${nameC}` }
+              { code: 'T3', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameC}` }
             ];
-            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu T0 00-08)`);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T0')} (00-08))`);
             if (elId === elC) items = [
-              { code: 'T0', swapped: true, note: `Troca 2/4: faz T0 (00-08) de ${nameB}` }
+              { code: 'T0', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameB}` }
             ];
           } else if (phase === 5) {
             if (elId === elA) items = [{ code: 'T2', swapped: false, note: '' }];
@@ -2296,43 +2934,43 @@
           }
         } else if (elev === '08-16') {
           if (phase === 0) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu T1 08-16)`);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T1')} (08-16))`);
             if (elId === elB) items = [
-              { code: 'T1', swapped: true, note: `Troca 2/4: faz T1 (08-16) de ${nameA} + T3 (16-00) próprio` },
+              { code: 'T1', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) de ${nameA} + T3 (16-00) próprio` },
               { code: 'T3', swapped: false, note: '' }
             ];
             if (elId === elC) items = [{ code: 'T0', swapped: false, note: '' }];
           } else if (phase === 1) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu T2 08-19)`);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T2')} (08-19))`);
             if (elId === elB) items = [
-              { code: 'T2', swapped: true, note: `Troca 2/4: faz T2 (08-19) de ${nameA}` }
+              { code: 'T2', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameA}` }
             ];
             if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
           } else if (phase === 2) {
             if (elId === elA) items = [
-              { code: 'T1', swapped: true, note: `Troca 2/4: faz T1 (08-16) de ${nameC} + T3 (16-00) próprio` },
+              { code: 'T1', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) de ${nameC} + T3 (16-00) próprio` },
               { code: 'T3', swapped: false, note: '' }
             ];
             if (elId === elB) items = [{ code: 'T0', swapped: false, note: '' }];
-            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T1 08-16)`);
+            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T1')} (08-16))`);
           } else if (phase === 3) {
             if (elId === elA) items = [
-              { code: 'T2', swapped: true, note: `Troca 2/4: faz T2 (08-19) de ${nameC}` }
+              { code: 'T2', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameC}` }
             ];
             if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
-            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu T2 08-19)`);
+            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T2')} (08-19))`);
           } else if (phase === 4) {
             if (elId === elA) items = [{ code: 'T0', swapped: false, note: '' }];
-            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu T1 08-16)`);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T1')} (08-16))`);
             if (elId === elC) items = [
-              { code: 'T1', swapped: true, note: `Troca 2/4: faz T1 (08-16) de ${nameB} + T3 (16-00) próprio` },
+              { code: 'T1', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) de ${nameB} + T3 (16-00) próprio` },
               { code: 'T3', swapped: false, note: '' }
             ];
           } else if (phase === 5) {
             if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
-            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu T2 08-19)`);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T2')} (08-19))`);
             if (elId === elC) items = [
-              { code: 'T2', swapped: true, note: `Troca 2/4: faz T2 (08-19) de ${nameB}` }
+              { code: 'T2', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameB}` }
             ];
           }
         } else if (elev === '08-19') {
@@ -2343,23 +2981,23 @@
             items.unshift({ code, swapped: true, note: noteText });
           };
           if (phase === 0) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu T2`);
-            if (elId === elB) addSwappedShift('T2', `Troca 2/4: faz T2 de ${nameA}`);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu ${getCustomShiftSigla('T2')}`);
+            if (elId === elB) addSwappedShift('T2', `Troca 2/4: faz ${getCustomShiftSigla('T2')} de ${nameA}`);
           } else if (phase === 1) {
-            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu T1`);
-            if (elId === elA) addSwappedShift('T1', `Troca 2/4: faz T1 de ${nameC}`);
+            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu ${getCustomShiftSigla('T1')}`);
+            if (elId === elA) addSwappedShift('T1', `Troca 2/4: faz ${getCustomShiftSigla('T1')} de ${nameC}`);
           } else if (phase === 2) {
-            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu T2`);
-            if (elId === elA) addSwappedShift('T2', `Troca 2/4: faz T2 de ${nameC}`);
+            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu ${getCustomShiftSigla('T2')}`);
+            if (elId === elA) addSwappedShift('T2', `Troca 2/4: faz ${getCustomShiftSigla('T2')} de ${nameC}`);
           } else if (phase === 3) {
-            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu T1`);
-            if (elId === elC) addSwappedShift('T1', `Troca 2/4: faz T1 de ${nameB}`);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu ${getCustomShiftSigla('T1')}`);
+            if (elId === elC) addSwappedShift('T1', `Troca 2/4: faz ${getCustomShiftSigla('T1')} de ${nameB}`);
           } else if (phase === 4) {
-            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu T2`);
-            if (elId === elC) addSwappedShift('T2', `Troca 2/4: faz T2 de ${nameB}`);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu ${getCustomShiftSigla('T2')}`);
+            if (elId === elC) addSwappedShift('T2', `Troca 2/4: faz ${getCustomShiftSigla('T2')} de ${nameB}`);
           } else if (phase === 5) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu T1`);
-            if (elId === elB) addSwappedShift('T1', `Troca 2/4: faz T1 de ${nameA}`);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu ${getCustomShiftSigla('T1')}`);
+            if (elId === elB) addSwappedShift('T1', `Troca 2/4: faz ${getCustomShiftSigla('T1')} de ${nameA}`);
           }
         }
       }
@@ -2467,7 +3105,8 @@
 
         const el1 = Number(rule.el1);
         const el2 = Number(rule.el2);
-        if (elId !== el1 && elId !== el2) continue;
+        const isPendingTarget = rulePending && Array.isArray(rule.targetIds) && rule.targetIds.map(Number).includes(elId);
+        if (elId !== el1 && elId !== el2 && !isPendingTarget) continue;
 
         const e1Obj = getElementById(el1);
         const e2Obj = getElementById(el2);
@@ -2483,7 +3122,10 @@
           ? rawShift2.split('|')
           : [rawShift2, (dataTroca === dataDestroca ? 'TROCA' : 'DESTROCA')];
 
-        const isSameDayAccumulation = (shift2Source === 'TROCA' || dataTroca === dataDestroca);
+        const isSameDayAccumulation = Boolean(dataDestroca && (shift2Source === 'TROCA' || dataTroca === dataDestroca));
+
+        const turnoEl1Desc = turnoEl1 ? formatShiftCodeAndHoursForUser(turnoEl1) : '';
+        const turnoEl2Desc = turnoEl2Clean ? formatShiftCodeAndHoursForUser(turnoEl2Clean) : '';
 
         if (isSameDayAccumulation) {
           if (dateISO === dataTroca) {
@@ -2494,7 +3136,7 @@
                 code: turnoEl2Clean,
                 swapped: true,
                 pending: rulePending,
-                note: `${pendPrefix}Acumula ${turnoEl2Clean} de ${name2} (mantém ${turnoEl1 || 'turno próprio'})`
+                note: `${pendPrefix}Acumula ${turnoEl2Desc} de ${name2} (mantém ${turnoEl1Desc || 'turno próprio'})`
               });
             } else if (elId === el2 && turnoEl2Clean && turnoEl2Clean !== 'F') {
               const idx = items.findIndex((it) => it.code === turnoEl2Clean);
@@ -2504,7 +3146,9 @@
                 items = [{
                   code: 'F',
                   swapped: false,
-                  note: `Troca 6/7: ${name1} acumula ${turnoEl2Clean}`
+                  swapFolga: true,
+                  pending: rulePending,
+                  note: `${pendPrefix}Folga derivada de troca (${name1} acumula ${turnoEl2Desc})`
                 }];
               } else {
                 items = items.filter((it) => it.code !== 'F');
@@ -2521,24 +3165,26 @@
                 items = [{
                   code: 'F',
                   swapped: false,
-                  note: `Troca normal: ${name2} faz ${turnoEl1}`
+                  swapFolga: true,
+                  pending: rulePending,
+                  note: `${pendPrefix}Folga derivada de troca (${name2} faz ${turnoEl1Desc})`
                 }];
               } else {
                 items = items.filter((it) => it.code !== 'F');
               }
-            } else if (elId === el2) {
+            } else if (elId === el2 || isPendingTarget) {
               items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, turnoEl1);
               items = items.filter((it) => it.code !== 'F');
               items.push({
                 code: turnoEl1,
                 swapped: true,
                 pending: rulePending,
-                note: `${pendPrefix}Faz ${turnoEl1} de ${name1}`
+                note: `${pendPrefix}Faz ${turnoEl1Desc} de ${name1}`
               });
             }
           }
 
-          if (dateISO === dataDestroca && turnoEl2Clean && turnoEl2Clean !== 'F') {
+          if (dataDestroca && dateISO === dataDestroca && turnoEl2Clean && turnoEl2Clean !== 'F') {
             if (elId === el1) {
               items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, turnoEl2Clean);
               items = items.filter((it) => it.code !== 'F');
@@ -2546,7 +3192,7 @@
                 code: turnoEl2Clean,
                 swapped: true,
                 pending: rulePending,
-                note: `${pendPrefix}Destroca: faz ${turnoEl2Clean} de ${name2}`
+                note: `${pendPrefix}Destroca: faz ${turnoEl2Desc} de ${name2}`
               });
             } else if (elId === el2) {
               const idx = items.findIndex((it) => it.code === turnoEl2Clean);
@@ -2556,7 +3202,9 @@
                 items = [{
                   code: 'F',
                   swapped: false,
-                  note: `Destroca: ${name1} faz ${turnoEl2Clean}`
+                  swapFolga: true,
+                  pending: rulePending,
+                  note: `${pendPrefix}Folga derivada de destroca (${name1} faz ${turnoEl2Desc})`
                 }];
               } else {
                 items = items.filter((it) => it.code !== 'F');
@@ -2603,7 +3251,7 @@
       const computedToday = getComputedDayItemsForElement(elementId, dateISO);
       const useComputedToday = manualToday === null || hasSwapOverrideOnDate(elementId, dateISO);
 
-      if (!appState.t1Minus1) {
+      if (!getUserT1Minus1()) {
         return useComputedToday ? computedToday : manualToday;
       }
 
@@ -2632,14 +3280,16 @@
         }
         nextAutoT1Items.forEach((t1It) => {
           const baseNote = t1It.note ? `${t1It.note} • ` : '';
+          const t0Sig = getCustomShiftSigla('T0');
           items.push({
             ...t1It,
             isShiftedT1: true,
-            note: `${baseNote}T0 antecipado do dia ${formatDatePT(nextDateISO)} (T0-1)`
+            note: `${baseNote}${t0Sig} antecipado do dia ${formatDatePT(nextDateISO)} (${t0Sig}-1)`
           });
         });
       } else if (hadAutoT1RemovedToday && items.length === 0) {
-        items = [{ code: 'F', swapped: false, note: 'T0 antecipado para o dia anterior (T0-1)' }];
+        const t0Sig = getCustomShiftSigla('T0');
+        items = [{ code: 'F', swapped: false, note: `${t0Sig} antecipado para o dia anterior (${t0Sig}-1)` }];
       }
 
       return items;
@@ -2967,6 +3617,171 @@
       });
     }
 
+
+    /* ==================== CRITÉRIOS DE TROCAS NORMAIS ==================== */
+
+    const NORMAL_SWAP_ALLOWED_EXISTING_SHIFTS = {
+      T0: ['T1', 'T2', 'T3'],
+      T1: ['T0', 'T3'],
+      T2: ['T0'],
+      T3: ['T0', 'T1']
+    };
+
+    function hasPendingSwapRequestOnDate(elementId, dateISO) {
+      const elId = Number(elementId);
+      if (!elId || !dateISO) return false;
+      return appState.swapRules.some((r) => {
+        if (!r || r.status !== 'pending') return false;
+        if (r.startDate !== dateISO) return false;
+        if (r.category === 'normal' && Number(r.el1) === elId) return true;
+        if (Number(r.requestedBy) === elId) return true;
+        return false;
+      });
+    }
+
+    function getElementDayStatusForNormalSwap(elementId, dateISO) {
+      const elId = Number(elementId);
+      if (!elId || !dateISO) return { valid: false, reason: 'missing' };
+
+      const abs = getAbsenceScheduleOnDate(elId, dateISO);
+      if (abs && (abs.code === 'FER' || abs.code === 'FLT')) {
+        return { valid: false, reason: abs.code };
+      }
+
+      const items = getDayItemsForElement(elId, dateISO);
+      if (!items || items.length === 0) {
+        return { valid: false, reason: 'no_schedule' };
+      }
+
+      if (items.some((it) => it.code === 'FER' || it.code === 'FLT')) {
+        return { valid: false, reason: 'absence' };
+      }
+
+      const workShifts = items.filter((it) => WORK_SHIFT_CODES.includes(it.code));
+      const isFolga = workShifts.length === 0 && items.some((it) => String(it.code || '').toUpperCase() === 'F');
+
+      return {
+        valid: true,
+        isFolga,
+        workShifts
+      };
+    }
+
+    function canElementCoverShiftOnDate(coverElId, targetShiftCode, dateISO) {
+      const target = String(targetShiftCode || '').toUpperCase();
+      const allowedExisting = NORMAL_SWAP_ALLOWED_EXISTING_SHIFTS[target];
+      if (!allowedExisting) return false;
+
+      const status = getElementDayStatusForNormalSwap(coverElId, dateISO);
+      if (!status.valid) return false;
+      if (status.isFolga) return true;
+      if (!status.workShifts || status.workShifts.length === 0) return false;
+
+      // Regra: os elementos não podem fazer mais do que dois turnos seguidos (se já têm 2 ou mais turnos, não aparecem)
+      if (status.workShifts.length >= 2) return false;
+
+      return status.workShifts.every((it) => allowedExisting.includes(String(it.code || '').toUpperCase()));
+    }
+
+    function isDayEligibleForQuickNormalSwap(elementId, dateISO) {
+      const status = getElementDayStatusForNormalSwap(elementId, dateISO);
+      return Boolean(status.valid && !status.isFolga && status.workShifts && status.workShifts.length > 0);
+    }
+
+    function getEligibleNormalSwapCoveringElements(requesterElId, requesterShiftCode, dataTroca, dataDestroca = '') {
+      const reqId = Number(requesterElId);
+      if (!reqId || !requesterShiftCode || !dataTroca) return [];
+
+      return getAllOrderedElements().filter((el) => {
+        const candId = Number(el.id);
+        if (candId === reqId) return false;
+
+        // 1. No dia da Troca, o elemento que faz o turno tem de obedecer aos critérios (não estar de Falta/Férias, não ter >=2 turnos, estar de Folga ou ter turno compatível)
+        if (!canElementCoverShiftOnDate(candId, requesterShiftCode, dataTroca)) {
+          return false;
+        }
+
+        // 2. Se já houver Data de Destroca selecionada, verificar também a compatibilidade da destroca:
+        if (dataDestroca) {
+          if (dataDestroca === dataTroca) {
+            const candWork = getWorkShiftsForElementOnDate(candId, dataDestroca);
+            if (candWork.length === 0) return false;
+            const reqStatus = getElementDayStatusForNormalSwap(reqId, dataDestroca);
+            if (!reqStatus.valid || reqStatus.workShifts.length >= 2) return false;
+            return candWork.some((it) => {
+              const allowed = NORMAL_SWAP_ALLOWED_EXISTING_SHIFTS[String(it.code || '').toUpperCase()];
+              if (!allowed) return false;
+              return reqStatus.workShifts.every((rw) => allowed.includes(String(rw.code || '').toUpperCase()));
+            });
+          } else {
+            const candDestrocaStatus = getElementDayStatusForNormalSwap(candId, dataDestroca);
+            if (!candDestrocaStatus.valid || candDestrocaStatus.isFolga || candDestrocaStatus.workShifts.length === 0) {
+              return false;
+            }
+            return candDestrocaStatus.workShifts.some((it) => canElementCoverShiftOnDate(reqId, it.code, dataDestroca));
+          }
+        }
+
+        return true;
+      });
+    }
+
+    function getEligibleDestrocaShiftsForSwap(requesterElId, coveringElId, dataTroca, dataDestroca) {
+      const reqId = Number(requesterElId);
+      const covId = Number(coveringElId);
+      if (!reqId || !covId || !dataDestroca) return [];
+      if (dataTroca && dataDestroca <= dataTroca) return [];
+
+      const covStatus = getElementDayStatusForNormalSwap(covId, dataDestroca);
+      if (!covStatus.valid || covStatus.isFolga || !covStatus.workShifts || covStatus.workShifts.length === 0) {
+        return [];
+      }
+
+      return covStatus.workShifts.filter((it) => {
+        const shiftCode = String(it.code || '').toUpperCase();
+        return canElementCoverShiftOnDate(reqId, shiftCode, dataDestroca);
+      });
+    }
+
+    function renderEligibleTargetChecklistHTML(eligibleEls, selectedIdsSet, searchQuery = '') {
+      const q = String(searchQuery || '').trim().toLowerCase();
+      const filtered = q
+        ? eligibleEls.filter((el) => {
+            const hay = `${el.scaleNum || ''} ${el.name || ''} ${el.scaleName || ''}`.toLowerCase();
+            return hay.includes(q);
+          })
+        : eligibleEls;
+
+      if (eligibleEls.length === 0) {
+        return `<p class="text-[11px] text-slate-400 text-center py-2">Sem elementos elegíveis pelos critérios para este turno.</p>`;
+      }
+      if (filtered.length === 0) {
+        return `<p class="text-[11px] text-slate-400 text-center py-2">Nenhum elemento elegível corresponde à pesquisa.</p>`;
+      }
+
+      return filtered.map((el) => {
+        const idNum = Number(el.id);
+        const checked = selectedIdsSet.has(idNum);
+        const dataTroca = el._previewDateISO || '';
+        let statusTag = '';
+        if (dataTroca) {
+          const st = getElementDayStatusForNormalSwap(idNum, dataTroca);
+          statusTag = st.isFolga
+            ? 'Folga'
+            : (st.workShifts || []).map((w) => getShiftConfig(w.code).code).join('+');
+        }
+        return `
+          <label class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border cursor-pointer transition ${checked ? 'bg-sky-600/20 border-sky-400/60 text-white' : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:bg-slate-900'}">
+            <span class="flex items-center gap-2 min-w-0">
+              <input type="checkbox" value="${idNum}" ${checked ? 'checked' : ''} class="target-el-checkbox w-4 h-4 rounded accent-sky-400 cursor-pointer shrink-0" />
+              <span class="text-xs font-semibold truncate">${formatElementShortLabel(el)}</span>
+            </span>
+            ${statusTag ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">${statusTag}</span>` : ''}
+          </label>
+        `;
+      }).join('');
+    }
+
     /* ==================== MODAL CLIQUE PROLONGADO (ALTERAR / ADICIONAR TURNO) ==================== */
 
     function openQuickShiftEditModal(dateISO) {
@@ -2988,10 +3803,12 @@
       const wdName = WEEKDAY_SHORT[(dObj.getDay() + 6) % 7];
       const holidayName = getHolidayName(dateISO);
       document.getElementById('quickEditTitle').textContent = `${wdName}, ${formatDatePT(dateISO)}${holidayName ? ` • 🎉 ${holidayName}` : ''}`;
-      document.getElementById('quickEditSubtitle').textContent = 'Toque num turno ativo para o retirar ou noutro turno para acrescentar';
+      document.getElementById('quickEditSubtitle').textContent = 'Alterar turnos do dia ou registar Troca Normal';
 
       const body = document.getElementById('quickEditBody');
-      const targetElId = (!isAdmin() && getCurrentUserId()) ? getCurrentUserId() : Number(appState.selectedElement || appState.elements[0].id);
+      const defaultPreferredId = (!isAdmin() && getCurrentUserId())
+        ? getCurrentUserId()
+        : Number(appState.preferredElementId || appState.selectedElement || appState.elements[0].id);
 
       const renderForm = (elId) => {
         const currentItems = getDayItemsForElement(elId, dateISO);
@@ -3019,15 +3836,100 @@
           `;
         }).join('');
 
-        const addShiftButtons = allKeys.map((code) => {
-          const cfg = getShiftConfig(code);
-          return `
-            <button type="button" data-code="${code}" class="btn-add-extra-shift py-2 px-2 rounded-xl font-extrabold text-xs shadow active:scale-95 transition border border-white/15"
-              style="background-color:${cfg.bg};color:${cfg.text};">
-              + ${cfg.code}
-            </button>
-          `;
+        const canShowNormalSwap = isDayEligibleForQuickNormalSwap(elId, dateISO);
+        const alreadyHasPendingToday = hasPendingSwapRequestOnDate(elId, dateISO);
+        const requesterWorkShifts = getWorkShiftsForElementOnDate(elId, dateISO);
+
+        const reqShiftOptionsHtml = requesterWorkShifts.map((it, idx) => {
+          const cfg = getShiftConfig(it.code);
+          return `<option value="${it.code}" ${idx === 0 ? 'selected' : ''}>${cfg.code}${cfg.hours ? ` — ${cfg.hours}` : ''}</option>`;
         }).join('');
+
+        const requesterElOptions = getAllOrderedElements().map((el) =>
+          `<option value="${el.id}" ${Number(el.id) === Number(elId) ? 'selected' : ''}>${formatElementShortLabel(el)}</option>`
+        ).join('');
+
+        const normalSwapSectionHtml = canShowNormalSwap ? `
+          <div class="space-y-2.5 bg-slate-800/80 border border-amber-500/40 rounded-2xl p-3">
+            <div class="flex items-center justify-between">
+              <label class="block text-[11px] font-bold text-amber-300 uppercase tracking-wider">2. Trocas Normais</label>
+              <span class="text-[10px] text-slate-400">Troca &amp; Destroca</span>
+            </div>
+
+            ${alreadyHasPendingToday ? `
+              <div class="text-xs text-amber-200 bg-amber-500/15 border border-amber-400/40 rounded-xl px-3 py-2.5">
+                ⏳ Já existe um pedido de troca pendente para este dia a aguardar aceitação. Não pode voltar a pedir troca para o mesmo dia enquanto estiver pendente.
+              </div>
+            ` : `
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label for="qeSwapDateTroca" class="block text-[11px] font-semibold text-slate-300 mb-1">Data de Troca</label>
+                  <input id="qeSwapDateTroca" type="date" value="${dateISO}" readonly
+                    class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 font-semibold cursor-not-allowed" />
+                </div>
+                <div>
+                  <label for="qeSwapDateDestroca" class="block text-[11px] font-semibold text-slate-300 mb-1">Data de Destroca <span class="text-slate-400 font-normal">(opcional)</span></label>
+                  <input id="qeSwapDateDestroca" type="date"
+                    class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label for="qeSwapEl1" class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento que pede a Troca</label>
+                  <select id="qeSwapEl1" ${!isAdmin() ? 'disabled' : ''}
+                    class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-semibold disabled:opacity-75">
+                    ${requesterElOptions}
+                  </select>
+                </div>
+                <div>
+                  <label for="qeSwapShift1" class="block text-[11px] font-semibold text-slate-300 mb-1">Turno do Elemento que pede a Troca</label>
+                  <select id="qeSwapShift1"
+                    class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-semibold">
+                    ${reqShiftOptionsHtml}
+                  </select>
+                </div>
+              </div>
+
+              <!-- Quando Data de Destroca está preenchida -->
+              <div id="qeWithDestrocaWrap" class="hidden space-y-2">
+                <div>
+                  <label for="qeSwapEl2" class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento que faz o Turno</label>
+                  <select id="qeSwapEl2"
+                    class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-semibold">
+                    <option value="">-- Selecione o Elemento que faz o Turno --</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="qeSwapShift2" class="block text-[11px] font-semibold text-slate-300 mb-1">Turno que o elemento faz no dia da destroca</label>
+                  <select id="qeSwapShift2"
+                    class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 font-semibold">
+                    <option value="">-- Selecione a Data de Destroca e o Elemento --</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Quando Data de Destroca NÃO está preenchida: Enviar notificação a todos os elegíveis ou a 1/vários com visto -->
+              <div id="qeBroadcastWrap" class="space-y-2 bg-slate-900/80 border border-sky-500/40 rounded-2xl p-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Elemento(s) que podem fazer o Turno</label>
+                  <button id="btnQeSelectAllTargets" type="button" class="px-2 py-1 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 border border-sky-400/40 text-sky-200 font-bold text-[10px] transition">
+                    ✓ Selecionar Todos
+                  </button>
+                </div>
+                <input id="qeTargetSearchInput" type="text" placeholder="🔎 Procurar elemento elegível..."
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-400" />
+                <div id="qeTargetChecklist" class="max-h-40 overflow-y-auto space-y-1 pr-1"></div>
+              </div>
+
+              <button id="btnQeApplyNormalSwap" type="button" disabled
+                class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold text-xs transition shadow">
+                Enviar Pedido de Troca
+              </button>
+            `}
+          </div>
+        ` : '';
 
         body.innerHTML = `
           <div>
@@ -3047,20 +3949,15 @@
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
               <label class="block text-[11px] font-bold text-sky-300 uppercase tracking-wider">1. Alterar Turnos (Ativar / Retirar)</label>
-              <span class="text-[10px] text-slate-400">✓ = já está no dia</span>
+              <span class="text-[10px] text-slate-400">✓ = turno atual</span>
             </div>
             <div class="grid grid-cols-6 gap-1.5">
               ${toggleShiftButtons}
             </div>
-            <p class="text-[11px] text-slate-400">Clicar num turno marcado (<span class="text-amber-300 font-bold">✓</span>) retira-o sem apagar os restantes; clicar noutro acrescenta-o.</p>
+            <p class="text-[11px] text-slate-400">Clicar no mesmo turno (<span class="text-amber-300 font-bold">✓</span>) retira-o; clicar noutro turno acrescenta-o.</p>
           </div>
 
-          <div class="space-y-1.5">
-            <label class="block text-[11px] font-bold text-amber-300 uppercase tracking-wider">2. Acrescentar Turno (Mesmo Repetido)</label>
-            <div class="grid grid-cols-6 gap-1.5">
-              ${addShiftButtons}
-            </div>
-          </div>
+          ${normalSwapSectionHtml}
 
           ${hasManual ? `
             <button id="btnResetManualDay" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-600">
@@ -3079,6 +3976,7 @@
             const existing = getDayItemsForElement(elId, dateISO).map((it) => ({
               code: it.code,
               swapped: Boolean(it.swapped),
+              swapFolga: Boolean(it.swapFolga),
               note: it.note || '',
               isManual: true
             }));
@@ -3113,7 +4011,7 @@
                   }
                 ];
               }
-              showToast(`Turno ${getShiftConfig(code).code} aplicado no dia ${formatDatePT(dateISO)}.`);
+              showToast(`Turno ${getShiftConfig(code).code} acrescentado no dia ${formatDatePT(dateISO)}.`);
             }
 
             const prevSnap = snapshotCalendarDiffState(appState);
@@ -3124,33 +4022,333 @@
           });
         });
 
-        body.querySelectorAll('.btn-add-extra-shift').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const code = btn.dataset.code;
-            const existing = getDayItemsForElement(elId, dateISO).map((it) => ({
-              code: it.code,
-              swapped: Boolean(it.swapped),
-              note: it.note || '',
-              isManual: true
-            }));
-            const isOffOrAbsence = code === 'F' || isAbsenceScheduleCode(code);
-            const filtered = isOffOrAbsence
-              ? []
-              : existing.filter((it) => it.code !== 'F' && !isAbsenceScheduleCode(it.code));
-            filtered.push({
-              code,
-              swapped: !isOffOrAbsence && filtered.length > 0,
-              note: isOffOrAbsence ? 'Alteração manual no dia' : 'Turno adicional no dia',
-              isManual: true
+        if (canShowNormalSwap && !alreadyHasPendingToday) {
+          const qeDateTrocaInp = document.getElementById('qeSwapDateTroca');
+          const qeDateDestrocaInp = document.getElementById('qeSwapDateDestroca');
+          const qeEl1Sel = document.getElementById('qeSwapEl1');
+          const qeShift1Sel = document.getElementById('qeSwapShift1');
+          const qeWithDestrocaWrap = document.getElementById('qeWithDestrocaWrap');
+          const qeBroadcastWrap = document.getElementById('qeBroadcastWrap');
+          const qeEl2Sel = document.getElementById('qeSwapEl2');
+          const qeShift2Sel = document.getElementById('qeSwapShift2');
+          const qeSearchInp = document.getElementById('qeTargetSearchInput');
+          const qeChecklist = document.getElementById('qeTargetChecklist');
+          const qeSelectAllBtn = document.getElementById('btnQeSelectAllTargets');
+          const qeApplyBtn = document.getElementById('btnQeApplyNormalSwap');
+
+          let qeSelectedTargetIds = new Set();
+
+          const getQeEligibleBroadcastList = () => {
+            const list = getEligibleNormalSwapCoveringElements(
+              Number(qeEl1Sel.value),
+              qeShift1Sel.value,
+              qeDateTrocaInp.value,
+              ''
+            );
+            list.forEach((el) => { el._previewDateISO = qeDateTrocaInp.value; });
+            return list;
+          };
+
+          const updateQeButtonState = () => {
+            const hasDestroca = Boolean(qeDateDestrocaInp.value);
+            if (hasDestroca) {
+              qeApplyBtn.textContent = 'Aplicar Troca Normal';
+              qeApplyBtn.disabled = !(
+                qeDateTrocaInp.value &&
+                qeDateDestrocaInp.value &&
+                qeEl1Sel.value &&
+                qeShift1Sel.value &&
+                qeEl2Sel.value &&
+                qeShift2Sel.value &&
+                qeEl1Sel.value !== qeEl2Sel.value
+              );
+            } else {
+              const count = qeSelectedTargetIds.size;
+              qeApplyBtn.textContent = count > 0
+                ? `Enviar Notificação de Troca (${count} selecionado${count > 1 ? 's' : ''})`
+                : 'Selecione pelo menos 1 Elemento';
+              qeApplyBtn.disabled = !(
+                qeDateTrocaInp.value &&
+                qeEl1Sel.value &&
+                qeShift1Sel.value &&
+                count > 0
+              );
+            }
+          };
+
+          const refreshQeBroadcastChecklist = () => {
+            const eligible = getQeEligibleBroadcastList();
+            const validIds = new Set(eligible.map((e) => Number(e.id)));
+            qeSelectedTargetIds = new Set(Array.from(qeSelectedTargetIds).filter((id) => validIds.has(id)));
+            qeChecklist.innerHTML = renderEligibleTargetChecklistHTML(eligible, qeSelectedTargetIds, qeSearchInp.value);
+
+            const allSelected = eligible.length > 0 && eligible.every((e) => qeSelectedTargetIds.has(Number(e.id)));
+            qeSelectAllBtn.textContent = allSelected ? '✕ Desmarcar Todos' : `✓ Selecionar Todos (${eligible.length})`;
+
+            qeChecklist.querySelectorAll('.target-el-checkbox').forEach((chk) => {
+              chk.addEventListener('change', () => {
+                const idNum = Number(chk.value);
+                if (chk.checked) qeSelectedTargetIds.add(idNum);
+                else qeSelectedTargetIds.delete(idNum);
+                refreshQeBroadcastChecklist();
+                updateQeButtonState();
+              });
             });
-            const prevSnap = snapshotCalendarDiffState(appState);
-            appState.manualOverrides[manualKey] = filtered;
-            saveState();
-            applyCalendarUpdateAfterDiff(prevSnap);
-            renderForm(elId);
-            showToast(`Turno ${getShiftConfig(code).code} acrescentado ao dia ${formatDatePT(dateISO)}.`);
+            updateQeButtonState();
+          };
+
+          const updateQeShift2Options = (preferredVal = '') => {
+            const dTroca = qeDateTrocaInp.value;
+            const dDestroca = qeDateDestrocaInp.value;
+            const reqId = Number(qeEl1Sel.value);
+            const covId = Number(qeEl2Sel.value);
+
+            if (!dDestroca) {
+              qeShift2Sel.innerHTML = `<option value="">-- Selecione primeiro a Data de Destroca --</option>`;
+              updateQeButtonState();
+              return;
+            }
+
+            if (!covId) {
+              const eligibleCovIds = Array.from(qeEl2Sel.options)
+                .map((o) => Number(o.value))
+                .filter((id) => id > 0);
+              const allDestrocaOpts = [];
+              eligibleCovIds.forEach((cid) => {
+                const cEl = getElementById(cid);
+                const cLabel = cEl ? formatElementShortLabel(cEl) : '';
+                const shifts = getEligibleDestrocaShiftsForSwap(reqId, cid, dTroca, dDestroca);
+                shifts.forEach((it) => {
+                  const cfg = getShiftConfig(it.code);
+                  const isSameDay = dTroca === dDestroca;
+                  allDestrocaOpts.push({
+                    elId: cid,
+                    value: `${it.code}|${isSameDay ? 'TROCA' : 'DESTROCA'}`,
+                    label: `${cLabel} — ${cfg.code}${cfg.hours ? ` (${cfg.hours})` : ''}`
+                  });
+                });
+              });
+
+              if (allDestrocaOpts.length === 0) {
+                qeShift2Sel.innerHTML = `<option value="">Sem turnos compatíveis na Data de Destroca</option>`;
+              } else {
+                qeShift2Sel.innerHTML = `<option value="">-- Selecione o Turno / Elemento na Destroca --</option>` +
+                  allDestrocaOpts.map((opt) =>
+                    `<option value="${opt.value}" data-el2="${opt.elId}">${opt.label}</option>`
+                  ).join('');
+              }
+              updateQeButtonState();
+              return;
+            }
+
+            const validShifts = getEligibleDestrocaShiftsForSwap(reqId, covId, dTroca, dDestroca);
+            if (validShifts.length === 0) {
+              qeShift2Sel.innerHTML = `<option value="">Sem turno compatível nesta Data de Destroca</option>`;
+              updateQeButtonState();
+              return;
+            }
+
+            const isSameDay = dTroca === dDestroca;
+            const covEl = getElementById(covId);
+            const covName = covEl ? getFirstAndLastName(covEl.name) : '';
+            const opts = validShifts.map((it) => {
+              const cfg = getShiftConfig(it.code);
+              return {
+                value: `${it.code}|${isSameDay ? 'TROCA' : 'DESTROCA'}`,
+                label: `${cfg.code}${cfg.hours ? ` — ${cfg.hours}` : ''} (${covName})`
+              };
+            });
+
+            qeShift2Sel.innerHTML = (opts.length > 1 ? `<option value="">-- Selecione o Turno na Destroca --</option>` : '') +
+              opts.map((o) => `<option value="${o.value}">${o.label}</option>`).join('');
+
+            if (preferredVal && opts.some((o) => o.value === preferredVal)) {
+              qeShift2Sel.value = preferredVal;
+            } else if (opts.length === 1) {
+              qeShift2Sel.value = opts[0].value;
+            } else {
+              qeShift2Sel.value = '';
+            }
+            updateQeButtonState();
+          };
+
+          const updateQeEl2Options = () => {
+            const dTroca = qeDateTrocaInp.value;
+            const dDestroca = qeDateDestrocaInp.value;
+            const reqId = Number(qeEl1Sel.value);
+            const reqShift = qeShift1Sel.value;
+
+            if (!dDestroca) {
+              qeWithDestrocaWrap.classList.add('hidden');
+              qeBroadcastWrap.classList.remove('hidden');
+              refreshQeBroadcastChecklist();
+              return;
+            }
+
+            qeWithDestrocaWrap.classList.remove('hidden');
+            qeBroadcastWrap.classList.add('hidden');
+
+            const prevEl2 = qeEl2Sel.value;
+            const prevShift2 = qeShift2Sel.value;
+
+            const eligibleEls = getEligibleNormalSwapCoveringElements(reqId, reqShift, dTroca, dDestroca);
+            if (eligibleEls.length === 0) {
+              qeEl2Sel.innerHTML = `<option value="">Sem elementos elegíveis pelos critérios</option>`;
+              qeEl2Sel.value = '';
+            } else {
+              qeEl2Sel.innerHTML = `<option value="">-- Selecione o Elemento que faz o Turno (${eligibleEls.length}) --</option>` +
+                eligibleEls.map((el) => {
+                  const st = getElementDayStatusForNormalSwap(el.id, dTroca);
+                  const statusTag = st.isFolga
+                    ? 'Folga'
+                    : st.workShifts.map((w) => getShiftConfig(w.code).code).join('+');
+                  return `<option value="${el.id}">${formatElementShortLabel(el)} (${statusTag})</option>`;
+                }).join('');
+              qeEl2Sel.value = eligibleEls.some((el) => String(el.id) === prevEl2) ? prevEl2 : '';
+            }
+            updateQeShift2Options(prevShift2);
+          };
+
+          qeEl1Sel.addEventListener('change', () => {
+            const newReqId = Number(qeEl1Sel.value);
+            if (hasPendingSwapRequestOnDate(newReqId, dateISO)) {
+              renderForm(newReqId);
+              return;
+            }
+            const shifts = getWorkShiftsForElementOnDate(newReqId, dateISO);
+            qeShift1Sel.innerHTML = shifts.map((it, idx) => {
+              const cfg = getShiftConfig(it.code);
+              return `<option value="${it.code}" ${idx === 0 ? 'selected' : ''}>${cfg.code}${cfg.hours ? ` — ${cfg.hours}` : ''}</option>`;
+            }).join('');
+            qeSelectedTargetIds = new Set();
+            updateQeEl2Options();
           });
-        });
+
+          qeShift1Sel.addEventListener('change', () => {
+            qeSelectedTargetIds = new Set();
+            updateQeEl2Options();
+          });
+          qeDateDestrocaInp.addEventListener('change', updateQeEl2Options);
+          qeSearchInp.addEventListener('input', refreshQeBroadcastChecklist);
+          qeSelectAllBtn.addEventListener('click', () => {
+            const eligible = getQeEligibleBroadcastList();
+            const allSelected = eligible.length > 0 && eligible.every((e) => qeSelectedTargetIds.has(Number(e.id)));
+            if (allSelected) {
+              qeSelectedTargetIds.clear();
+            } else {
+              eligible.forEach((e) => qeSelectedTargetIds.add(Number(e.id)));
+            }
+            refreshQeBroadcastChecklist();
+          });
+          qeEl2Sel.addEventListener('change', () => updateQeShift2Options(''));
+          qeShift2Sel.addEventListener('change', () => {
+            const selectedOpt = qeShift2Sel.options[qeShift2Sel.selectedIndex];
+            if (selectedOpt && selectedOpt.dataset && selectedOpt.dataset.el2 && !qeEl2Sel.value) {
+              qeEl2Sel.value = selectedOpt.dataset.el2;
+              updateQeShift2Options(qeShift2Sel.value);
+              return;
+            }
+            updateQeButtonState();
+          });
+
+          qeApplyBtn.addEventListener('click', () => {
+            const startDate = qeDateTrocaInp.value;
+            const endDate = qeDateDestrocaInp.value;
+            const el1 = Number(qeEl1Sel.value);
+            const shiftCode1 = qeShift1Sel.value;
+
+            if (hasPendingSwapRequestOnDate(el1, startDate)) {
+              showToast('Já existe um pedido de troca pendente para este dia.');
+              return;
+            }
+
+            if (!endDate) {
+              const targetIds = Array.from(qeSelectedTargetIds).filter((tid) =>
+                canElementCoverShiftOnDate(tid, shiftCode1, startDate)
+              );
+              if (!startDate || !el1 || !shiftCode1 || targetIds.length === 0) {
+                showToast('Selecione pelo menos 1 elemento elegível para enviar notificação.');
+                return;
+              }
+              const approvals = { [el1]: true };
+              targetIds.forEach((tid) => { approvals[tid] = false; });
+
+              appState.swapRules.push({
+                id: Date.now() + Math.floor(Math.random() * 1000),
+                category: 'normal',
+                isBroadcast: true,
+                startDate,
+                endDate: '',
+                el1,
+                el2: targetIds.length === 1 ? targetIds[0] : null,
+                targetIds,
+                shiftCode1,
+                shiftCode2: '',
+                shiftCode: shiftCode1,
+                status: 'pending',
+                requestedBy: getCurrentUserId() || el1,
+                approvals
+              });
+
+              saveState();
+              updateNotificationsBadge(false);
+              renderActiveView();
+              closeQuickShiftEditModal();
+              showToast(`Notificação de troca enviada para ${targetIds.length} elemento(s) elegível(eis)!`);
+              return;
+            }
+
+            const el2 = Number(qeEl2Sel.value);
+            const shiftCode2 = qeShift2Sel.value;
+
+            if (!startDate || !endDate || !el1 || !shiftCode1 || !el2 || !shiftCode2 || el1 === el2) {
+              showToast('Preencha todos os campos da Troca Normal.');
+              return;
+            }
+
+            if (!canElementCoverShiftOnDate(el2, shiftCode1, startDate)) {
+              showToast('O Elemento selecionado não cumpre os critérios de troca na Data de Troca.');
+              return;
+            }
+
+            const [turnoEl2Clean] = String(shiftCode2).split('|');
+            if (startDate !== endDate && !canElementCoverShiftOnDate(el1, turnoEl2Clean, endDate)) {
+              showToast('O Elemento que pede a troca não cumpre os critérios na Data de Destroca.');
+              return;
+            }
+
+            const normApprovals = {};
+            [el1, el2].forEach((pid) => {
+              normApprovals[pid] = isAdmin() || Number(pid) === getCurrentUserId();
+            });
+            const normStatus = isAdmin() ? 'approved' : 'pending';
+
+            appState.swapRules.push({
+              id: Date.now() + Math.floor(Math.random() * 1000),
+              category: 'normal',
+              startDate,
+              endDate,
+              el1,
+              el2,
+              shiftCode1,
+              shiftCode2,
+              shiftCode: shiftCode1,
+              status: normStatus,
+              requestedBy: getCurrentUserId() || el1,
+              approvals: normApprovals
+            });
+
+            saveState();
+            updateNotificationsBadge(false);
+            renderActiveView();
+            closeQuickShiftEditModal();
+            showToast(normStatus === 'pending'
+              ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento (ative "+ Pend." para ver no calendário).'
+              : 'Troca Normal aplicada no calendário!');
+          });
+
+          updateQeEl2Options();
+        }
 
         const resetBtn = document.getElementById('btnResetManualDay');
         if (resetBtn) {
@@ -3165,7 +4363,7 @@
         }
       };
 
-      renderForm(targetElId);
+      renderForm(defaultPreferredId);
       document.getElementById('quickShiftEditModal').classList.remove('hidden');
     }
 
@@ -3177,7 +4375,7 @@
 
     function createShiftBadgeHTML(item, sizeMode = 'normal') {
       const cfg = getShiftConfig(item.code);
-      const swapClass = item.pending ? 'swap-pending-badge' : (item.swapped ? 'swap-circle-badge' : '');
+      const swapClass = item.pending ? 'swap-pending-badge' : (item.swapped ? 'swap-circle-badge' : (item.swapFolga ? 'swap-folga-badge' : ''));
       let sizeClass = 'text-xs px-2 py-0.5 leading-tight';
 
       if (sizeMode === 'compact' || sizeMode === true) {
@@ -3201,7 +4399,7 @@
       if (c === 'F' || c === 'FOLGA') {
         return includeFolga ? 4 : -1;
       }
-      const order = appState.t1Minus1 ? ['T1', 'T2', 'T3', 'T0'] : ['T0', 'T1', 'T2', 'T3'];
+      const order = getUserT1Minus1() ? ['T1', 'T2', 'T3', 'T0'] : ['T0', 'T1', 'T2', 'T3'];
       const idx = order.indexOf(c);
       if (idx !== -1) return idx;
       return -1;
@@ -3244,22 +4442,28 @@
       return enriched;
     }
 
-    function createColoredElementRowHTML(el, items, isFullWidthMonth = true) {
+    function formatElementScaleNameOnly(el) {
+      if (!el) return '';
+      if (el.scaleName && String(el.scaleName).trim()) return String(el.scaleName).trim();
+      return getFirstAndLastName(el.name);
+    }
+
+    function createColoredElementRowHTML(el, items, isFullWidthMonth = true, useScaleName = false) {
       const primaryItem = items[0];
       const cfg = getShiftConfig(primaryItem.code);
       const hasAnyPending = items.some((it) => it.pending);
-      const hasAnySwap = items.some((it) => it.swapped);
+      const hasAnySwap = items.some((it) => it.swapped || it.swapFolga);
       const codesText = items.map((it) => getShiftConfig(it.code).code).join('+');
-      const scaleLabel = formatElementScaleOnly(el);
+      const scaleLabel = useScaleName ? formatElementScaleNameOnly(el) : formatElementScaleOnly(el);
 
-      const widthClass = isFullWidthMonth ? 'w-full' : 'min-w-[92px]';
+      const widthClass = isFullWidthMonth ? 'w-full' : (useScaleName ? 'min-w-[118px]' : 'min-w-[92px]');
       const swapOutline = hasAnyPending ? 'ring-1 ring-orange-400 border border-dashed border-orange-200' : (hasAnySwap ? 'ring-1 ring-amber-400' : '');
       const swapSymbol = hasAnyPending ? ' ⏳' : (hasAnySwap ? ' ↻' : '');
 
       return `
         <div class="${widthClass} flex items-center px-1.5 py-0.5 rounded-[4px] ${swapOutline}"
           style="background-color:${cfg.bg};color:${cfg.text};">
-          <span class="w-1/2 text-left text-[9px] sm:text-[10px] font-bold opacity-95 truncate">${scaleLabel}</span>
+          <span class="w-1/2 text-left text-[9px] sm:text-[10px] font-bold opacity-95 truncate pr-1">${scaleLabel}</span>
           <span class="w-1/2 text-left text-[10px] sm:text-[11px] font-extrabold tracking-tight truncate">
             ${codesText}${swapSymbol}
           </span>
@@ -3568,7 +4772,7 @@
           if (appState.displayMode !== 'individual' && items.length > 0) {
             return `
               <div class="flex items-center gap-1">
-                ${createColoredElementRowHTML(el, items, false)}
+                ${createColoredElementRowHTML(el, items, false, true)}
                 ${note ? '<span class="text-amber-400 text-xs" title="Tem nota">📝</span>' : ''}
               </div>
             `;
@@ -3752,14 +4956,14 @@
           `;
         } else {
           row.innerHTML = `
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <div class="font-extrabold text-xs sm:text-sm text-white">${getFirstAndLastName(el.name)}</div>
-                <div class="text-[11px] text-slate-400">
+            <div class="flex items-center w-full">
+              <div class="w-1/2 pr-2 min-w-0">
+                <div class="font-extrabold text-xs sm:text-sm text-white truncate">${getFirstAndLastName(el.name)}</div>
+                <div class="text-[11px] text-slate-400 truncate">
                   ${el.category ? `Cat.: ${el.category} • ` : ''}Nr. Escala: ${el.scaleNum || '—'}${el.srh ? ` • SRH: ${el.srh}` : ''}
                 </div>
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="w-1/2 flex items-center justify-start gap-1.5 flex-wrap">
                 ${items.length === 0 ? '<span class="text-xs text-slate-500">Sem escala</span>' : items.map((it) => createShiftBadgeHTML(it, 'normal')).join('')}
               </div>
             </div>
@@ -4048,15 +5252,27 @@
       if (pickSel) pickSel.value = '';
     }
 
-    function exportElementsListToPDF() {
+    function getOrderedElementsForManagementAndPdf() {
+      const baseList = getFilteredSortedElements();
+      if (isAdmin()) return baseList;
+      const prefId = (appState.preferredElementId ? Number(appState.preferredElementId) : null) || getCurrentUserId();
+      if (!prefId) return baseList;
+      const idx = baseList.findIndex((el) => Number(el.id) === Number(prefId));
+      if (idx <= 0) return baseList;
+      const copy = [...baseList];
+      const [prefEl] = copy.splice(idx, 1);
+      return [prefEl, ...copy];
+    }
+
+    function buildElementsListJsPDF() {
       if (!window.jspdf || !window.jspdf.jsPDF) {
         showToast('Biblioteca PDF a carregar. Tente novamente dentro de instantes.');
-        return;
+        return null;
       }
-      const list = getFilteredSortedElements();
+      const list = getOrderedElementsForManagementAndPdf();
       if (list.length === 0) {
         showToast('Não existem elementos na listagem para exportar.');
-        return;
+        return null;
       }
 
       const { jsPDF } = window.jspdf;
@@ -4126,8 +5342,104 @@
       });
 
       const fileName = `listagem_elementos_${formatDateISO(new Date())}.pdf`;
-      doc.save(fileName);
-      showToast(`PDF criado: ${fileName}`);
+      return { doc, fileName };
+    }
+
+    function renderElementsPdfHTMLPreview(list, sortLabel, datePT) {
+      const escapeHtml = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const rowsHtml = list.map((el, idx) => `
+        <tr style="border-bottom:1px solid #d1d5db;">
+          <td style="padding:6px 8px;font-size:11px;">${idx + 1}</td>
+          <td style="padding:6px 8px;font-size:11px;font-weight:700;">${escapeHtml(el.scaleNum || '—')}</td>
+          <td style="padding:6px 8px;font-size:11px;">${escapeHtml(el.name || '')}</td>
+          <td style="padding:6px 8px;font-size:11px;">${escapeHtml(el.scaleName || '—')}</td>
+          <td style="padding:6px 8px;font-size:11px;">${escapeHtml(el.category || '—')}</td>
+          <td style="padding:6px 8px;font-size:11px;">${escapeHtml(el.srh || '—')}</td>
+        </tr>
+      `).join('');
+
+      return `
+        <div style="padding:24px 28px;font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;">
+          <div style="font-size:18px;font-weight:700;margin-bottom:4px;">Listagem de Elementos — Turnos EP</div>
+          <div style="font-size:11px;color:#334155;margin-bottom:16px;">
+            Ordenação: <strong>${escapeHtml(sortLabel)}</strong> &nbsp;|&nbsp; Data: <strong>${escapeHtml(datePT)}</strong> &nbsp;|&nbsp; Total: <strong>${list.length}</strong>
+          </div>
+          <table style="width:100%;border-collapse:collapse;text-align:left;">
+            <thead>
+              <tr style="border-bottom:2px solid #000;background:#f8fafc;">
+                <th style="padding:6px 8px;font-size:11px;font-weight:700;width:36px;">#</th>
+                <th style="padding:6px 8px;font-size:11px;font-weight:700;width:85px;">Nr. Escala</th>
+                <th style="padding:6px 8px;font-size:11px;font-weight:700;">Nome</th>
+                <th style="padding:6px 8px;font-size:11px;font-weight:700;width:120px;">Nome Escala</th>
+                <th style="padding:6px 8px;font-size:11px;font-weight:700;width:130px;">Categoria</th>
+                <th style="padding:6px 8px;font-size:11px;font-weight:700;width:85px;">SRH</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function openElementsPdfPreviewModal() {
+      const list = getOrderedElementsForManagementAndPdf();
+      if (list.length === 0) {
+        showToast('Não existem elementos na listagem para exportar.');
+        return;
+      }
+      const sortMode = document.getElementById('elementsSortSelect')?.value || appState.elementsSortMode || 'scaleNum';
+      const sortLabelMap = {
+        scaleNum: 'Nr. Escala (Ordem Numérica)',
+        alpha: 'Ordem Alfabética (Nome)',
+        category: 'Categoria (Hierarquia + Nr. Escala)'
+      };
+      const sortLabel = sortLabelMap[sortMode] || sortMode;
+      const datePT = formatDatePT(formatDateISO(new Date()));
+
+      document.getElementById('elementsPdfModalSubtitle').textContent = `${sortLabel} • ${list.length} elemento(s)`;
+      document.getElementById('elementsPdfSheetPreview').innerHTML = renderElementsPdfHTMLPreview(list, sortLabel, datePT);
+      document.getElementById('elementsPdfModal').classList.remove('hidden');
+    }
+
+    function closeElementsPdfPreviewModal() {
+      document.getElementById('elementsPdfModal').classList.add('hidden');
+    }
+
+    function downloadElementsListPdf() {
+      const result = buildElementsListJsPDF();
+      if (!result) return;
+      result.doc.save(result.fileName);
+      showToast(`PDF transferido: ${result.fileName}`);
+    }
+
+    async function shareElementsListPdf() {
+      const result = buildElementsListJsPDF();
+      if (!result) return;
+
+      const pdfBlob = result.doc.output('blob');
+      const pdfFile = new File([pdfBlob], result.fileName, { type: 'application/pdf' });
+
+      if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+        try {
+          await navigator.share({
+            title: 'Listagem de Elementos — Turnos EP',
+            text: `Listagem de Elementos (${result.fileName})`,
+            files: [pdfFile]
+          });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      result.doc.save(result.fileName);
+      showToast('PDF transferido! Utilize o menu de partilha do dispositivo (Gmail, WhatsApp, Files) para enviar o ficheiro guardado.');
+    }
+
+    function exportElementsListToPDF() {
+      openElementsPdfPreviewModal();
     }
 
     function openElementsModal() {
@@ -4275,7 +5587,8 @@
 
       const admin = isAdmin();
       const uid = getCurrentUserId();
-      const sortedElements = getFilteredSortedElements();
+      const prefId = (appState.preferredElementId ? Number(appState.preferredElementId) : null) || uid;
+      const sortedElements = getOrderedElementsForManagementAndPdf();
 
       countLbl.textContent = sortedElements.length;
 
@@ -4289,8 +5602,11 @@
         return;
       }
 
+      const escapeHtml = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
       list.innerHTML = sortedElements.map((el, idx) => {
         const isEditing = admin && String(document.getElementById('editElementId')?.value || '') === String(el.id);
+        const isPrefLevel2 = !admin && prefId && Number(el.id) === Number(prefId);
         const canCreateGuest = admin || Number(el.id) === uid;
         const elementGuests = canCreateGuest
           ? (appState.guests || []).filter((g) => Number(g.hostElementId) === Number(el.id))
@@ -4300,24 +5616,31 @@
           <div class="mt-2 pt-2 border-t border-slate-700/70 space-y-1">
             <div class="text-[10px] font-bold uppercase tracking-wider text-purple-300">Convidados (${elementGuests.length}):</div>
             ${elementGuests.map((g) => `
-              <div class="flex items-center justify-between gap-2 bg-slate-900/80 border border-slate-700/70 rounded-lg px-2 py-1 text-[11px]">
-                <div class="truncate text-slate-200">
-                  <strong class="text-white">${g.name}</strong> • <span class="text-sky-300">${g.email}</span>
+              <div class="flex items-center justify-between gap-2 bg-slate-900/80 border border-slate-700/70 rounded-lg px-2 py-1.5 text-[11px]">
+                <div class="min-w-0 flex-1">
+                  <div class="truncate text-slate-200">
+                    <strong class="text-white">${escapeHtml(g.name)}</strong> • <span class="text-sky-300">${escapeHtml(g.email)}</span>
+                  </div>
+                  ${g.notes ? `<div class="text-[10px] text-amber-200/90 mt-0.5 break-words">📝 ${escapeHtml(g.notes)}</div>` : ''}
                 </div>
-                <button type="button" data-guest-id="${g.id}" class="btn-del-host-guest px-2 py-0.5 rounded bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold text-[10px] shrink-0">✕</button>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-guest-id="${g.id}" data-host-id="${el.id}" class="btn-edit-host-guest px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-white font-bold text-[10px]">Editar</button>
+                  <button type="button" data-guest-id="${g.id}" class="btn-del-host-guest px-2 py-0.5 rounded bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold text-[10px]">✕</button>
+                </div>
               </div>
             `).join('')}
           </div>
         ` : '';
 
         return `
-          <div class="bg-slate-800/80 border ${isEditing ? 'border-emerald-400' : 'border-slate-700'} rounded-xl p-3">
+          <div class="bg-slate-800/80 border ${isEditing ? 'border-emerald-400' : (isPrefLevel2 ? 'border-amber-400/70' : 'border-slate-700')} rounded-xl p-3">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2.5 min-w-0">
                 <div class="min-w-0">
                   <div class="font-bold text-white text-xs sm:text-sm truncate flex items-center gap-1.5">
                     ${!admin ? `<span class="text-slate-400 font-semibold">${idx + 1}.</span>` : ''}
                     <span class="truncate">${el.name}</span>
+                    ${isPrefLevel2 ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/40 shrink-0">Preferencial</span>' : ''}
                   </div>
                   <div class="text-[11px] text-slate-300 mt-0.5">
                     Categoria: <span class="text-slate-100 font-medium">${el.category || '—'}</span> •
@@ -4354,6 +5677,12 @@
       list.querySelectorAll('.btn-add-guest-for-el').forEach((btn) => {
         btn.addEventListener('click', () => {
           openGuestFormModal(Number(btn.dataset.hostId), null);
+        });
+      });
+
+      list.querySelectorAll('.btn-edit-host-guest').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openGuestFormModal(Number(btn.dataset.hostId), Number(btn.dataset.guestId));
         });
       });
 
@@ -4426,6 +5755,9 @@
       document.getElementById('guestHostElementId').value = resolvedHostId ? String(resolvedHostId) : '';
       document.getElementById('guestInputName').value = editGuest ? (editGuest.name || '') : '';
       document.getElementById('guestInputEmail').value = editGuest ? (editGuest.email || '') : '';
+      if (document.getElementById('guestInputNotes')) {
+        document.getElementById('guestInputNotes').value = editGuest ? (editGuest.notes || '') : '';
+      }
 
       const hostEl = resolvedHostId ? getElementById(resolvedHostId) : null;
       document.getElementById('guestFormModalTitle').textContent = editGuest
@@ -4466,6 +5798,7 @@
       const hostIdRaw = document.getElementById('guestHostElementId').value;
       const name = document.getElementById('guestInputName').value.trim();
       const email = document.getElementById('guestInputEmail').value.trim().toLowerCase();
+      const notes = (document.getElementById('guestInputNotes')?.value || '').trim();
 
       if (!name || !email) {
         showToast('Preencha o Nome do Convidado e o Email.');
@@ -4497,6 +5830,7 @@
         if (g) {
           g.name = name;
           g.email = email;
+          g.notes = notes;
           if (admin) {
             g.password = password;
             g.preferredElementId = preferredElementId;
@@ -4508,6 +5842,7 @@
           id: appState.nextGuestId++,
           name,
           email,
+          notes,
           password,
           level: 3,
           hostElementId: hostElementId || null,
@@ -4551,6 +5886,7 @@
         return;
       }
 
+      const escapeHtml = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       list.innerHTML = guests.map((g) => {
         const hostEl = g.hostElementId ? getElementById(g.hostElementId) : null;
         const prefEl = g.preferredElementId ? getElementById(g.preferredElementId) : null;
@@ -4561,12 +5897,13 @@
         return `
           <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-3 flex items-center justify-between gap-2">
             <div class="min-w-0 space-y-1">
-              <div class="font-bold text-white text-xs sm:text-sm truncate">${g.name}</div>
+              <div class="font-bold text-white text-xs sm:text-sm truncate">${escapeHtml(g.name)}</div>
               <div class="text-[11px] text-slate-300 flex flex-wrap items-center gap-1.5">
-                <span>Email: <strong class="text-sky-300">${g.email}</strong></span> •
+                <span>Email: <strong class="text-sky-300">${escapeHtml(g.email)}</strong></span> •
                 <span>Anfitrião: <strong class="text-slate-100">${hostEl ? formatElementShortLabel(hostEl) : 'Administrador'}</strong></span> •
                 <span>${g.password ? '🔑 Pass definida' : '🔓 1.ª entrada'}</span>
               </div>
+              ${g.notes ? `<div class="text-[11px] text-amber-200/90 break-words">📝 ${escapeHtml(g.notes)}</div>` : ''}
               <div class="text-[10px]">${accessBadge}</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -4812,7 +6149,8 @@
       const startVal = document.getElementById('scheduleStartDate').value;
       const endVal = document.getElementById('scheduleEndDate').value;
       const cycleVal = document.getElementById('scheduleStartCycleSelect').value;
-      const isReady = Boolean(elVal && startVal && endVal && cycleVal !== '' && endVal >= startVal);
+      const endValid = !endVal || endVal >= startVal;
+      const isReady = Boolean(elVal && startVal && cycleVal !== '' && endValid);
       const applyBtn = document.getElementById('btnApplyElementSchedule');
       if (applyBtn) applyBtn.disabled = !isReady;
     }
@@ -4914,7 +6252,7 @@
         sel.value = String(sch.elementId);
       }
       document.getElementById('scheduleStartDate').value = sch.startDate;
-      document.getElementById('scheduleEndDate').value = sch.endDate;
+      document.getElementById('scheduleEndDate').value = sch.autoRolling ? '' : sch.endDate;
 
       const cycleSel = document.getElementById('scheduleStartCycleSelect');
       const cycleVal = String(sch.startCycleIndex);
@@ -5026,7 +6364,7 @@
                 <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${isBeingEdited ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'}">${isBeingEdited ? 'Em edição' : 'Editar'}</span>
               </div>
               <div class="text-[11px] text-slate-300">
-                ${formatDatePT(sch.startDate)} → ${formatDatePT(sch.endDate)} • ${isAbs ? 'Período:' : 'Início:'} <span class="${badgeColorClass} font-semibold">${startLabel}</span>
+                ${formatDatePT(sch.startDate)} → ${sch.autoRolling ? `Contínuo 3 anos (até ${formatDatePT(sch.endDate)})` : formatDatePT(sch.endDate)} • ${isAbs ? 'Período:' : 'Início:'} <span class="${badgeColorClass} font-semibold">${startLabel}</span>
               </div>
             </div>
             ${(isAdmin() || Number(sch.elementId) === getCurrentUserId()) ? `<button type="button" data-id="${sch.id}" class="btn-del-schedule px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold shrink-0">✕</button>` : ''}
@@ -5078,10 +6416,11 @@
       });
     }
 
-    function finalizeScheduleInsert(elementId, startDate, endDate, startCycleIndex, mergeAdjacent = false, wasEditing = false) {
+    function finalizeScheduleInsert(elementId, startDate, endDate, startCycleIndex, mergeAdjacent = false, wasEditing = false, autoRolling = false) {
       let finalStart = startDate;
       let finalEnd = endDate;
       let finalCycleIdx = startCycleIndex;
+      let finalAutoRolling = Boolean(autoRolling);
 
       if (mergeAdjacent) {
         let changed = true;
@@ -5104,6 +6443,7 @@
               }
               if (sch.endDate > finalEnd) {
                 finalEnd = sch.endDate;
+                if (sch.autoRolling) finalAutoRolling = true;
               }
               if (typeof window.recordDeletedEntity === 'function') {
                 window.recordDeletedEntity('schedule', sch.id);
@@ -5121,9 +6461,11 @@
         elementId,
         startDate: finalStart,
         endDate: finalEnd,
-        startCycleIndex: finalCycleIdx
+        startCycleIndex: finalCycleIdx,
+        autoRolling: finalAutoRolling
       });
 
+      advanceRollingSchedulesToToday(false);
       appState.selectedElement = elementId;
       saveState();
       resetScheduleForm();
@@ -5132,6 +6474,8 @@
       renderActiveView();
       if (mergeAdjacent) {
         showToast('Escala aplicada e fundida num único registo!');
+      } else if (finalAutoRolling) {
+        showToast(wasEditing ? 'Escala contínua (3 anos) atualizada!' : 'Escala aplicada até 3 anos à frente (avanço automático diário)!');
       } else {
         showToast(wasEditing ? 'Escala atualizada com sucesso!' : 'Escala aplicada com sucesso!');
       }
@@ -5142,20 +6486,24 @@
       const isEditing = Boolean(editScheduleId);
       const elementId = Number(document.getElementById('scheduleElementSelect').value);
       const startDate = document.getElementById('scheduleStartDate').value;
-      const endDate = document.getElementById('scheduleEndDate').value;
+      const rawEndDate = document.getElementById('scheduleEndDate').value;
+      const autoRollingEnd = !rawEndDate;
+      const todayISO = formatDateISO(new Date());
+      const rollingBaseISO = startDate > todayISO ? startDate : todayISO;
+      const endDate = rawEndDate || getThreeYearsAheadISO(rollingBaseISO);
       const rawCycleVal = document.getElementById('scheduleStartCycleSelect').value;
       const startCycleIndex = isAbsenceScheduleCode(rawCycleVal) ? String(rawCycleVal).toUpperCase() : Number(rawCycleVal);
 
-      if (!elementId || !startDate || !endDate || rawCycleVal === '') {
-        showToast('Preencha o Elemento, Data Inicial, Data Final e Turno na Data Inicial.');
+      if (!elementId || !startDate || rawCycleVal === '') {
+        showToast('Preencha o Elemento, Data Inicial e Turno na Data Inicial.');
         return;
       }
       if (!isAdmin() && Number(elementId) !== getCurrentUserId()) {
         showToast('Só pode introduzir ou alterar a sua própria escala.');
         return;
       }
-      if (endDate < startDate) {
-        showToast('A Data Final deve ser igual ou posterior à Data Inicial.');
+      if (rawEndDate && rawEndDate < startDate) {
+        showToast('A Data Final deve ser igual ou posterior à Data Inicial (ou ficar vazia para 3 anos).');
         return;
       }
 
@@ -5221,12 +6569,12 @@
                       {
                         label: 'Não, Manter Separados',
                         className: 'flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs',
-                        onClick: () => finalizeScheduleInsert(elementId, startDate, endDate, startCycleIndex, false, isEditing)
+                        onClick: () => finalizeScheduleInsert(elementId, startDate, endDate, startCycleIndex, false, isEditing, autoRollingEnd)
                       },
                       {
                         label: 'Sim, Fundir Num Registo',
                         className: 'flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs',
-                        onClick: () => finalizeScheduleInsert(elementId, startDate, endDate, startCycleIndex, true, isEditing)
+                        onClick: () => finalizeScheduleInsert(elementId, startDate, endDate, startCycleIndex, true, isEditing, autoRollingEnd)
                       }
                     ]
                   });
@@ -5246,7 +6594,7 @@
         }
         appState.schedules = appState.schedules.filter((s) => Number(s.id) !== Number(editScheduleId));
       }
-      finalizeScheduleInsert(elementId, startDate, endDate, startCycleIndex, false, isEditing);
+      finalizeScheduleInsert(elementId, startDate, endDate, startCycleIndex, false, isEditing, autoRollingEnd);
     }
 
     /* ==================== MENU 3: TROCAS (ORDEM DECRESCENTE & PRIMEIRO/ÚLTIMO NOME) ==================== */
@@ -5370,25 +6718,95 @@
       updateSwapButtonsDisabledState();
     }
 
+    let menuNormalSelectedTargets = new Set();
+
+    function refreshMenuNormalBroadcastChecklist() {
+      const dataTroca = document.getElementById('swapStartDate').value;
+      const el1Id = Number(document.getElementById('normalEl1').value);
+      const shift1Code = document.getElementById('normalShiftCode1').value;
+      const searchInp = document.getElementById('normalTargetSearchInput');
+      const checklistEl = document.getElementById('normalTargetChecklist');
+      const selectAllBtn = document.getElementById('btnNormalSelectAllTargets');
+      if (!checklistEl) return;
+
+      if (!dataTroca || !el1Id || !shift1Code) {
+        checklistEl.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-2">Selecione a Data da Troca, Elemento 1 e Turno.</p>`;
+        updateSwapButtonsDisabledState();
+        return;
+      }
+
+      const eligible = getEligibleNormalSwapCoveringElements(el1Id, shift1Code, dataTroca, '');
+      eligible.forEach((el) => { el._previewDateISO = dataTroca; });
+      const validIds = new Set(eligible.map((e) => Number(e.id)));
+      menuNormalSelectedTargets = new Set(Array.from(menuNormalSelectedTargets).filter((id) => validIds.has(id)));
+
+      checklistEl.innerHTML = renderEligibleTargetChecklistHTML(eligible, menuNormalSelectedTargets, searchInp ? searchInp.value : '');
+
+      if (selectAllBtn) {
+        const allSelected = eligible.length > 0 && eligible.every((e) => menuNormalSelectedTargets.has(Number(e.id)));
+        selectAllBtn.textContent = allSelected ? '✕ Desmarcar Todos' : `✓ Selecionar Todos (${eligible.length})`;
+      }
+
+      checklistEl.querySelectorAll('.target-el-checkbox').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          const idNum = Number(chk.value);
+          if (chk.checked) menuNormalSelectedTargets.add(idNum);
+          else menuNormalSelectedTargets.delete(idNum);
+          refreshMenuNormalBroadcastChecklist();
+          updateSwapButtonsDisabledState();
+        });
+      });
+
+      updateSwapButtonsDisabledState();
+    }
+
     function updateSwapButtonsDisabledState() {
       const dataTroca = document.getElementById('swapStartDate').value;
       const dataDestroca = document.getElementById('swapEndDate').value;
 
       if (activeSwapCategory === 'normal') {
-        const el1 = document.getElementById('normalEl1').value;
+        const el1 = Number(document.getElementById('normalEl1').value);
         const shift1 = document.getElementById('normalShiftCode1').value;
-        const el2 = document.getElementById('normalEl2').value;
-        const shift2 = document.getElementById('normalShiftCode2').value;
-        const isReady = Boolean(
-          dataTroca &&
-          dataDestroca &&
-          el1 &&
-          shift1 &&
-          el2 &&
-          shift2 &&
-          el1 !== el2
-        );
-        document.getElementById('btnApplyNormalSwap').disabled = !isReady;
+        const warnBox = document.getElementById('normalPendingWarningBox');
+        const withDestrocaWrap = document.getElementById('normalWithDestrocaFields');
+        const broadcastWrap = document.getElementById('normalNoDestrocaBroadcastFields');
+        const applyBtn = document.getElementById('btnApplyNormalSwap');
+
+        const isPendingBlocked = Boolean(dataTroca && el1 && hasPendingSwapRequestOnDate(el1, dataTroca));
+        if (warnBox) warnBox.classList.toggle('hidden', !isPendingBlocked);
+
+        if (isPendingBlocked) {
+          if (withDestrocaWrap) withDestrocaWrap.classList.add('hidden');
+          if (broadcastWrap) broadcastWrap.classList.add('hidden');
+          applyBtn.disabled = true;
+          return;
+        }
+
+        if (!dataDestroca) {
+          if (withDestrocaWrap) withDestrocaWrap.classList.add('hidden');
+          if (broadcastWrap) broadcastWrap.classList.remove('hidden');
+          const count = menuNormalSelectedTargets.size;
+          applyBtn.textContent = count > 0
+            ? `Enviar Notificação de Troca (${count} selecionado${count > 1 ? 's' : ''})`
+            : 'Selecione pelo menos 1 Elemento';
+          applyBtn.disabled = !(dataTroca && el1 && shift1 && count > 0);
+        } else {
+          if (withDestrocaWrap) withDestrocaWrap.classList.remove('hidden');
+          if (broadcastWrap) broadcastWrap.classList.add('hidden');
+          applyBtn.textContent = 'Aplicar Troca Normal no Calendário';
+          const el2 = document.getElementById('normalEl2').value;
+          const shift2 = document.getElementById('normalShiftCode2').value;
+          const isReady = Boolean(
+            dataTroca &&
+            dataDestroca &&
+            el1 &&
+            shift1 &&
+            el2 &&
+            shift2 &&
+            String(el1) !== String(el2)
+          );
+          applyBtn.disabled = !isReady;
+        }
       } else {
         const elA = document.getElementById('swapElA').value;
         const elB = document.getElementById('swapElB').value;
@@ -5408,9 +6826,215 @@
       }
     }
 
+    let menuTrocaCalYear = new Date().getFullYear();
+    let menuTrocaCalMonth = new Date().getMonth();
+    let menuDestrocaCalYear = new Date().getFullYear();
+    let menuDestrocaCalMonth = new Date().getMonth();
+
+    function getMenuNormalTargetRequesterId() {
+      const selVal = Number(document.getElementById('normalEl1')?.value || 0);
+      if (selVal > 0) return selVal;
+      if (!isAdmin() && getCurrentUserId()) return getCurrentUserId();
+      return Number(appState.preferredElementId || appState.selectedElement || 0);
+    }
+
+    function canElementRequestNormalSwapOnDate(elementId, dateISO) {
+      const elId = Number(elementId);
+      if (!elId || !dateISO) return false;
+      if (!isDayEligibleForQuickNormalSwap(elId, dateISO)) return false;
+      if (hasPendingSwapRequestOnDate(elId, dateISO)) return false;
+      return true;
+    }
+
+    function renderMenuTrocaMiniCal() {
+      const container = document.getElementById('menuSwapStartMiniCalContainer');
+      if (!container || container.classList.contains('hidden')) return;
+
+      const reqId = getMenuNormalTargetRequesterId();
+      const reqEl = reqId ? getElementById(reqId) : null;
+      const selectedDateISO = document.getElementById('swapStartDate')?.value || '';
+
+      const firstDay = new Date(menuTrocaCalYear, menuTrocaCalMonth, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(menuTrocaCalYear, menuTrocaCalMonth + 1, 0).getDate();
+
+      let cellsHtml = '';
+      for (let i = 0; i < startOffset; i++) {
+        cellsHtml += `<div class="h-7"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateISO = `${menuTrocaCalYear}-${String(menuTrocaCalMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const canTroca = reqId ? canElementRequestNormalSwapOnDate(reqId, dateISO) : false;
+        const isSelected = selectedDateISO && selectedDateISO === dateISO;
+
+        let cls = 'h-7 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-none transition ';
+        if (isSelected) {
+          cls += 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer';
+        } else if (canTroca) {
+          cls += 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer shadow-xs';
+        } else {
+          cls += 'bg-slate-900/50 text-slate-500 cursor-not-allowed';
+        }
+
+        const shifts = canTroca ? getWorkShiftsForElementOnDate(reqId, dateISO) : [];
+        const shiftTag = shifts.length > 0 ? getShiftConfig(shifts[0].code).code : '';
+
+        cellsHtml += `
+          <button type="button" data-date="${dateISO}" data-can-troca="${canTroca ? '1' : '0'}" class="menu-troca-cal-day ${cls}">
+            <span>${d}</span>
+            ${shiftTag ? `<span class="text-[8px] font-black opacity-85">${shiftTag}</span>` : ''}
+          </button>
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="bg-slate-950/90 border border-emerald-500/40 rounded-xl p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <button type="button" id="btnMenuTrocaCalPrev" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
+            <span class="text-[11px] font-extrabold text-white">
+              Data da Troca • ${MONTH_NAMES[menuTrocaCalMonth]} ${menuTrocaCalYear}
+              ${reqEl ? ` <span class="text-emerald-300 font-semibold">(${getFirstAndLastName(reqEl.name)})</span>` : ''}
+            </span>
+            <button type="button" id="btnMenuTrocaCalNext" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400">
+            <div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div><div>Dom</div>
+          </div>
+          <div class="grid grid-cols-7 gap-1">
+            ${cellsHtml}
+          </div>
+          <div class="flex items-center justify-between text-[9px] text-slate-400 pt-0.5">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Dias disponíveis p/ pedir troca</span>
+            <span>${selectedDateISO ? `Troca: ${formatDatePT(selectedDateISO)}` : 'Toque num dia verde'}</span>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('btnMenuTrocaCalPrev')?.addEventListener('click', () => {
+        const prevD = new Date(menuTrocaCalYear, menuTrocaCalMonth - 1, 1);
+        menuTrocaCalYear = prevD.getFullYear();
+        menuTrocaCalMonth = prevD.getMonth();
+        renderMenuTrocaMiniCal();
+      });
+
+      document.getElementById('btnMenuTrocaCalNext')?.addEventListener('click', () => {
+        const nextD = new Date(menuTrocaCalYear, menuTrocaCalMonth + 1, 1);
+        menuTrocaCalYear = nextD.getFullYear();
+        menuTrocaCalMonth = nextD.getMonth();
+        renderMenuTrocaMiniCal();
+      });
+
+      container.querySelectorAll('.menu-troca-cal-day').forEach((dayBtn) => {
+        if (dayBtn.dataset.canTroca !== '1') return;
+        dayBtn.addEventListener('click', () => {
+          const pickedISO = dayBtn.dataset.date;
+          const startInp = document.getElementById('swapStartDate');
+          if (startInp) {
+            startInp.value = pickedISO;
+            startInp.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          if (reqId) {
+            const el1Sel = document.getElementById('normalEl1');
+            if (el1Sel && Array.from(el1Sel.options).some((o) => Number(o.value) === reqId) && Number(el1Sel.value) !== reqId) {
+              el1Sel.value = String(reqId);
+              el1Sel.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          }
+          renderMenuTrocaMiniCal();
+        });
+      });
+    }
+
+    function renderMenuDestrocaMiniCal() {
+      const container = document.getElementById('menuSwapEndMiniCalContainer');
+      if (!container || container.classList.contains('hidden')) return;
+
+      const dataTroca = document.getElementById('swapStartDate')?.value || '';
+      const reqId = getMenuNormalTargetRequesterId();
+      const covId = Number(document.getElementById('normalEl2')?.value || 0);
+      const selectedDateISO = document.getElementById('swapEndDate')?.value || '';
+
+      const firstDay = new Date(menuDestrocaCalYear, menuDestrocaCalMonth, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(menuDestrocaCalYear, menuDestrocaCalMonth + 1, 0).getDate();
+
+      let cellsHtml = '';
+      for (let i = 0; i < startOffset; i++) {
+        cellsHtml += `<div class="h-7"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateISO = `${menuDestrocaCalYear}-${String(menuDestrocaCalMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const canPay = reqId ? canRequesterPayBackSwapOnDate(reqId, covId, dataTroca, dateISO) : false;
+        const isSelected = selectedDateISO && selectedDateISO === dateISO;
+
+        let cls = 'h-7 w-full rounded-md text-[10px] font-semibold flex items-center justify-center transition ';
+        if (isSelected) {
+          cls += 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer';
+        } else if (canPay) {
+          cls += 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer shadow-xs';
+        } else {
+          cls += 'bg-slate-900/50 text-slate-500 cursor-not-allowed';
+        }
+
+        cellsHtml += `<button type="button" data-date="${dateISO}" data-can-pay="${canPay ? '1' : '0'}" class="menu-destroca-cal-day ${cls}">${d}</button>`;
+      }
+
+      container.innerHTML = `
+        <div class="bg-slate-950/90 border border-sky-500/40 rounded-xl p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <button type="button" id="btnMenuDestrocaCalPrev" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
+            <span class="text-[11px] font-extrabold text-white">Data da Destroca • ${MONTH_NAMES[menuDestrocaCalMonth]} ${menuDestrocaCalYear}</span>
+            <button type="button" id="btnMenuDestrocaCalNext" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400">
+            <div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div><div>Dom</div>
+          </div>
+          <div class="grid grid-cols-7 gap-1">
+            ${cellsHtml}
+          </div>
+          <div class="flex items-center justify-between text-[9px] text-slate-400 pt-0.5">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Dias possíveis p/ pagar troca</span>
+            <span>${selectedDateISO ? `Destroca: ${formatDatePT(selectedDateISO)}` : 'Toque num dia verde'}</span>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('btnMenuDestrocaCalPrev')?.addEventListener('click', () => {
+        const prevD = new Date(menuDestrocaCalYear, menuDestrocaCalMonth - 1, 1);
+        menuDestrocaCalYear = prevD.getFullYear();
+        menuDestrocaCalMonth = prevD.getMonth();
+        renderMenuDestrocaMiniCal();
+      });
+
+      document.getElementById('btnMenuDestrocaCalNext')?.addEventListener('click', () => {
+        const nextD = new Date(menuDestrocaCalYear, menuDestrocaCalMonth + 1, 1);
+        menuDestrocaCalYear = nextD.getFullYear();
+        menuDestrocaCalMonth = nextD.getMonth();
+        renderMenuDestrocaMiniCal();
+      });
+
+      container.querySelectorAll('.menu-destroca-cal-day').forEach((dayBtn) => {
+        if (dayBtn.dataset.canPay !== '1') return;
+        dayBtn.addEventListener('click', () => {
+          const pickedISO = dayBtn.dataset.date;
+          const endInp = document.getElementById('swapEndDate');
+          if (endInp) {
+            endInp.value = pickedISO;
+            endInp.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          renderMenuDestrocaMiniCal();
+        });
+      });
+    }
+
     function clearAllSwapFormFields() {
       document.getElementById('swapStartDate').value = '';
       document.getElementById('swapEndDate').value = '';
+      menuNormalSelectedTargets = new Set();
+      const sInp = document.getElementById('normalTargetSearchInput');
+      if (sInp) sInp.value = '';
 
       document.getElementById('normalEl1').innerHTML = `<option value="">-- Selecione a Data da Troca --</option>`;
       document.getElementById('normalShiftCode1').innerHTML = `<option value="">-- Selecione o Turno --</option>`;
@@ -5444,32 +7068,83 @@
         updateSwapButtonsDisabledState();
         return;
       }
-      const placeholder = `<option value="">-- Selecione o Turno --</option>`;
+      const placeholder = shifts.length > 1 ? `<option value="">-- Selecione o Turno --</option>` : '';
       shift1Sel.innerHTML = placeholder + shifts.map((it) => {
         const cfg = getShiftConfig(it.code);
         return `<option value="${it.code}">${cfg.code}${cfg.hours ? ` — ${cfg.hours}` : ''}</option>`;
       }).join('');
       if (preferredCode && shifts.some((s) => s.code === preferredCode)) {
         shift1Sel.value = preferredCode;
+      } else if (shifts.length === 1) {
+        shift1Sel.value = shifts[0].code;
       } else {
         shift1Sel.value = '';
       }
       updateSwapButtonsDisabledState();
     }
 
+    function refreshNormalEl2Dropdown(preferredEl2 = '', preferredShift2 = '') {
+      const dataTroca = document.getElementById('swapStartDate').value;
+      const dataDestroca = document.getElementById('swapEndDate').value;
+      const el1Id = Number(document.getElementById('normalEl1').value);
+      const shift1Code = document.getElementById('normalShiftCode1').value;
+      const el2Sel = document.getElementById('normalEl2');
+      const shift2Sel = document.getElementById('normalShiftCode2');
+
+      if (!dataDestroca) {
+        refreshMenuNormalBroadcastChecklist();
+        return;
+      }
+
+      if (!dataTroca) {
+        el2Sel.innerHTML = `<option value="">-- Selecione a Data da Troca --</option>`;
+        shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
+        updateSwapButtonsDisabledState();
+        return;
+      }
+
+      if (!el1Id || !shift1Code) {
+        el2Sel.innerHTML = `<option value="">-- Selecione primeiro o Elemento 1 e o Turno --</option>`;
+        shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
+        updateSwapButtonsDisabledState();
+        return;
+      }
+
+      const eligibleEl2 = getEligibleNormalSwapCoveringElements(el1Id, shift1Code, dataTroca, dataDestroca);
+      if (eligibleEl2.length === 0) {
+        el2Sel.innerHTML = `<option value="">Sem elementos elegíveis pelos critérios</option>`;
+        el2Sel.value = '';
+        shift2Sel.innerHTML = `<option value="">-- Sem turnos compatíveis --</option>`;
+        updateSwapButtonsDisabledState();
+        return;
+      }
+
+      el2Sel.innerHTML = `<option value="">-- Selecione o Elemento 2 (${eligibleEl2.length}) --</option>` + eligibleEl2.map((el) => {
+        const st = getElementDayStatusForNormalSwap(el.id, dataTroca);
+        const statusTag = st.isFolga
+          ? 'Folga'
+          : st.workShifts.map((w) => getShiftConfig(w.code).code).join('+');
+        return `<option value="${el.id}">${formatElementShortLabel(el)} (${statusTag})</option>`;
+      }).join('');
+
+      el2Sel.value = eligibleEl2.some((el) => String(el.id) === preferredEl2) ? preferredEl2 : '';
+      updateNormalEl2ShiftsDropdown(preferredShift2);
+    }
+
     function updateNormalEl2ShiftsDropdown(preferredCode = '') {
       const dataTroca = document.getElementById('swapStartDate').value;
       const dataDestroca = document.getElementById('swapEndDate').value;
+      const el1Id = Number(document.getElementById('normalEl1').value);
       const el2Id = Number(document.getElementById('normalEl2').value);
       const shift2Sel = document.getElementById('normalShiftCode2');
-      if (!dataDestroca || !el2Id) {
+      if (!dataDestroca || !el2Id || !el1Id) {
         shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
         updateSwapButtonsDisabledState();
         return;
       }
 
       const isSameDay = dataTroca && dataDestroca === dataTroca;
-      const shiftsDestroca = getWorkShiftsForElementOnDate(el2Id, dataDestroca);
+      const shiftsDestroca = getEligibleDestrocaShiftsForSwap(el1Id, el2Id, dataTroca, dataDestroca);
 
       const options = shiftsDestroca.map((it) => {
         const cfg = getShiftConfig(it.code);
@@ -5481,19 +7156,21 @@
       });
 
       if (options.length === 0) {
-        shift2Sel.innerHTML = `<option value="">Sem turno na Data da Destroca</option>`;
+        shift2Sel.innerHTML = `<option value="">Sem turno compatível na Data da Destroca</option>`;
         updateSwapButtonsDisabledState();
         return;
       }
 
-      const placeholder = `<option value="">-- Selecione o Turno --</option>`;
+      const placeholder = options.length > 1 ? `<option value="">-- Selecione o Turno --</option>` : '';
       shift2Sel.innerHTML = placeholder + options.map((opt) =>
         `<option value="${opt.value}">${opt.label}</option>`
       ).join('');
 
       if (preferredCode) {
         const matchExact = options.find((o) => o.value === preferredCode || o.code === preferredCode);
-        shift2Sel.value = matchExact ? matchExact.value : '';
+        shift2Sel.value = matchExact ? matchExact.value : (options.length === 1 ? options[0].value : '');
+      } else if (options.length === 1) {
+        shift2Sel.value = options[0].value;
       } else {
         shift2Sel.value = '';
       }
@@ -5502,48 +7179,37 @@
 
     function refreshNormalSwapSelectors() {
       const dataTroca = document.getElementById('swapStartDate').value;
-      const dataDestroca = document.getElementById('swapEndDate').value;
       const el1Sel = document.getElementById('normalEl1');
       const shift1Sel = document.getElementById('normalShiftCode1');
       const el2Sel = document.getElementById('normalEl2');
-      const shift2Sel = document.getElementById('normalShiftCode2');
 
       const prevEl1 = el1Sel.value;
       const prevShift1 = shift1Sel.value;
       const prevEl2 = el2Sel.value;
-      const prevShift2 = shift2Sel.value;
+      const prevShift2 = document.getElementById('normalShiftCode2').value;
 
       if (!dataTroca) {
         el1Sel.innerHTML = `<option value="">-- Selecione a Data da Troca --</option>`;
         shift1Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
+        el2Sel.innerHTML = `<option value="">-- Selecione a Data da Troca --</option>`;
+        document.getElementById('normalShiftCode2').innerHTML = `<option value="">-- Selecione o Turno --</option>`;
       } else {
-        const eligibleEl1 = getAllOrderedElements().filter((el) => getWorkShiftsForElementOnDate(el.id, dataTroca).length > 0);
+        const eligibleEl1 = getAllOrderedElements().filter((el) =>
+          isDayEligibleForQuickNormalSwap(el.id, dataTroca) &&
+          !hasPendingSwapRequestOnDate(el.id, dataTroca)
+        );
         if (eligibleEl1.length === 0) {
-          el1Sel.innerHTML = `<option value="">Sem elementos com turno nesta data</option>`;
+          el1Sel.innerHTML = `<option value="">Sem elementos elegíveis (ou já têm pedido pendente)</option>`;
           shift1Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
+          el2Sel.innerHTML = `<option value="">-- Sem elementos elegíveis --</option>`;
+          document.getElementById('normalShiftCode2').innerHTML = `<option value="">-- Selecione o Turno --</option>`;
         } else {
           el1Sel.innerHTML = `<option value="">-- Selecione o Elemento 1 --</option>` + eligibleEl1.map((el) =>
             `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
           ).join('');
           el1Sel.value = eligibleEl1.some((el) => String(el.id) === prevEl1) ? prevEl1 : '';
           updateNormalEl1ShiftsDropdown(prevShift1);
-        }
-      }
-
-      if (!dataDestroca) {
-        el2Sel.innerHTML = `<option value="">-- Selecione a Data da Destroca --</option>`;
-        shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
-      } else {
-        const eligibleEl2 = getAllOrderedElements().filter((el) => getWorkShiftsForElementOnDate(el.id, dataDestroca).length > 0);
-        if (eligibleEl2.length === 0) {
-          el2Sel.innerHTML = `<option value="">Sem elementos com turno na Data da Destroca</option>`;
-          shift2Sel.innerHTML = `<option value="">-- Selecione o Turno --</option>`;
-        } else {
-          el2Sel.innerHTML = `<option value="">-- Selecione o Elemento 2 --</option>` + eligibleEl2.map((el) =>
-            `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
-          ).join('');
-          el2Sel.value = eligibleEl2.some((el) => String(el.id) === prevEl2) ? prevEl2 : '';
-          updateNormalEl2ShiftsDropdown(prevShift2);
+          refreshNormalEl2Dropdown(prevEl2, prevShift2);
         }
       }
 
@@ -5560,13 +7226,22 @@
 
       clearAllSwapFormFields();
 
+      const btnTrocaCal = document.getElementById('btnToggleMenuTrocaMiniCal');
+      const btnDestrocaCal = document.getElementById('btnToggleMenuDestrocaMiniCal');
+      const startCalBox = document.getElementById('menuSwapStartMiniCalContainer');
+      const endCalBox = document.getElementById('menuSwapEndMiniCalContainer');
+      if (startCalBox) startCalBox.classList.add('hidden');
+      if (endCalBox) endCalBox.classList.add('hidden');
+
       if (activeSwapCategory === 'normal') {
         btnNorm.className = 'p-3 rounded-2xl border-2 border-amber-400 bg-amber-500/15 text-left transition';
         btnNorm.querySelector('div').className = 'font-extrabold text-amber-300 text-sm';
         btnCert.className = 'p-3 rounded-2xl border border-slate-700 bg-slate-800/70 text-left transition';
         btnCert.querySelector('div').className = 'font-extrabold text-slate-200 text-sm';
         startLbl.textContent = 'Data da Troca';
-        endLbl.textContent = 'Data da Destroca';
+        endLbl.innerHTML = 'Data da Destroca <span class="text-slate-400 font-normal">(opcional)</span>';
+        if (btnTrocaCal) btnTrocaCal.classList.remove('hidden');
+        if (btnDestrocaCal) btnDestrocaCal.classList.remove('hidden');
         panelNorm.classList.remove('hidden');
         panelCert.classList.add('hidden');
         refreshNormalSwapSelectors();
@@ -5577,6 +7252,8 @@
         btnNorm.querySelector('div').className = 'font-extrabold text-slate-200 text-sm';
         startLbl.textContent = 'Data Inicial';
         endLbl.textContent = 'Data Fim';
+        if (btnTrocaCal) btnTrocaCal.classList.add('hidden');
+        if (btnDestrocaCal) btnDestrocaCal.classList.add('hidden');
         panelCert.classList.remove('hidden');
         panelNorm.classList.add('hidden');
         updateCertasSubTypeUI();
@@ -6458,7 +8135,14 @@
             : [rawC2, (r.startDate === r.endDate ? 'TROCA' : 'DESTROCA')];
           const s1Label = c1 && c1 !== 'AUTO' ? getShiftConfig(c1).code : 'Turno';
           const s2Label = c2Clean && c2Clean !== 'AUTO' ? getShiftConfig(c2Clean).code : 'Turno';
-          if (c2Src === 'TROCA' || r.startDate === r.endDate) {
+          if (!r.endDate) {
+            const targetCount = Array.isArray(r.targetIds) ? r.targetIds.length : 0;
+            const targetLabel = e2
+              ? getFirstAndLastName(e2.name)
+              : (targetCount > 1 ? `${targetCount} elementos notificados` : 'A aguardar aceitação');
+            title = `Troca Normal (${s1Label}) — Sem Destroca`;
+            desc = `${e1 ? getFirstAndLastName(e1.name) : 'El.1'} → ${targetLabel} • Troca: ${formatDatePT(r.startDate)}`;
+          } else if (c2Src === 'TROCA' || r.startDate === r.endDate) {
             title = `Troca 6/7 (${s1Label} + ${s2Label})`;
             desc = `${e1 ? getFirstAndLastName(e1.name) : 'El.1'} acumula ${s2Label} de ${e2 ? getFirstAndLastName(e2.name) : 'El.2'} • Data: ${formatDatePT(r.startDate)}`;
           } else {
@@ -6594,18 +8278,65 @@
       const startDate = document.getElementById('swapStartDate').value;
       const endDate = document.getElementById('swapEndDate').value;
       const el1 = Number(document.getElementById('normalEl1').value);
-      const el2 = Number(document.getElementById('normalEl2').value);
       const shiftCode1 = document.getElementById('normalShiftCode1').value;
-      const shiftCode2 = document.getElementById('normalShiftCode2').value;
 
-      if (!startDate || !endDate) {
-        showToast('Selecione a Data da Troca e a Data da Destroca.');
+      if (!startDate) {
+        showToast('Selecione a Data da Troca.');
         return;
       }
       if (!el1 || !shiftCode1) {
         showToast('Selecione o Elemento 1 e o respetivo turno na Data da Troca.');
         return;
       }
+      if (hasPendingSwapRequestOnDate(el1, startDate)) {
+        showToast('Este elemento já tem um pedido de troca pendente neste dia.');
+        return;
+      }
+      if (!isAdmin() && Number(el1) !== getCurrentUserId()) {
+        showToast('Só pode registar pedidos de troca em que esteja envolvido.');
+        return;
+      }
+
+      if (!endDate) {
+        const targetIds = Array.from(menuNormalSelectedTargets).filter((tid) =>
+          canElementCoverShiftOnDate(tid, shiftCode1, startDate)
+        );
+        if (targetIds.length === 0) {
+          showToast('Selecione pelo menos 1 elemento elegível para enviar notificação.');
+          return;
+        }
+        const approvals = { [el1]: true };
+        targetIds.forEach((tid) => { approvals[tid] = false; });
+
+        appState.swapRules.push({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          category: 'normal',
+          isBroadcast: true,
+          startDate,
+          endDate: '',
+          el1,
+          el2: targetIds.length === 1 ? targetIds[0] : null,
+          targetIds,
+          shiftCode1,
+          shiftCode2: '',
+          shiftCode: shiftCode1,
+          status: 'pending',
+          requestedBy: getCurrentUserId() || el1,
+          approvals
+        });
+
+        saveState();
+        updateNotificationsBadge(false);
+        renderActiveSwapsList();
+        renderActiveView();
+        clearAllSwapFormFields();
+        showToast(`Notificação de troca enviada para ${targetIds.length} elemento(s) elegível(eis)!`);
+        return;
+      }
+
+      const el2 = Number(document.getElementById('normalEl2').value);
+      const shiftCode2 = document.getElementById('normalShiftCode2').value;
+
       if (!el2 || !shiftCode2) {
         showToast('Selecione o Elemento 2 e o Turno a Trocar.');
         return;
@@ -6643,6 +8374,17 @@
 
       if (absenceConflicts.length > 0) {
         showSwapAbsenceConflictDialog(absenceConflicts);
+        return;
+      }
+
+      if (!canElementCoverShiftOnDate(el2, shiftCode1, startDate)) {
+        showToast('O Elemento 2 não cumpre os critérios de compatibilidade na Data da Troca.');
+        return;
+      }
+
+      const [turnoEl2Check] = String(shiftCode2).split('|');
+      if (startDate !== endDate && !canElementCoverShiftOnDate(el1, turnoEl2Check, endDate)) {
+        showToast('O Elemento 1 não cumpre os critérios de compatibilidade na Data da Destroca.');
         return;
       }
 
@@ -7286,12 +9028,14 @@
 
       const btnT1M1 = document.getElementById('btnToggleT1Minus1');
       if (btnT1M1) {
-        if (appState.t1Minus1) {
+        const t0CustomCode = getCustomShiftSigla('T0') || 'T0';
+        btnT1M1.textContent = `${t0CustomCode}-1`;
+        if (getUserT1Minus1()) {
           btnT1M1.className = 'px-2 py-1 text-[11px] font-extrabold rounded-lg border border-amber-400 bg-amber-500 text-slate-950 shadow-xs transition active:scale-95 shrink-0';
-          btnT1M1.title = 'T0-1 ATIVO: Turno 0 (T0) colocado no dia anterior para todos os elementos. Clique para repor.';
+          btnT1M1.title = `${t0CustomCode}-1 ATIVO (Pessoal): Turno 0 (${t0CustomCode}) colocado no dia anterior na sua vista. Clique para repor.`;
         } else {
           btnT1M1.className = 'px-2 py-1 text-[11px] font-extrabold rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:text-white transition active:scale-95 shrink-0';
-          btnT1M1.title = 'T0-1 DESATIVADO: Clique para colocar o Turno 0 (T0) no dia anterior para todos os elementos.';
+          btnT1M1.title = `${t0CustomCode}-1 DESATIVADO (Pessoal): Clique para colocar o Turno 0 (${t0CustomCode}) no dia anterior na sua vista.`;
         }
       }
 
@@ -7609,14 +9353,15 @@
       document.getElementById('btnHeaderToday').addEventListener('click', jumpToToday);
 
       document.getElementById('btnToggleT1Minus1').addEventListener('click', () => {
-        appState.t1Minus1 = !appState.t1Minus1;
+        const prefs = getCurrentUserPrefs();
+        prefs.t1Minus1 = !Boolean(prefs.t1Minus1);
         saveState();
         syncControlsUI();
         renderActiveView();
         showToast(
-          appState.t1Minus1
-            ? 'T0-1 ativado: Turno 0 (T0) colocado no dia anterior para todos.'
-            : 'T0-1 desativado: Turno 0 (T0) reposto no dia normal.'
+          prefs.t1Minus1
+            ? 'T0-1 ativado (opção pessoal): Turno 0 (T0) colocado no dia anterior.'
+            : 'T0-1 desativado (opção pessoal): Turno 0 (T0) reposto no dia normal.'
         );
       });
 
@@ -7744,6 +9489,9 @@
       document.getElementById('btnSaveElement').addEventListener('click', saveElementFromForm);
       document.getElementById('btnCancelEditElement').addEventListener('click', resetElementForm);
       document.getElementById('btnExportElementsPdf')?.addEventListener('click', exportElementsListToPDF);
+      document.getElementById('btnCloseElementsPdfModal')?.addEventListener('click', closeElementsPdfPreviewModal);
+      document.getElementById('btnDownloadElementsPdfFile')?.addEventListener('click', downloadElementsListPdf);
+      document.getElementById('btnShareElementsPdfFile')?.addEventListener('click', shareElementsListPdf);
       document.getElementById('elSearchInput')?.addEventListener('input', () => {
         renderElementsManagementList();
       });
@@ -7777,6 +9525,14 @@
       document.getElementById('scheduleElementSelect').addEventListener('change', updateScheduleApplyButtonState);
       document.getElementById('scheduleStartDate').addEventListener('change', updateScheduleApplyButtonState);
       document.getElementById('scheduleEndDate').addEventListener('change', updateScheduleApplyButtonState);
+      document.getElementById('btnClearScheduleEndDate')?.addEventListener('click', () => {
+        const endInp = document.getElementById('scheduleEndDate');
+        if (endInp) {
+          endInp.value = '';
+          updateScheduleApplyButtonState();
+          showToast('Data Final retirada: a escala ficará contínua até 3 anos à frente.');
+        }
+      });
       document.getElementById('scheduleStartCycleSelect').addEventListener('change', updateScheduleApplyButtonState);
 
       document.getElementById('scheduleFilterElementSelect').addEventListener('change', (e) => {
@@ -7855,21 +9611,82 @@
         updateCertasSubTypeUI();
       });
 
+      document.getElementById('btnToggleMenuTrocaMiniCal')?.addEventListener('click', () => {
+        const startBox = document.getElementById('menuSwapStartMiniCalContainer');
+        const endBox = document.getElementById('menuSwapEndMiniCalContainer');
+        if (!startBox) return;
+        if (endBox) endBox.classList.add('hidden');
+        startBox.classList.toggle('hidden');
+        if (!startBox.classList.contains('hidden')) {
+          const curVal = document.getElementById('swapStartDate')?.value;
+          const base = curVal ? parseDateISO(curVal) : new Date();
+          menuTrocaCalYear = base.getFullYear();
+          menuTrocaCalMonth = base.getMonth();
+          renderMenuTrocaMiniCal();
+        }
+      });
+
+      document.getElementById('btnToggleMenuDestrocaMiniCal')?.addEventListener('click', () => {
+        const startBox = document.getElementById('menuSwapStartMiniCalContainer');
+        const endBox = document.getElementById('menuSwapEndMiniCalContainer');
+        if (!endBox) return;
+        if (startBox) startBox.classList.add('hidden');
+        endBox.classList.toggle('hidden');
+        if (!endBox.classList.contains('hidden')) {
+          const curEnd = document.getElementById('swapEndDate')?.value;
+          const curStart = document.getElementById('swapStartDate')?.value;
+          const base = curEnd ? parseDateISO(curEnd) : (curStart ? parseDateISO(curStart) : new Date());
+          menuDestrocaCalYear = base.getFullYear();
+          menuDestrocaCalMonth = base.getMonth();
+          renderMenuDestrocaMiniCal();
+        }
+      });
+
       document.getElementById('swapStartDate').addEventListener('change', () => {
-        if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();
-        else refreshCertasElementSelectors();
+        if (activeSwapCategory === 'normal') {
+          refreshNormalSwapSelectors();
+          renderMenuTrocaMiniCal();
+          renderMenuDestrocaMiniCal();
+        } else {
+          refreshCertasElementSelectors();
+        }
         updateSwapButtonsDisabledState();
       });
       document.getElementById('swapEndDate').addEventListener('change', () => {
-        if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();
+        if (activeSwapCategory === 'normal') {
+          refreshNormalSwapSelectors();
+          renderMenuDestrocaMiniCal();
+        }
         updateSwapButtonsDisabledState();
       });
       document.getElementById('normalEl1').addEventListener('change', () => {
+        menuNormalSelectedTargets = new Set();
         updateNormalEl1ShiftsDropdown('');
+        refreshNormalEl2Dropdown('', '');
+        renderMenuTrocaMiniCal();
+        renderMenuDestrocaMiniCal();
         updateSwapButtonsDisabledState();
       });
       document.getElementById('normalShiftCode1').addEventListener('change', () => {
+        menuNormalSelectedTargets = new Set();
+        refreshNormalEl2Dropdown(document.getElementById('normalEl2').value, '');
         updateSwapButtonsDisabledState();
+      });
+      document.getElementById('normalTargetSearchInput')?.addEventListener('input', () => {
+        refreshMenuNormalBroadcastChecklist();
+      });
+      document.getElementById('btnNormalSelectAllTargets')?.addEventListener('click', () => {
+        const dataTroca = document.getElementById('swapStartDate').value;
+        const el1Id = Number(document.getElementById('normalEl1').value);
+        const shift1Code = document.getElementById('normalShiftCode1').value;
+        const eligible = getEligibleNormalSwapCoveringElements(el1Id, shift1Code, dataTroca, '');
+        const allSelected = eligible.length > 0 && eligible.every((e) => menuNormalSelectedTargets.has(Number(e.id)));
+        if (allSelected) {
+          menuNormalSelectedTargets.clear();
+        } else {
+          eligible.forEach((e) => menuNormalSelectedTargets.add(Number(e.id)));
+        }
+        refreshMenuNormalBroadcastChecklist();
       });
       document.getElementById('normalEl2').addEventListener('change', () => {
         updateNormalEl2ShiftsDropdown('');
@@ -8050,11 +9867,22 @@
         showToast('A mostrar trocas autorizadas e trocas por autorizar (⏳).');
       });
 
+      advanceRollingSchedulesToToday(false);
       checkLoginOnStartup();
+      if (currentUser && !currentUser.isGuest && Number(currentUser.id) > 0) {
+        const loginEl = getElementById(currentUser.id);
+        if (loginEl) {
+          appState.preferredElementId = Number(loginEl.id);
+          appState.selectedElement = Number(loginEl.id);
+          appState.displayMode = 'individual';
+        }
+      }
       appState.viewMode = 'month';
       appState.focusedDate = formatDateISO(new Date());
+      saveState(true);
       syncControlsUI();
       renderActiveView();
+      maybeAutoOpenNotificationsOnStartup();
     });
   </script>
 
@@ -8591,7 +10419,13 @@
         const secInp = document.getElementById('scriptSecretInput');
         const chkAuto = document.getElementById('chkScriptAutoSync');
 
-        if (urlInp && document.activeElement !== urlInp) urlInp.value = cfg.execUrl || '';
+        const urlWrap = document.getElementById('scriptExecUrlFieldWrap');
+        const btnSaveCfg = document.getElementById('btnSaveScriptConfig');
+        const showUrlField = typeof isAdmin === 'function' ? isAdmin() : false;
+        if (urlWrap) urlWrap.classList.toggle('hidden', !showUrlField);
+        if (btnSaveCfg) btnSaveCfg.textContent = showUrlField ? '💾 Guardar URL e Chave' : '💾 Guardar Chave';
+        if (urlInp && !urlInp.value) urlInp.value = DEFAULT_APPS_SCRIPT_URL;
+        if (urlInp && document.activeElement !== urlInp) urlInp.value = cfg.execUrl || DEFAULT_APPS_SCRIPT_URL;
         if (secInp && document.activeElement !== secInp) secInp.value = cfg.secret || '';
         if (chkAuto) chkAuto.checked = Boolean(cfg.autoSync);
 
@@ -8729,6 +10563,7 @@
                 if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup();
                 if (typeof applyRoleRestrictionsUI === 'function' && currentUser) applyRoleRestrictionsUI();
                 if (typeof updateNotificationsBadge === 'function') updateNotificationsBadge(true);
+                if (typeof maybeAutoOpenNotificationsOnStartup === 'function') maybeAutoOpenNotificationsOnStartup();
                 if (typeof syncControlsUI === 'function') syncControlsUI();
                 if (typeof applyCalendarUpdateAfterDiff === 'function' && prevSnap) {
                   applyCalendarUpdateAfterDiff(prevSnap);
@@ -9099,7 +10934,7 @@
 
         document.getElementById('btnSaveScriptConfig')?.addEventListener('click', () => {
           const current = getCfg();
-          current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
+          current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || DEFAULT_APPS_SCRIPT_URL).trim() || DEFAULT_APPS_SCRIPT_URL;
           current.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
           saveScriptSyncCfg();
           updateScriptSyncUI();
@@ -9128,7 +10963,7 @@
 
         document.getElementById('btnScriptUpload')?.addEventListener('click', () => {
           const current = getCfg();
-          current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
+          current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || DEFAULT_APPS_SCRIPT_URL).trim() || DEFAULT_APPS_SCRIPT_URL;
           current.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
           saveScriptSyncCfg();
           pushToAppsScript('saveAll', false);
@@ -9136,7 +10971,7 @@
 
         document.getElementById('btnScriptDownload')?.addEventListener('click', () => {
           const current = getCfg();
-          current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || '').trim();
+          current.execUrl = (document.getElementById('scriptExecUrlInput')?.value || DEFAULT_APPS_SCRIPT_URL).trim() || DEFAULT_APPS_SCRIPT_URL;
           current.secret = (document.getElementById('scriptSecretInput')?.value || '').trim();
           if (current.pendingPush) {
             const ok = window.confirm('Existem alterações locais ainda não enviadas para o Drive. Pretende mesmo substituí-las pelos dados da nuvem?');
