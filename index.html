@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.50)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.51)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -324,22 +324,30 @@
         </div>
         <button id="btnCloseNotificationsHistoryModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
       </div>
-      <div class="px-4 py-2.5 bg-slate-950/60 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div class="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700 text-xs">
-          <button type="button" data-notif-tab="all" class="notif-hist-tab px-2.5 py-1 rounded-lg font-bold bg-amber-500 text-slate-950 transition">Todas</button>
-          <button type="button" data-notif-tab="received" class="notif-hist-tab px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Recebidas</button>
-          <button type="button" data-notif-tab="sent" class="notif-hist-tab px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Enviadas</button>
-        </div>
-        <div class="flex items-center gap-1.5 flex-wrap">
+      <div class="px-4 py-2.5 bg-slate-950/60 border-b border-slate-800 space-y-2 shrink-0">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700 text-xs">
-            <button type="button" data-notif-status="all" class="notif-hist-status px-2.5 py-1 rounded-lg font-bold bg-sky-600 text-white transition">Todas</button>
-            <button type="button" data-notif-status="pending" class="notif-hist-status px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Pendentes</button>
-            <button type="button" data-notif-status="answered" class="notif-hist-status px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Respondidas</button>
+            <button type="button" data-notif-tab="all" class="notif-hist-tab px-2.5 py-1 rounded-lg font-bold bg-amber-500 text-slate-950 transition">Todas</button>
+            <button type="button" data-notif-tab="received" class="notif-hist-tab px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Recebidas</button>
+            <button type="button" data-notif-tab="sent" class="notif-hist-tab px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Enviadas</button>
           </div>
-          <button id="btnClearAnsweredNotifHistory" type="button" title="Limpar todas as notificações já respondidas/concluídas da sua lista"
-            class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-950/90 border border-slate-700 hover:border-rose-700/60 text-slate-300 hover:text-rose-200 font-bold text-[11px] transition">
-            🧹 Limpar Respondidas
-          </button>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <div class="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700 text-xs">
+              <button type="button" data-notif-status="all" class="notif-hist-status px-2.5 py-1 rounded-lg font-bold bg-sky-600 text-white transition">Todas</button>
+              <button type="button" data-notif-status="pending" class="notif-hist-status px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Pendentes</button>
+              <button type="button" data-notif-status="answered" class="notif-hist-status px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Respondidas</button>
+            </div>
+            <button id="btnClearAnsweredNotifHistory" type="button" title="Limpar todas as notificações já respondidas/concluídas da sua lista"
+              class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-950/90 border border-slate-700 hover:border-rose-700/60 text-slate-300 hover:text-rose-200 font-bold text-[11px] transition">
+              🧹 Limpar Respondidas
+            </button>
+          </div>
+        </div>
+        <div class="relative">
+          <input id="notifHistorySearchInput" type="text" placeholder="🔎 Pesquisar por nome, nr. escala, data, turno, horário ou estado..."
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 pr-8 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-400" />
+          <button id="btnClearNotifHistorySearch" type="button" title="Limpar pesquisa"
+            class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold px-1">✕</button>
         </div>
       </div>
       <div id="notificationsHistoryModalBody" class="p-4 overflow-y-auto space-y-2.5 text-xs sm:text-sm"></div>
@@ -1358,7 +1366,7 @@
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.50'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.51'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -1610,7 +1618,8 @@
       const cfg = getShiftConfig(cleanCode);
       const sigla = cfg.code || cleanCode;
       const label = cfg.label || '';
-      return label && label !== sigla ? `${sigla} — ${label}` : sigla;
+      const hours = cfg.hours ? ` (${cfg.hours})` : '';
+      return label && label !== sigla ? `${sigla} — ${label}${hours}` : `${sigla}${hours}`;
     }
 
     function getFinalizedSwapNotificationsForMe() {
@@ -2221,6 +2230,8 @@
             const reqEl = getElementById(notif.requesterId || r.el1);
             const reqFirstLast = reqEl ? getFirstAndLastName(reqEl.name) : 'O colega';
             const reqScaleTag = reqEl && reqEl.scaleNum ? ` [${reqEl.scaleNum}]` : '';
+            const recipEl = getElementById(notif.recipientId || r.el2 || uid);
+            const recipFirstLast = recipEl ? getFirstAndLastName(recipEl.name) : 'O colega';
 
             const visualStart = toVisualDestrocaDateForT0Minus1(notif.startDate, notif.shiftCode1);
             const shift1Text = formatShiftSiglaAndLabel(notif.shiftCode1);
@@ -2243,16 +2254,18 @@
                 </div>
 
                 <div class="grid grid-cols-1 ${hasDestroca ? 'sm:grid-cols-2' : ''} gap-2">
-                  <div class="bg-slate-950/85 border border-slate-700/80 rounded-xl p-2">
+                  <div class="bg-slate-950/85 border border-slate-700/80 rounded-xl p-2 space-y-0.5">
                     <div class="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">🔄 Dia da Troca</div>
-                    <div class="text-xs font-extrabold text-white mt-0.5">${formatDatePT(visualStart)}</div>
+                    <div class="text-xs font-extrabold text-white">${formatDatePT(visualStart)}</div>
                     <div class="text-[11px] font-semibold text-amber-300">${shift1Text}</div>
+                    <div class="text-[10px] text-slate-300 pt-0.5">Troca pedida por <strong class="text-white">${reqFirstLast}</strong></div>
                   </div>
                   ${hasDestroca ? `
-                    <div class="bg-slate-950/85 border border-slate-700/80 rounded-xl p-2">
+                    <div class="bg-slate-950/85 border border-slate-700/80 rounded-xl p-2 space-y-0.5">
                       <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">🔁 Dia da Destroca</div>
-                      <div class="text-xs font-extrabold text-white mt-0.5">${formatDatePT(visualEnd)}</div>
+                      <div class="text-xs font-extrabold text-white">${formatDatePT(visualEnd)}</div>
                       <div class="text-[11px] font-semibold text-amber-300">${shift2Text}</div>
+                      <div class="text-[10px] text-slate-300 pt-0.5">Destroca pedida por <strong class="text-white">${recipFirstLast}</strong></div>
                     </div>
                   ` : ''}
                 </div>
@@ -3307,14 +3320,28 @@
         }
       });
 
-      entries.sort((a, b) => Number(b.sortTs) - Number(a.sortTs));
+      entries.sort((a, b) => {
+        if (Number(b.sortTs) !== Number(a.sortTs)) return Number(b.sortTs) - Number(a.sortTs);
+        return String(b.key || '').localeCompare(String(a.key || ''));
+      });
       return entries;
     }
+
+    let notifHistSearchQuery = '';
 
     function openNotificationsHistoryModal() {
       const modal = document.getElementById('notificationsHistoryModal');
       const body = document.getElementById('notificationsHistoryModalBody');
       if (!modal || !body) return;
+
+      const searchInp = document.getElementById('notifHistorySearchInput');
+      const clearSearchBtn = document.getElementById('btnClearNotifHistorySearch');
+      if (searchInp && searchInp.value !== notifHistSearchQuery) {
+        searchInp.value = notifHistSearchQuery;
+      }
+      if (clearSearchBtn) {
+        clearSearchBtn.classList.toggle('hidden', !String(notifHistSearchQuery || '').trim());
+      }
 
       document.querySelectorAll('.notif-hist-tab').forEach((btn) => {
         const active = btn.dataset.notifTab === notifHistDirectionFilter;
@@ -3330,10 +3357,30 @@
           : 'notif-hist-status px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition';
       });
 
+      const qNorm = String(notifHistSearchQuery || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+
+      const stripTagsAndAccents = (str) => String(str || '')
+        .replace(/<[^>]*>/g, ' ')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+
       const allEntries = buildUserNotificationHistoryEntries();
       const filtered = allEntries.filter((item) => {
         if (notifHistDirectionFilter !== 'all' && item.direction !== notifHistDirectionFilter) return false;
         if (notifHistStatusFilter !== 'all' && item.statusCategory !== notifHistStatusFilter) return false;
+        if (qNorm) {
+          const dirText = item.direction === 'sent' ? 'enviada' : 'recebida';
+          const statusText = item.statusCategory === 'pending' ? 'pendente' : 'respondida concluida';
+          const searchable = stripTagsAndAccents(
+            `${dirText} ${statusText} ${item.title} ${item.statusBadge} ${item.trocaInfo} ${item.destrocaInfo} ${item.detailHtml}`
+          );
+          if (!searchable.includes(qNorm)) return false;
+        }
         return true;
       });
 
@@ -10713,6 +10760,15 @@
       });
 
       document.getElementById('btnCloseNotificationsHistoryModal')?.addEventListener('click', closeNotificationsHistoryModal);
+      document.getElementById('notifHistorySearchInput')?.addEventListener('input', (e) => {
+        notifHistSearchQuery = e.target.value || '';
+        openNotificationsHistoryModal();
+      });
+      document.getElementById('btnClearNotifHistorySearch')?.addEventListener('click', () => {
+        notifHistSearchQuery = '';
+        openNotificationsHistoryModal();
+        document.getElementById('notifHistorySearchInput')?.focus();
+      });
       document.querySelectorAll('.notif-hist-tab').forEach((btn) => {
         btn.addEventListener('click', () => {
           notifHistDirectionFilter = btn.dataset.notifTab || 'all';
