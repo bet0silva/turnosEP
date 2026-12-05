@@ -4111,7 +4111,24 @@
         if (elev === '16-00' || elev === '00-08') {
           if (phase === 0) {
             if (elId === elA) {
-              setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objB, objA, 'T3');
+              items = [
+                {
+                  code: 'T0',
+                  swapped: true,
+                  doerEl: objA,
+                  ownerEl: objC,
+                  t0Minus1Folga: {
+                    code: 'F',
+                    swapped: false,
+                    swapFolga: true,
+                    swappedShiftCode: 'T3',
+                    doerEl: objB,
+                    ownerEl: objA,
+                    note: `Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`
+                  },
+                  note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameC}`
+                }
+              ];
             }
             if (elId === elB) {
               items = [
@@ -4120,7 +4137,7 @@
               ];
             }
             if (elId === elC) {
-              items = [{ code: 'T0', swapped: false, note: '' }];
+              setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objA, objC, 'T0');
             }
           } else if (phase === 1) {
             if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
