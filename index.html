@@ -742,11 +742,19 @@
           </div>
           <button id="btnCloseScheduleModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
         </div>
-        <div class="flex flex-wrap items-center gap-1.5 bg-slate-800/70 border border-slate-700 rounded-xl p-1.5">
-          <select id="scheduleFilterElementSelect" aria-label="Filtrar Elemento na Escala" class="flex-1 min-w-[130px] bg-slate-900 border border-slate-700 text-slate-100 text-xs font-semibold rounded-lg px-2 py-1 focus:outline-none focus:border-indigo-500"></select>
-          <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-700 shrink-0">
-            <button id="btnScheduleFilterIndividual" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition">Individual</button>
-            <button id="btnScheduleFilterAll" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition">Todos</button>
+        <div class="space-y-1.5 bg-slate-800/70 border border-slate-700 rounded-xl p-1.5">
+          <div class="relative">
+            <input id="scheduleElementSearchInput" type="text" placeholder="🔎 Procurar elemento por nome, nr. escala ou categoria..."
+              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 pr-7 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-400" />
+            <button id="btnClearScheduleElementSearch" type="button" title="Limpar pesquisa"
+              class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold">✕</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="scheduleFilterElementSelect" aria-label="Filtrar Elemento na Escala" class="flex-1 min-w-[130px] bg-slate-900 border border-slate-700 text-slate-100 text-xs font-semibold rounded-lg px-2 py-1 focus:outline-none focus:border-indigo-500"></select>
+            <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-700 shrink-0">
+              <button id="btnScheduleFilterIndividual" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition">Individual</button>
+              <button id="btnScheduleFilterAll" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition">Todos</button>
+            </div>
           </div>
         </div>
       </div>
@@ -13030,90 +13038,231 @@
     })();
 
   
-    /* ==================== ADMIN (NÍVEL 1) ESCALAS & MINI-CALENDÁRIO TROCAS CERTAS ==================== */
-    (function initCertasStartMiniCalendar() {
+    /* ==================== ADMIN (NÍVEL 1) ESCALAS, PROCURA & MINI-CALENDÁRIO TROCAS CERTAS ==================== */
+    (function initScheduleSearchAndCertasMiniCal() {
       let certasCalYear = null;
       let certasCalMonth = null;
 
-      function getPreferredElementForCertas() {
-        const selA = document.getElementById('swapElA');
-        if (selA && selA.value) {
-          const elA = getElementById(Number(selA.value));
-          if (elA) return elA;
+      /* --- 1. Campo de procura de Elementos no início do Menu Escala --- */
+      function normalizeSearchText(txt) {
+        return String(txt || '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .trim();
+      }
+
+      function applyScheduleElementSearchFilter() {
+        const searchInp = document.getElementById('scheduleElementSearchInput');
+        const clearBtn = document.getElementById('btnClearScheduleElementSearch');
+        const filterSel = document.getElementById('scheduleFilterElementSelect');
+        const formSel = document.getElementById('scheduleElementSelect');
+        if (!searchInp) return;
+
+        const q = normalizeSearchText(searchInp.value);
+        if (clearBtn) clearBtn.classList.toggle('hidden', !q);
+
+        const matchesQuery = (el) => {
+          if (!q) return true;
+          const hay = normalizeSearchText(`${el.scaleNum || ''} ${el.name || ''} ${el.scaleName || ''} ${el.category || ''} ${el.srh || ''}`);
+          return hay.includes(q);
+        };
+
+        if (filterSel) {
+          const orderedHeader = getHeaderOrderedElements();
+          const filteredHeader = orderedHeader.filter(matchesQuery);
+          const prevFilterVal = filterSel.value;
+          if (filteredHeader.length === 0) {
+            filterSel.innerHTML = `<option value="">Nenhum elemento encontrado</option>`;
+            filterSel.disabled = true;
+          } else {
+            filterSel.disabled = false;
+            filterSel.innerHTML = filteredHeader.map((el) =>
+              `<option value="${el.id}">${formatElementShortLabel(el)}</option>`
+            ).join('');
+            const chosen = filteredHeader.some((e) => String(e.id) === prevFilterVal)
+              ? prevFilterVal
+              : String(filteredHeader[0].id);
+            filterSel.value = chosen;
+            scheduleFilterElementId = Number(chosen);
+          }
+          renderAssignedSchedulesList();
         }
+
+        if (formSel && !formSel.disabled) {
+          const allOrdered = getAllOrderedElements();
+          const filteredAll = allOrdered.filter(matchesQuery);
+          const prevFormVal = formSel.value;
+          if (filteredAll.length === 0) {
+            formSel.innerHTML = `<option value="">-- Nenhum elemento corresponde à pesquisa --</option>`;
+            formSel.value = '';
+          } else {
+            formSel.innerHTML =
+              (filteredAll.length === 1 && q ? '' : `<option value="">-- Selecione o Elemento (${filteredAll.length}) --</option>`) +
+              filteredAll.map((el) =>
+                `<option value="${el.id}">${el.scaleNum ? `[${el.scaleNum}] ` : ''}${getFirstAndLastName(el.name)}${el.category ? ` — ${el.category}` : ''}</option>`
+              ).join('');
+            if (filteredAll.some((e) => String(e.id) === prevFormVal)) {
+              formSel.value = prevFormVal;
+            } else if (filteredAll.length === 1 && q) {
+              formSel.value = String(filteredAll[0].id);
+              formSel.dispatchEvent(new Event('change', { bubbles: true }));
+            } else {
+              formSel.value = '';
+            }
+          }
+          updateScheduleApplyButtonState();
+        }
+      }
+
+      document.getElementById('scheduleElementSearchInput')?.addEventListener('input', applyScheduleElementSearchFilter);
+      document.getElementById('btnClearScheduleElementSearch')?.addEventListener('click', () => {
+        const searchInp = document.getElementById('scheduleElementSearchInput');
+        if (searchInp) {
+          searchInp.value = '';
+          applyScheduleElementSearchFilter();
+          searchInp.focus();
+        }
+      });
+
+      const origOpenScheduleModal = window.openScheduleModal;
+      if (typeof origOpenScheduleModal === 'function') {
+        window.openScheduleModal = function (...args) {
+          const res = origOpenScheduleModal.apply(this, args);
+          const searchInp = document.getElementById('scheduleElementSearchInput');
+          const clearBtn = document.getElementById('btnClearScheduleElementSearch');
+          if (searchInp) searchInp.value = '';
+          if (clearBtn) clearBtn.classList.add('hidden');
+          if (isAdmin()) {
+            const sel = document.getElementById('scheduleElementSelect');
+            if (sel) sel.disabled = false;
+            updateScheduleApplyButtonState();
+          }
+          return res;
+        };
+      }
+
+      /* --- 2. Mini-Calendário das Trocas Certas (dias verdes elegíveis) --- */
+      function getPreferredElementForCertas() {
         const prefId = appState.preferredElementId ? Number(appState.preferredElementId) : getCurrentUserId();
         if (prefId) {
           const prefEl = getElementById(prefId);
           if (prefEl) return prefEl;
         }
+        const selA = document.getElementById('swapElA');
+        if (selA && selA.value) {
+          const elA = getElementById(Number(selA.value));
+          if (elA) return elA;
+        }
         return appState.elements[0] || null;
       }
 
-      function hasAnySwapOnDateForElement(elId, dateISO) {
+      // Verifica se um elemento tem qualquer Troca Certa (aprovada ou pendente) no intervalo [rangeStart, rangeEnd]
+      function hasCertaSwapInRangeForElement(elId, rangeStart, rangeEnd) {
         const idNum = Number(elId);
-        if (!idNum || !dateISO) return false;
-        if (hasSwapOverrideOnDate(idNum, dateISO)) return true;
+        if (!idNum || !rangeStart) return false;
+        const endCheck = (rangeEnd && rangeEnd >= rangeStart) ? rangeEnd : rangeStart;
         return (appState.swapRules || []).some((rule) => {
           if (!rule || rule.status === 'rejected') return false;
-          if (rule.category === 'certas') {
-            if (dateISO < rule.startDate || dateISO > rule.endDate) return false;
-            return Number(rule.elA) === idNum || Number(rule.elB) === idNum || Number(rule.elC) === idNum;
+          if (rule.category !== 'certas') return false;
+          const isParticipant = Number(rule.elA) === idNum || Number(rule.elB) === idNum || Number(rule.elC) === idNum;
+          if (!isParticipant) return false;
+          return rangesOverlap(rangeStart, endCheck, rule.startDate, rule.endDate);
+        });
+      }
+
+      // Verifica se um elemento tem Troca Normal com outros elementos no dia (ou no intervalo se definido)
+      function hasNormalSwapOnDateOrRangeForElement(elId, dateISO, endDateISO = '') {
+        const idNum = Number(elId);
+        if (!idNum || !dateISO) return false;
+        const endCheck = (endDateISO && endDateISO >= dateISO) ? endDateISO : dateISO;
+
+        return (appState.swapRules || []).some((rule) => {
+          if (!rule || rule.status === 'rejected') return false;
+          if (rule.category !== 'normal') return false;
+
+          const involved = new Set();
+          if (Number(rule.el1) > 0) involved.add(Number(rule.el1));
+          if (Number(rule.el2) > 0) involved.add(Number(rule.el2));
+          if (Array.isArray(rule.targetIds)) {
+            rule.targetIds.forEach((tid) => { if (Number(tid) > 0) involved.add(Number(tid)); });
           }
-          if (rule.category === 'normal') {
-            if (dateISO === rule.startDate || (rule.endDate && dateISO === rule.endDate)) {
-              if (Number(rule.el1) === idNum || Number(rule.el2) === idNum) return true;
-            }
-            if (Array.isArray(rule.acceptedBy)) {
-              return rule.acceptedBy.some((acc) =>
-                acc && acc.endDate === dateISO &&
-                (Number(rule.el1) === idNum || Number(acc.elementId) === idNum)
-              );
+          if (Array.isArray(rule.acceptedBy)) {
+            rule.acceptedBy.forEach((acc) => { if (acc && Number(acc.elementId) > 0) involved.add(Number(acc.elementId)); });
+          }
+          if (!involved.has(idNum)) return false;
+
+          if (rule.startDate && rule.startDate >= dateISO && rule.startDate <= endCheck) return true;
+          if (rule.endDate && rule.endDate >= dateISO && rule.endDate <= endCheck) return true;
+          if (Array.isArray(rule.acceptedBy)) {
+            if (rule.acceptedBy.some((acc) => acc && acc.endDate && acc.endDate >= dateISO && acc.endDate <= endCheck)) {
+              return true;
             }
           }
           return false;
         });
       }
 
-      function getBaseWorkCodeOnDate(elId, dateISO) {
+      // Obtém o turno base (T0, T1 ou T3) de um elemento no dia, garantindo ausência de férias/faltas/trocas
+      function getPureCertasCandidateShiftOnDate(elId, dateISO, endDateISO = '') {
         const idNum = Number(elId);
         if (!idNum || !dateISO) return null;
-        if (hasAnySwapOnDateForElement(idNum, dateISO)) return null;
-        if (getManualItemsForElement(idNum, dateISO) !== null) return null;
+
+        if (hasCertaSwapInRangeForElement(idNum, dateISO, endDateISO)) return null;
+        if (hasNormalSwapOnDateOrRangeForElement(idNum, dateISO, endDateISO)) return null;
+
         const abs = getAbsenceScheduleOnDate(idNum, dateISO);
         if (abs) return null;
-        const code = getExplicitBaseShift(idNum, dateISO);
-        if (!code || !WORK_SHIFT_CODES.includes(code)) return null;
-        return String(code).toUpperCase();
+
+        if (!hasLaunchedScheduleCoveringDate(idNum, dateISO)) return null;
+        const rawCode = getLaunchedShiftCodeOnDate(idNum, dateISO);
+        if (!rawCode) return null;
+
+        const code = String(rawCode).trim().toUpperCase();
+        if (code !== 'T0' && code !== 'T1' && code !== 'T3') return null;
+
+        return code;
       }
 
-      function canElementDoCertasOnDate(prefElId, dateISO) {
+      // Critério exato para o dia ser elegível (verde):
+      // - Elemento preferencial tem T0, T1 ou T3
+      // - Se pref = T0 -> existem outros 2 elementos no dia, um com T1 e outro com T3
+      // - Se pref = T1 -> existem outros 2 elementos no dia, um com T0 e outro com T3
+      // - Se pref = T3 -> existem outros 2 elementos no dia, um com T0 e outro com T1
+      // - Nenhum destes 3 elementos tem Trocas Certas entre as datas pretendidas nem Trocas Normais nesse dia
+      function checkCertasEligibilityForPreferredOnDate(prefElId, dateISO, endDateISO = '') {
         const prefId = Number(prefElId);
-        if (!prefId || !dateISO) return { ok: false, pair: [] };
-        if (hasAnySwapOnDateForElement(prefId, dateISO)) return { ok: false, pair: [] };
+        if (!prefId || !dateISO) return { ok: false, prefShift: null, partners: [] };
 
-        const requiredShifts = new Set(['T0', 'T1', 'T3']);
-        const others = (appState.elements || []).filter((el) => Number(el.id) !== prefId);
-        const candidates = [];
+        const prefShift = getPureCertasCandidateShiftOnDate(prefId, dateISO, endDateISO);
+        if (!prefShift) return { ok: false, prefShift: null, partners: [] };
 
-        others.forEach((el) => {
-          const c = getBaseWorkCodeOnDate(el.id, dateISO);
-          if (c && requiredShifts.has(c)) {
-            candidates.push({ el, shift: c });
-          }
+        const neededShifts = ['T0', 'T1', 'T3'].filter((s) => s !== prefShift);
+        const shift1Need = neededShifts[0];
+        const shift2Need = neededShifts[1];
+
+        const group1 = [];
+        const group2 = [];
+
+        (appState.elements || []).forEach((el) => {
+          const cid = Number(el.id);
+          if (cid === prefId) return;
+          const cShift = getPureCertasCandidateShiftOnDate(cid, dateISO, endDateISO);
+          if (cShift === shift1Need) group1.push({ el, shift: cShift });
+          else if (cShift === shift2Need) group2.push({ el, shift: cShift });
         });
 
-        for (let i = 0; i < candidates.length; i++) {
-          for (let j = i + 1; j < candidates.length; j++) {
-            const a = candidates[i];
-            const b = candidates[j];
-            if (Number(a.el.id) === Number(b.el.id)) continue;
-            const union = new Set([a.shift, b.shift]);
-            if (union.has('T0') && union.has('T1') && union.has('T3')) {
-              return { ok: true, pair: [a.el, b.el] };
-            }
-          }
+        if (group1.length === 0 || group2.length === 0) {
+          return { ok: false, prefShift, partners: [] };
         }
-        return { ok: false, pair: [] };
+
+        return {
+          ok: true,
+          prefShift,
+          partners: [group1[0], group2[0]],
+          allGroup1: group1,
+          allGroup2: group2
+        };
       }
 
       function isCertasPanelActive() {
@@ -13139,7 +13288,7 @@
 
         if (isCertasPanelActive()) {
           startMiniBtn.textContent = '📅 Mini-Calendário';
-          startMiniBtn.title = 'Filtrar dias elegíveis para Trocas Certas 1/2 e 2/4';
+          startMiniBtn.title = 'Filtrar dias elegíveis (verde) para Trocas Certas 1/2 e 2/4';
           if (endMiniBtn) endMiniBtn.classList.add('hidden');
           if (swapEndContainer) swapEndContainer.classList.add('hidden');
         } else {
@@ -13169,9 +13318,40 @@
         }
       }
 
+      function autoAssignTrioToCertasSelectors(prefEl, checkResult) {
+        if (!prefEl || !checkResult || !checkResult.ok) return;
+        const byShift = {
+          [checkResult.prefShift]: prefEl,
+          [checkResult.partners[0].shift]: checkResult.partners[0].el,
+          [checkResult.partners[1].shift]: checkResult.partners[1].el
+        };
+
+        const reqA = getCertasRequiredShiftForSlot('A');
+        const reqB = getCertasRequiredShiftForSlot('B');
+        const reqC = getCertasRequiredShiftForSlot('C');
+
+        const selA = document.getElementById('swapElA');
+        const selB = document.getElementById('swapElB');
+        const selC = document.getElementById('swapElC');
+
+        if (reqA && reqB && reqC && selA && selB && selC) {
+          if (byShift[reqA] && Array.from(selA.options).some((o) => Number(o.value) === Number(byShift[reqA].id))) {
+            selA.value = String(byShift[reqA].id);
+          }
+          if (byShift[reqB] && Array.from(selB.options).some((o) => Number(o.value) === Number(byShift[reqB].id))) {
+            selB.value = String(byShift[reqB].id);
+          }
+          if (byShift[reqC] && Array.from(selC.options).some((o) => Number(o.value) === Number(byShift[reqC].id))) {
+            selC.value = String(byShift[reqC].id);
+          }
+          updateSwapButtonsDisabledState();
+        }
+      }
+
       function renderCertasStartMiniCalendar() {
         const container = document.getElementById('menuSwapStartMiniCalContainer');
         const startInp = document.getElementById('swapStartDate');
+        const endInp = document.getElementById('swapEndDate');
         if (!container || !startInp) return;
 
         if (!isCertasPanelActive()) {
@@ -13194,6 +13374,7 @@
         const year = certasCalYear;
         const monthIndex = certasCalMonth;
         const selectedISO = startInp.value || '';
+        const selectedEndISO = (endInp && endInp.value) ? endInp.value : '';
         const prefEl = getPreferredElementForCertas();
         const prefId = prefEl ? Number(prefEl.id) : 0;
 
@@ -13209,19 +13390,24 @@
 
         for (let d = 1; d <= daysInMonth; d++) {
           const dateISO = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-          const check = prefId ? canElementDoCertasOnDate(prefId, dateISO) : { ok: false, pair: [] };
+          const endForCheck = (selectedEndISO && selectedEndISO >= dateISO) ? selectedEndISO : dateISO;
+          const check = prefId ? checkCertasEligibilityForPreferredOnDate(prefId, dateISO, endForCheck) : { ok: false, prefShift: null, partners: [] };
           const canDo = check.ok;
           if (canDo) eligibleCount++;
           const isSelected = Boolean(selectedISO && selectedISO === dateISO);
 
-          const pairNames = canDo
-            ? check.pair.map((p) => formatElementScaleNameOnly(p)).join('+')
+          const prefShiftLabel = check.prefShift ? getShiftConfig(check.prefShift).code : '';
+          const partnersLabel = canDo
+            ? check.partners.map((p) => `${formatElementScaleNameOnly(p.el)}(${getShiftConfig(p.shift).code})`).join('+')
             : '';
 
           let cls = 'h-9 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight px-0.5 transition ';
           let subCls = 'text-slate-400';
 
-          if (isSelected) {
+          if (isSelected && canDo) {
+            cls += 'bg-emerald-400 text-slate-950 font-extrabold ring-2 ring-amber-300 cursor-pointer shadow';
+            subCls = 'text-slate-950';
+          } else if (isSelected) {
             cls += 'bg-amber-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer shadow';
             subCls = 'text-slate-950';
           } else if (canDo) {
@@ -13232,12 +13418,12 @@
           }
 
           const titleAttr = canDo
-            ? `Elegível para Trocas Certas 1/2 e 2/4 (${pairNames} com T0/T1/T3)`
-            : 'Sem combinação T0+T1+T3 noutros 2 elementos ou com troca/sobreposição neste dia';
+            ? `Elegível: ${prefEl ? getFirstAndLastName(prefEl.name) : 'Pref.'} (${prefShiftLabel}) + ${partnersLabel}`
+            : 'Dia não elegível (requer T0, T1 e T3 distribuídos pelos 3 elementos, sem Trocas Certas nem Trocas Normais)';
 
           cellsHtml += `<button type="button" data-date="${dateISO}" data-can-certas="${canDo ? '1' : '0'}" title="${titleAttr.replace(/"/g, '&quot;')}" class="certas-mini-day ${cls}">
-            <span>${d}</span>
-            <span class="w-full truncate text-center text-[7.5px] font-black tracking-tighter ${subCls}">${canDo ? (pairNames || '1/2·2/4') : '—'}</span>
+            <span>${d}${prefShiftLabel ? ` <span class="text-[8px] font-black">${prefShiftLabel}</span>` : ''}</span>
+            <span class="w-full truncate text-center text-[7px] font-black tracking-tighter ${subCls}">${canDo ? partnersLabel : '—'}</span>
           </button>`;
         }
 
@@ -13283,7 +13469,12 @@
             startInp.value = pickedISO;
             startInp.dispatchEvent(new Event('change', { bubbles: true }));
             moveEndDateMonthToStartMonth(pickedISO);
-            renderCertasStartMiniCalendar();
+            const endCheck = (endInp && endInp.value && endInp.value >= pickedISO) ? endInp.value : pickedISO;
+            const check = prefId ? checkCertasEligibilityForPreferredOnDate(prefId, pickedISO, endCheck) : null;
+            setTimeout(() => {
+              if (check && check.ok) autoAssignTrioToCertasSelectors(prefEl, check);
+              renderCertasStartMiniCalendar();
+            }, 0);
           });
         });
 
@@ -13325,6 +13516,12 @@
         renderCertasStartMiniCalendar();
       });
 
+      document.getElementById('swapEndDate')?.addEventListener('change', () => {
+        if (isCertasPanelActive()) {
+          renderCertasStartMiniCalendar();
+        }
+      });
+
       ['btnCategoryNormal', 'btnCategoryCertas', 'btnSubType12', 'btnSubType24', 'swapElA', 'btnQuickSwaps'].forEach((id) => {
         document.getElementById(id)?.addEventListener('click', () => {
           setTimeout(() => {
@@ -13349,20 +13546,6 @@
         syncCertasMiniCalButtonVisibility();
         renderCertasStartMiniCalendar();
       });
-
-      // Garante que o Administrador (Nível 1) mantém acesso total para lançar/editar/eliminar escalas
-      const origOpenScheduleModal = window.openScheduleModal;
-      if (typeof origOpenScheduleModal === 'function') {
-        window.openScheduleModal = function (...args) {
-          const res = origOpenScheduleModal.apply(this, args);
-          if (isAdmin()) {
-            const sel = document.getElementById('scheduleElementSelect');
-            if (sel) sel.disabled = false;
-            updateScheduleApplyButtonState();
-          }
-          return res;
-        };
-      }
     })();
 
   </script>
