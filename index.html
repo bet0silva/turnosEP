@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.52)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.02)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -249,6 +249,24 @@
       background-color: #ffffff !important;
       border-color: #cbd5e1 !important;
       color: #0f172a !important;
+    }
+
+    /* Maiúsculas na inserção nos campos de Elementos e Convidados (exceto email e palavra-passe) */
+    #elementsModal input[type="text"],
+    #elementsModal textarea,
+    #guestFormModal input[type="text"],
+    #guestFormModal textarea,
+    #choiceExtraField input[type="text"] {
+      text-transform: uppercase;
+    }
+    #elementsModal #elInputEmail,
+    #elementsModal #elInputPassword,
+    #guestFormModal #guestInputEmail,
+    #guestFormModal #guestInputPassword,
+    #loginEmailInput,
+    #loginPasswordInput,
+    #loginConfirmPasswordInput {
+      text-transform: none;
     }
   </style>
 </head>
@@ -747,20 +765,34 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label class="block text-[11px] font-semibold text-slate-300 mb-1">2. Data Inicial</label>
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <label class="block text-[11px] font-semibold text-slate-300">2. Data Inicial</label>
+                <button id="btnToggleScheduleStartMiniCal" type="button" title="Escolher Data Inicial num Mini-Calendário"
+                  class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-emerald-300 transition">
+                  📅 Mini-Calendário
+                </button>
+              </div>
               <input id="scheduleStartDate" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
             <div>
               <div class="flex items-center justify-between gap-1 mb-1">
-                <label class="block text-[11px] font-semibold text-slate-300">3. Data Final <span class="text-slate-400 font-normal">(vazio = 3 anos)</span></label>
-                <button id="btnClearScheduleEndDate" type="button" title="Retirar Data Final para escala contínua até 3 anos à frente"
-                  class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-indigo-300 transition">
-                  ✕ Retirar Data (3 anos)
-                </button>
+                <label class="block text-[11px] font-semibold text-slate-300">3. Data Final <span class="text-slate-400 font-normal">(opcional / 3 anos)</span></label>
+                <div class="flex items-center gap-1">
+                  <button id="btnToggleScheduleEndMiniCal" type="button" title="Escolher Data Final opcional num Mini-Calendário"
+                    class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-sky-300 transition">
+                    📅 Mini-Calendário
+                  </button>
+                  <button id="btnClearScheduleEndDate" type="button" title="Retirar Data Final para escala contínua até 3 anos à frente"
+                    class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-indigo-300 transition">
+                    ✕ Limpar
+                  </button>
+                </div>
               </div>
               <input id="scheduleEndDate" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
           </div>
+          <div id="scheduleStartMiniCalContainer" class="hidden"></div>
+          <div id="scheduleEndMiniCalContainer" class="hidden"></div>
 
           <!-- Elevador de Turnos para a Data Inicial -->
           <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3 space-y-2">
@@ -4070,15 +4102,25 @@
         if (elev === '16-00' || elev === '00-08') {
           if (phase === 0) {
             if (elId === elA) {
-              if (elev === '16-00') {
-                if (d === 0) {
-                  items = [
-                    { code: 'F', swapped: false, swapFolga: true, swappedShiftCode: 'T3', doerEl: objB, ownerEl: objA, note: `Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))` },
-                    { code: 'T0', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameC}` }
-                  ];
-                } else {
-                  setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objB, objA, 'T3');
-                }
+              if (elev === '16-00' && d === 0) {
+                items = [
+                  {
+                    code: 'F',
+                    swapped: false,
+                    swapFolga: true,
+                    swappedShiftCode: 'T3',
+                    doerEl: objB,
+                    ownerEl: objA,
+                    note: `Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`
+                  },
+                  {
+                    code: 'T0',
+                    swapped: true,
+                    doerEl: objA,
+                    ownerEl: objC,
+                    note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameC}`
+                  }
+                ];
               } else {
                 setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objB, objA, 'T3');
               }
@@ -5043,11 +5085,9 @@
       const targetSig = [...targetShiftsList].map((c) => String(c).trim().toUpperCase()).sort().join('+');
       if (!targetSig || targetShiftsList.length < 2) return false;
 
-      // 1. No dia pretendido tem de estar de Folga (F)
       const status = getElementDayStatusForNormalSwap(coverElId, dateISO);
       if (!status.valid || !status.isFolga) return false;
 
-      // 2. Não pode ter T0 no dia anterior nem T0 no dia imediatamente a seguir (evita 3 turnos seguidos)
       if (hasT0ShiftOnDate(coverElId, addDaysISO(dateISO, -1))) return false;
       if (hasT0ShiftOnDate(coverElId, addDaysISO(dateISO, 1))) return false;
 
@@ -5071,7 +5111,6 @@
       if (status.isFolga) return true;
       if (!status.workShifts || status.workShifts.length === 0) return false;
 
-      // Regra: os elementos não podem fazer mais do que dois turnos seguidos (se já têm 2 ou mais turnos, não aparecem)
       if (status.workShifts.length >= 2) return false;
 
       return status.workShifts.every((it) => allowedExisting.includes(String(it.code || '').trim().toUpperCase()));
@@ -5097,16 +5136,12 @@
         if (candId === reqId) return false;
 
         if (isDoubleSwap) {
-          // Para troca simultânea de 2 turnos:
-          // 1) Estar de Folga no dia pretendido e sem T0 adjacente (dia anterior / dia seguinte)
           if (!canElementCoverDoubleShiftOnDate(candId, reqShiftsList, dataTroca)) {
             return false;
           }
-          // 2) Ter turnos da mesma forma noutros dias (ex.: T1 + T3 no mesmo dia)
           if (!hasSameDoubleShiftPatternInOtherDays(candId, requiredDoubleSig, dataTroca)) {
             return false;
           }
-          // 3) Se Data de Destroca já estiver preenchida, verificar se nesse dia tem os mesmos 2 turnos e o requerente pode fazer (Folga + sem T0 adjacente)
           if (dataDestroca) {
             if (dataDestroca <= dataTroca) return false;
             const candDestStatus = getElementDayStatusForNormalSwap(candId, dataDestroca);
@@ -5123,12 +5158,10 @@
           return true;
         }
 
-        // 1. No dia da Troca, o elemento que faz o turno tem de obedecer aos critérios (não estar de Falta/Férias, não ter >=2 turnos, estar de Folga ou ter turno compatível)
         if (!canElementCoverShiftOnDate(candId, requesterShiftCode, dataTroca)) {
           return false;
         }
 
-        // 2. Se já houver Data de Destroca selecionada, verificar também a compatibilidade da destroca:
         if (dataDestroca) {
           if (dataDestroca === dataTroca) {
             const candWork = getWorkShiftsForElementOnDate(candId, dataDestroca);
@@ -5603,7 +5636,7 @@
               const isDouble = Boolean(it.isDouble || String(it.code || '').includes('+'));
               const shiftDesc = isDouble
                 ? `🔄 Os 2 Turnos (${formatShiftCodeAndHoursForUser(it.code)})`
-                : `${getShiftConfig(it.code).code}${getShiftConfig(it.code).hours ? ` — ${getShiftConfig(it.code).hours}` : ''}`;
+                : `${getShiftConfig(it.code).code}${getShiftConfig(it.code).hours ? ` (${getShiftConfig(it.code).hours})` : ''}`;
               return {
                 value: `${it.code}|${isSameDay ? 'TROCA' : 'DESTROCA'}`,
                 label: `${shiftDesc} (${covName})`
@@ -12700,6 +12733,283 @@
         safeInitAppsScriptSyncUI();
       }
     })();
+  
+    /* ==================== MAIÚSCULAS EM ELEMENTOS E CONVIDADOS (EXCETO EMAIL E PALAVRA-PASSE) ==================== */
+    (function initUppercaseInputs() {
+      const excludedIds = new Set([
+        'elInputEmail',
+        'elInputPassword',
+        'guestInputEmail',
+        'guestInputPassword',
+        'loginEmailInput',
+        'loginPasswordInput',
+        'loginConfirmPasswordInput'
+      ]);
+
+      function isTargetUppercaseInput(el) {
+        if (!el || excludedIds.has(el.id)) return false;
+        const type = (el.type || '').toLowerCase();
+        if (type === 'email' || type === 'password' || type === 'date' || type === 'hidden' || type === 'search' || type === 'url') {
+          return false;
+        }
+        const insideElements = Boolean(el.closest && el.closest('#elementsModal'));
+        const insideGuests = Boolean(el.closest && el.closest('#guestFormModal'));
+        const insideChoice = Boolean(el.closest && el.closest('#choiceExtraField'));
+        if (!insideElements && !insideGuests && !insideChoice) return false;
+        return el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && (!el.type || type === 'text'));
+      }
+
+      document.addEventListener('input', (e) => {
+        const target = e.target;
+        if (!isTargetUppercaseInput(target)) return;
+        const start = target.selectionStart;
+        const end = target.selectionEnd;
+        const upper = target.value.toUpperCase();
+        if (target.value !== upper) {
+          target.value = upper;
+          if (typeof start === 'number' && typeof end === 'number') {
+            try { target.setSelectionRange(start, end); } catch (err) {}
+          }
+        }
+      }, true);
+    })();
+
+    /* ==================== MINI-CALENDÁRIOS DO MENU ESCALA (DATA INICIAL E DATA FINAL OPCIONAL) ==================== */
+    (function initScheduleMiniCalendars() {
+      let startCalYear = null;
+      let startCalMonth = null;
+      let endCalYear = null;
+      let endCalMonth = null;
+
+      function ensureStartCalMonth() {
+        const startInp = document.getElementById('scheduleStartDate');
+        const refDate = parseDateISO((startInp && startInp.value) || appState.focusedDate || formatDateISO(new Date()));
+        if (startCalYear === null || startCalMonth === null) {
+          startCalYear = refDate.getFullYear();
+          startCalMonth = refDate.getMonth();
+        }
+      }
+
+      function ensureEndCalMonth() {
+        const endInp = document.getElementById('scheduleEndDate');
+        const startInp = document.getElementById('scheduleStartDate');
+        const refDate = parseDateISO(
+          (endInp && endInp.value) ||
+          (startInp && startInp.value) ||
+          appState.focusedDate ||
+          formatDateISO(new Date())
+        );
+        if (endCalYear === null || endCalMonth === null) {
+          endCalYear = refDate.getFullYear();
+          endCalMonth = refDate.getMonth();
+        }
+      }
+
+      function getPreviewShiftCodeForDate(elId, dateISO) {
+        if (!elId || !dateISO) return '';
+        const items = getDayItemsForElement(Number(elId), dateISO);
+        if (!items || items.length === 0) return '';
+        return items.map((it) => getShiftConfig(it.code).code).filter(Boolean).join('+');
+      }
+
+      function renderScheduleMiniCal(kind) {
+        const isStart = kind === 'start';
+        const container = document.getElementById(isStart ? 'scheduleStartMiniCalContainer' : 'scheduleEndMiniCalContainer');
+        const dateInp = document.getElementById(isStart ? 'scheduleStartDate' : 'scheduleEndDate');
+        const otherStartInp = document.getElementById('scheduleStartDate');
+        const elSel = document.getElementById('scheduleElementSelect');
+        if (!container || !dateInp || container.classList.contains('hidden')) return;
+
+        if (isStart) ensureStartCalMonth();
+        else ensureEndCalMonth();
+
+        const year = isStart ? startCalYear : endCalYear;
+        const monthIndex = isStart ? startCalMonth : endCalMonth;
+        const selectedISO = dateInp.value || '';
+        const startBoundaryISO = (!isStart && otherStartInp && otherStartInp.value) ? otherStartInp.value : '';
+        const elId = elSel ? Number(elSel.value) : 0;
+        const elObj = elId ? getElementById(elId) : null;
+
+        const firstDay = new Date(year, monthIndex, 1);
+        const startOffset = (firstDay.getDay() + 6) % 7;
+        const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+
+        let cellsHtml = '';
+        for (let i = 0; i < startOffset; i++) {
+          cellsHtml += `<div class="h-8"></div>`;
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dateISO = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const isBeforeStart = Boolean(!isStart && startBoundaryISO && dateISO < startBoundaryISO);
+          const isSelected = Boolean(selectedISO && selectedISO === dateISO);
+          const isStartMarker = Boolean(!isStart && startBoundaryISO && dateISO === startBoundaryISO);
+          const shiftCodeTxt = elId ? getPreviewShiftCodeForDate(elId, dateISO) : '';
+
+          let cls = 'h-8 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight transition ';
+          if (isBeforeStart) {
+            cls += 'bg-slate-900/40 text-slate-600 cursor-not-allowed';
+          } else if (isSelected) {
+            cls += isStart
+              ? 'bg-emerald-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer'
+              : 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer';
+          } else if (isStartMarker) {
+            cls += 'bg-amber-400/90 hover:bg-amber-400 text-slate-950 font-extrabold cursor-pointer';
+          } else {
+            cls += 'bg-slate-900/80 hover:bg-slate-800 text-slate-100 cursor-pointer border border-slate-800';
+          }
+
+          const subCls = (isSelected || isStartMarker) ? 'text-slate-950' : 'text-slate-400';
+
+          cellsHtml += `<button type="button" data-date="${dateISO}" ${isBeforeStart ? 'disabled' : ''} class="sch-mini-day ${cls}">
+            <span>${d}</span>
+            <span class="text-[8px] font-black tracking-tighter ${subCls}">${shiftCodeTxt || '—'}</span>
+          </button>`;
+        }
+
+        const headingTitle = isStart
+          ? `Mini-Calendário • Data Inicial (${MONTH_NAMES[monthIndex]} ${year})`
+          : `Mini-Calendário • Data Final Opcional (${MONTH_NAMES[monthIndex]} ${year})`;
+
+        container.innerHTML = `
+          <div class="bg-slate-950/95 border ${isStart ? 'border-emerald-500/40' : 'border-sky-500/40'} rounded-xl p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <button type="button" class="sch-cal-prev px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
+              <span class="text-[10px] font-extrabold text-white">
+                ${headingTitle}${elObj ? ` <span class="${isStart ? 'text-emerald-300' : 'text-sky-300'} font-semibold">• ${getFirstAndLastName(elObj.name)}</span>` : ''}
+              </span>
+              <button type="button" class="sch-cal-next px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
+            </div>
+            <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400">
+              <div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div><div>D</div>
+            </div>
+            <div class="grid grid-cols-7 gap-0.5">
+              ${cellsHtml}
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5 text-[9px] text-slate-300 pt-0.5">
+              <span>${selectedISO ? `Selecionada: <strong class="text-white">${formatDatePT(selectedISO)}</strong>` : (isStart ? 'Escolha o dia de início' : 'Opcional (vazio = 3 anos)')}</span>
+              <div class="flex items-center gap-1.5">
+                ${!isStart && selectedISO ? `<button type="button" class="sch-cal-clear-end px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-rose-300 font-bold">Remover Data</button>` : ''}
+                <button type="button" class="sch-cal-close px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">Fechar</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        container.querySelector('.sch-cal-prev')?.addEventListener('click', () => {
+          const prevD = new Date(year, monthIndex - 1, 1);
+          if (isStart) {
+            startCalYear = prevD.getFullYear();
+            startCalMonth = prevD.getMonth();
+          } else {
+            endCalYear = prevD.getFullYear();
+            endCalMonth = prevD.getMonth();
+          }
+          renderScheduleMiniCal(kind);
+        });
+
+        container.querySelector('.sch-cal-next')?.addEventListener('click', () => {
+          const nextD = new Date(year, monthIndex + 1, 1);
+          if (isStart) {
+            startCalYear = nextD.getFullYear();
+            startCalMonth = nextD.getMonth();
+          } else {
+            endCalYear = nextD.getFullYear();
+            endCalMonth = nextD.getMonth();
+          }
+          renderScheduleMiniCal(kind);
+        });
+
+        container.querySelectorAll('.sch-mini-day:not([disabled])').forEach((dayBtn) => {
+          dayBtn.addEventListener('click', () => {
+            const pickedISO = dayBtn.dataset.date;
+            dateInp.value = pickedISO;
+            dateInp.dispatchEvent(new Event('change', { bubbles: true }));
+            if (isStart && otherStartInp) {
+              const endInp = document.getElementById('scheduleEndDate');
+              if (endInp && endInp.value && endInp.value < pickedISO) {
+                endInp.value = '';
+                endInp.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+            }
+            renderScheduleMiniCal(kind);
+            if (!isStart) {
+              renderScheduleMiniCal('start');
+            }
+          });
+        });
+
+        container.querySelector('.sch-cal-clear-end')?.addEventListener('click', () => {
+          dateInp.value = '';
+          dateInp.dispatchEvent(new Event('change', { bubbles: true }));
+          renderScheduleMiniCal(kind);
+        });
+
+        container.querySelector('.sch-cal-close')?.addEventListener('click', () => {
+          container.classList.add('hidden');
+        });
+      }
+
+      document.getElementById('btnToggleScheduleStartMiniCal')?.addEventListener('click', () => {
+        const container = document.getElementById('scheduleStartMiniCalContainer');
+        const endContainer = document.getElementById('scheduleEndMiniCalContainer');
+        const startInp = document.getElementById('scheduleStartDate');
+        if (!container) return;
+        if (endContainer) endContainer.classList.add('hidden');
+        container.classList.toggle('hidden');
+        if (!container.classList.contains('hidden')) {
+          const ref = parseDateISO((startInp && startInp.value) || appState.focusedDate || formatDateISO(new Date()));
+          startCalYear = ref.getFullYear();
+          startCalMonth = ref.getMonth();
+          renderScheduleMiniCal('start');
+        }
+      });
+
+      document.getElementById('btnToggleScheduleEndMiniCal')?.addEventListener('click', () => {
+        const container = document.getElementById('scheduleEndMiniCalContainer');
+        const startContainer = document.getElementById('scheduleStartMiniCalContainer');
+        const endInp = document.getElementById('scheduleEndDate');
+        const startInp = document.getElementById('scheduleStartDate');
+        if (!container) return;
+        if (startContainer) startContainer.classList.add('hidden');
+        container.classList.toggle('hidden');
+        if (!container.classList.contains('hidden')) {
+          const ref = parseDateISO((endInp && endInp.value) || (startInp && startInp.value) || appState.focusedDate || formatDateISO(new Date()));
+          endCalYear = ref.getFullYear();
+          endCalMonth = ref.getMonth();
+          renderScheduleMiniCal('end');
+        }
+      });
+
+      document.getElementById('scheduleStartDate')?.addEventListener('change', (e) => {
+        if (e.target.value) {
+          const d = parseDateISO(e.target.value);
+          startCalYear = d.getFullYear();
+          startCalMonth = d.getMonth();
+        }
+        renderScheduleMiniCal('start');
+        renderScheduleMiniCal('end');
+      });
+
+      document.getElementById('scheduleEndDate')?.addEventListener('change', (e) => {
+        if (e.target.value) {
+          const d = parseDateISO(e.target.value);
+          endCalYear = d.getFullYear();
+          endCalMonth = d.getMonth();
+        }
+        renderScheduleMiniCal('end');
+      });
+
+      document.getElementById('scheduleElementSelect')?.addEventListener('change', () => {
+        renderScheduleMiniCal('start');
+        renderScheduleMiniCal('end');
+      });
+
+      document.getElementById('btnClearScheduleEndDate')?.addEventListener('click', () => {
+        renderScheduleMiniCal('end');
+      });
+    })();
+
   </script>
 </body>
 </html>
