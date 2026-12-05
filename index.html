@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.02)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.12)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -3102,6 +3102,9 @@
           if (!rule.approvals) rule.approvals = {};
           rule.approvals[uid] = true;
           const parts = getSwapParticipants(rule);
+          parts.forEach((pid) => {
+            if (!elementHasEmail(pid)) rule.approvals[pid] = true;
+          });
           const allApproved = parts.every((pid) => rule.approvals[pid] === true);
           if (allApproved) rule.status = 'approved';
           saveState();
@@ -3894,6 +3897,33 @@
 
     function getElementById(id) {
       return appState.elements.find((e) => Number(e.id) === Number(id)) || null;
+    }
+
+    function elementHasEmail(elementId) {
+      const el = getElementById(elementId);
+      return Boolean(el && String(el.email || '').trim() !== '');
+    }
+
+    function buildSwapApprovalsAndStatus(participantIds, requesterId) {
+      const uniqueIds = Array.from(
+        new Set((participantIds || []).map(Number).filter((id) => id > 0))
+      );
+      const approvals = {};
+      const notifiedIds = [];
+      const curUid = Number(requesterId || getCurrentUserId() || 0);
+
+      uniqueIds.forEach((pid) => {
+        const hasEmail = elementHasEmail(pid);
+        if (isAdmin() || pid === curUid || !hasEmail) {
+          approvals[pid] = true;
+        } else {
+          approvals[pid] = false;
+          notifiedIds.push(pid);
+        }
+      });
+
+      const status = notifiedIds.length === 0 ? 'approved' : 'pending';
+      return { approvals, status, notifiedIds };
     }
 
     /* ==================== CÁLCULO DE ESCALA BASE & TROCAS ==================== */
@@ -5808,13 +5838,17 @@
                 showToast('Selecione pelo menos 1 elemento elegível para enviar notificação.');
                 return;
               }
-              const approvals = { [el1]: true };
-              targetIds.forEach((tid) => { approvals[tid] = false; });
+              const {
+                approvals,
+                status: bStatus,
+                notifiedIds
+              } = buildSwapApprovalsAndStatus([el1, ...targetIds], getCurrentUserId() || el1);
+              const singleNoEmailApproved = targetIds.length === 1 && bStatus === 'approved';
 
               appState.swapRules.push({
                 id: Date.now() + Math.floor(Math.random() * 1000),
                 category: 'normal',
-                isBroadcast: true,
+                isBroadcast: !singleNoEmailApproved,
                 startDate,
                 endDate: '',
                 el1,
@@ -5824,7 +5858,7 @@
                 shiftCode1,
                 shiftCode2: '',
                 shiftCode: shiftCode1,
-                status: 'pending',
+                status: singleNoEmailApproved ? 'approved' : 'pending',
                 requestedBy: getCurrentUserId() || el1,
                 approvals
               });
@@ -5833,7 +5867,9 @@
               updateNotificationsBadge(false);
               renderActiveView();
               closeQuickShiftEditModal();
-              showToast(`Notificação de troca enviada para ${targetIds.length} elemento(s) elegível(eis)!`);
+              showToast(singleNoEmailApproved
+                ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
+                : `Notificação de troca enviada para ${notifiedIds.length} elemento(s) elegível(eis)!`);
               return;
             }
 
@@ -5856,11 +5892,10 @@
               return;
             }
 
-            const normApprovals = {};
-            [el1, el2].forEach((pid) => {
-              normApprovals[pid] = isAdmin() || Number(pid) === getCurrentUserId();
-            });
-            const normStatus = isAdmin() ? 'approved' : 'pending';
+            const {
+              approvals: normApprovals,
+              status: normStatus
+            } = buildSwapApprovalsAndStatus([el1, el2], getCurrentUserId() || el1);
 
             appState.swapRules.push({
               id: Date.now() + Math.floor(Math.random() * 1000),
@@ -5883,7 +5918,9 @@
             closeQuickShiftEditModal();
             showToast(normStatus === 'pending'
               ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento (ative "+ Pend." para ver no calendário).'
-              : 'Troca Normal aplicada no calendário!');
+              : (!elementHasEmail(el2) && !isAdmin()
+                ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
+                : 'Troca Normal aplicada no calendário!'));
           });
 
           updateQeEl2Options();
@@ -8458,6 +8495,7 @@
         const isReady = Boolean(
           dataTroca &&
           dataDestroca &&
+          dataDestroca > dataTroca &&
           elA &&
           elB &&
           elC &&
@@ -9985,13 +10023,17 @@
           showToast('Selecione pelo menos 1 elemento elegível para enviar notificação.');
           return;
         }
-        const approvals = { [el1]: true };
-        targetIds.forEach((tid) => { approvals[tid] = false; });
+        const {
+          approvals,
+          status: bStatus,
+          notifiedIds
+        } = buildSwapApprovalsAndStatus([el1, ...targetIds], getCurrentUserId() || el1);
+        const singleNoEmailApproved = targetIds.length === 1 && bStatus === 'approved';
 
         appState.swapRules.push({
           id: Date.now() + Math.floor(Math.random() * 1000),
           category: 'normal',
-          isBroadcast: true,
+          isBroadcast: !singleNoEmailApproved,
           startDate,
           endDate: '',
           el1,
@@ -10001,7 +10043,7 @@
           shiftCode1,
           shiftCode2: '',
           shiftCode: shiftCode1,
-          status: 'pending',
+          status: singleNoEmailApproved ? 'approved' : 'pending',
           requestedBy: getCurrentUserId() || el1,
           approvals
         });
@@ -10011,7 +10053,9 @@
         renderActiveSwapsList();
         renderActiveView();
         clearAllSwapFormFields();
-        showToast(`Notificação de troca enviada para ${targetIds.length} elemento(s) elegível(eis)!`);
+        showToast(singleNoEmailApproved
+          ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
+          : `Notificação de troca enviada para ${notifiedIds.length} elemento(s) elegível(eis)!`);
         return;
       }
 
@@ -10077,11 +10121,10 @@
         }
       }
 
-      const normApprovals = {};
-      [el1, el2].forEach((pid) => {
-        normApprovals[pid] = isAdmin() || Number(pid) === getCurrentUserId();
-      });
-      const normStatus = isAdmin() ? 'approved' : 'pending';
+      const {
+        approvals: normApprovals,
+        status: normStatus
+      } = buildSwapApprovalsAndStatus([el1, el2], getCurrentUserId() || el1);
 
       appState.swapRules.push({
         id: Date.now() + Math.floor(Math.random() * 1000),
@@ -10105,7 +10148,9 @@
       clearAllSwapFormFields();
       showToast(normStatus === 'pending'
         ? 'Pedido de Troca Normal enviado! Aguarda confirmação do outro elemento (ative "+ Pend." para ver no calendário).'
-        : 'Troca Normal aplicada (prioritária sobre escala e trocas certas)!');
+        : (!elementHasEmail(el2) && !isAdmin()
+          ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
+          : 'Troca Normal aplicada (prioritária sobre escala e trocas certas)!'));
     }
 
     function applyCertasSwapRule() {
@@ -10125,8 +10170,8 @@
         showToast('Selecione Data Inicial e Data Fim.');
         return;
       }
-      if (endDate < startDate) {
-        showToast('A Data Fim deve ser igual ou posterior à Data Inicial.');
+      if (endDate <= startDate) {
+        showToast('A Data Final deve ser um dia posterior à Data Inicial.');
         return;
       }
       if (!elA || !elB || !elC || new Set([elA, elB, elC]).size < 3) {
@@ -10219,11 +10264,11 @@
           appState.swapRules = appState.swapRules.filter((r) => !conflictIds.has(Number(r.id)));
         }
 
-        const certasApprovals = {};
-        [elA, elB, elC].forEach((pid) => {
-          certasApprovals[pid] = isAdmin() || Number(pid) === getCurrentUserId();
-        });
-        const certasStatus = isAdmin() ? 'approved' : 'pending';
+        const {
+          approvals: certasApprovals,
+          status: certasStatus,
+          notifiedIds: certasNotifiedIds
+        } = buildSwapApprovalsAndStatus([elA, elB, elC], getCurrentUserId());
 
         appState.swapRules.push({
           id: Date.now() + Math.floor(Math.random() * 1000),
@@ -10245,9 +10290,15 @@
         renderActiveSwapsList();
         renderActiveView();
         clearAllSwapFormFields();
-        showToast(certasStatus === 'pending'
-          ? `Pedido de Trocas ${activeCertasSubType === '1_2' ? '1/2' : '2/4'} enviado! Aguarda confirmação dos restantes elementos.`
-          : `Rotação Trocas ${activeCertasSubType === '1_2' ? '1/2' : '2/4'} aplicada ao calendário!`);
+        const tipoCertasLbl = activeCertasSubType === '1_2' ? '1/2' : '2/4';
+        if (certasStatus === 'pending') {
+          const singleTargetEl = certasNotifiedIds.length === 1 ? getElementById(certasNotifiedIds[0]) : null;
+          showToast(singleTargetEl
+            ? `Pedido de Trocas ${tipoCertasLbl} enviado apenas para ${getFirstAndLastName(singleTargetEl.name)} (único elemento com email)!`
+            : `Pedido de Trocas ${tipoCertasLbl} enviado! Aguarda confirmação dos restantes elementos.`);
+        } else {
+          showToast(`Rotação Trocas ${tipoCertasLbl} autorizada e aplicada ao calendário!`);
+        }
       };
 
       if (normalConflicts.length > 0) {
@@ -13327,6 +13378,9 @@
         );
       }
 
+      let certasEndCalYear = null;
+      let certasEndCalMonth = null;
+
       function syncCertasMiniCalButtonVisibility() {
         const startMiniBtn = document.getElementById('btnToggleMenuTrocaMiniCal');
         const endMiniBtn = document.getElementById('btnToggleMenuDestrocaMiniCal');
@@ -13339,34 +13393,201 @@
 
         if (isCertasPanelActive()) {
           startMiniBtn.textContent = '📅 Mini-Calendário';
-          startMiniBtn.title = 'Filtrar dias elegíveis (verde) para Trocas Certas 1/2 e 2/4';
-          if (endMiniBtn) endMiniBtn.classList.add('hidden');
-          if (swapEndContainer) swapEndContainer.classList.add('hidden');
+          startMiniBtn.title = 'Filtrar dias elegíveis (verde) para Data Inicial das Trocas Certas 1/2 e 2/4';
+          if (endMiniBtn) {
+            endMiniBtn.classList.remove('hidden');
+            endMiniBtn.textContent = '📅 Data Final';
+            endMiniBtn.title = 'Escolher Data Final nos dias posteriores à Data Inicial';
+          }
+          const startInp = document.getElementById('swapStartDate');
+          const endInp = document.getElementById('swapEndDate');
+          if (endInp) {
+            endInp.min = (startInp && startInp.value) ? addDaysISO(startInp.value, 1) : '';
+          }
         } else {
           startMiniBtn.textContent = '📅 Calendário';
           startMiniBtn.title = '';
-          if (endMiniBtn) endMiniBtn.classList.remove('hidden');
+          if (endMiniBtn) {
+            endMiniBtn.classList.remove('hidden');
+            endMiniBtn.textContent = '📅 Calendário';
+            endMiniBtn.title = '';
+          }
+          const endInp = document.getElementById('swapEndDate');
+          if (endInp) endInp.min = '';
           if (swapStartContainer && swapStartContainer.dataset.certasMode === '1') {
             swapStartContainer.classList.add('hidden');
             swapStartContainer.dataset.certasMode = '';
           }
+          if (swapEndContainer && swapEndContainer.dataset.certasMode === '1') {
+            swapEndContainer.classList.add('hidden');
+            swapEndContainer.dataset.certasMode = '';
+          }
         }
+      }
+
+      function renderCertasEndMiniCalendar() {
+        const container = document.getElementById('menuSwapEndMiniCalContainer');
+        const startInp = document.getElementById('swapStartDate');
+        const endInp = document.getElementById('swapEndDate');
+        if (!container || !endInp) return;
+
+        if (!isCertasPanelActive()) {
+          if (container.dataset.certasMode === '1') {
+            container.classList.add('hidden');
+            container.dataset.certasMode = '';
+          }
+          return;
+        }
+        if (container.classList.contains('hidden')) return;
+
+        container.dataset.certasMode = '1';
+        const startISO = (startInp && startInp.value) ? startInp.value : '';
+        const selectedEndISO = endInp.value || '';
+
+        const baseISO = selectedEndISO || (startISO ? addDaysISO(startISO, 1) : (appState.focusedDate || formatDateISO(new Date())));
+        const refDate = parseDateISO(baseISO);
+        if (certasEndCalYear === null || certasEndCalMonth === null) {
+          certasEndCalYear = refDate.getFullYear();
+          certasEndCalMonth = refDate.getMonth();
+        }
+
+        const year = certasEndCalYear;
+        const monthIndex = certasEndCalMonth;
+        const firstDay = new Date(year, monthIndex, 1);
+        const startOffset = (firstDay.getDay() + 6) % 7;
+        const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+
+        let cellsHtml = '';
+        for (let i = 0; i < startOffset; i++) {
+          cellsHtml += `<div class="h-8"></div>`;
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dateISO = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const isStartDay = Boolean(startISO && dateISO === startISO);
+          const isPosterior = Boolean(startISO && dateISO > startISO);
+          const isSelected = Boolean(selectedEndISO && dateISO === selectedEndISO && isPosterior);
+
+          let cls = 'h-8 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight transition ';
+          if (isSelected) {
+            cls += 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer shadow';
+          } else if (isStartDay) {
+            cls += 'bg-amber-400 text-slate-950 font-extrabold ring-1 ring-amber-200 cursor-not-allowed';
+          } else if (isPosterior) {
+            cls += 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer shadow-xs';
+          } else {
+            cls += 'bg-slate-900/50 text-slate-600 cursor-not-allowed';
+          }
+
+          const titleAttr = !startISO
+            ? 'Selecione primeiro a Data Inicial (dia verde)'
+            : (isStartDay
+              ? `Data Inicial (${formatDatePT(startISO)}) — escolha um dia posterior`
+              : (isPosterior
+                ? `Definir Data Final: ${formatDatePT(dateISO)}`
+                : 'Indisponível (tem de ser posterior à Data Inicial)'));
+
+          cellsHtml += `<button type="button" data-date="${dateISO}" data-can-end="${isPosterior ? '1' : '0'}" title="${titleAttr.replace(/"/g, '&quot;')}" class="certas-end-mini-day ${cls}">
+            <span>${d}</span>
+            ${isStartDay ? '<span class="text-[7px] font-black uppercase">Início</span>' : ''}
+          </button>`;
+        }
+
+        const quickChipsHtml = startISO ? [
+          { label: '+1 Ciclo (6d)', iso: addDaysISO(startISO, 5) },
+          { label: '+2 Ciclos (12d)', iso: addDaysISO(startISO, 11) },
+          { label: '+4 Ciclos (24d)', iso: addDaysISO(startISO, 23) }
+        ].map((q) => `
+          <button type="button" data-quick-end="${q.iso}"
+            class="certas-end-quick-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600/40 border border-slate-600 hover:border-sky-400 text-[9px] font-bold text-sky-200 transition">
+            ${q.label} (${formatDatePT(q.iso).slice(0, 5)})
+          </button>
+        `).join('') : '';
+
+        container.innerHTML = `
+          <div class="bg-slate-950/95 border border-sky-500/45 rounded-xl p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-1">
+              <button type="button" class="certas-end-cal-prev px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
+              <span class="text-[10px] font-extrabold text-white truncate">
+                Data Final (após ${startISO ? formatDatePT(startISO) : 'Data Inicial'}) • ${MONTH_NAMES[monthIndex]} ${year}
+              </span>
+              <button type="button" class="certas-end-cal-next px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
+            </div>
+            ${quickChipsHtml ? `<div class="flex flex-wrap items-center gap-1 pt-0.5">${quickChipsHtml}</div>` : ''}
+            <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400">
+              <div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div><div>D</div>
+            </div>
+            <div class="grid grid-cols-7 gap-0.5">
+              ${cellsHtml}
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5 text-[9px] text-slate-300 pt-0.5">
+              <span class="inline-flex items-center gap-1">
+                <span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Início
+                <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block ml-1.5"></span> Dias posteriores válidos
+              </span>
+              <button type="button" class="certas-end-cal-close px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">Fechar</button>
+            </div>
+          </div>
+        `;
+
+        container.querySelector('.certas-end-cal-prev')?.addEventListener('click', () => {
+          const prevD = new Date(year, monthIndex - 1, 1);
+          certasEndCalYear = prevD.getFullYear();
+          certasEndCalMonth = prevD.getMonth();
+          renderCertasEndMiniCalendar();
+        });
+
+        container.querySelector('.certas-end-cal-next')?.addEventListener('click', () => {
+          const nextD = new Date(year, monthIndex + 1, 1);
+          certasEndCalYear = nextD.getFullYear();
+          certasEndCalMonth = nextD.getMonth();
+          renderCertasEndMiniCalendar();
+        });
+
+        container.querySelectorAll('.certas-end-mini-day[data-can-end="1"]').forEach((dayBtn) => {
+          dayBtn.addEventListener('click', () => {
+            const pickedEnd = dayBtn.dataset.date;
+            endInp.value = pickedEnd;
+            endInp.dispatchEvent(new Event('change', { bubbles: true }));
+            renderCertasEndMiniCalendar();
+          });
+        });
+
+        container.querySelectorAll('.certas-end-quick-btn').forEach((qBtn) => {
+          qBtn.addEventListener('click', () => {
+            const qIso = qBtn.dataset.quickEnd;
+            if (!qIso) return;
+            const dObj = parseDateISO(qIso);
+            certasEndCalYear = dObj.getFullYear();
+            certasEndCalMonth = dObj.getMonth();
+            endInp.value = qIso;
+            endInp.dispatchEvent(new Event('change', { bubbles: true }));
+            renderCertasEndMiniCalendar();
+          });
+        });
+
+        container.querySelector('.certas-end-cal-close')?.addEventListener('click', () => {
+          container.classList.add('hidden');
+          container.dataset.certasMode = '';
+        });
       }
 
       function moveEndDateMonthToStartMonth(startDateISO) {
         if (!startDateISO) return;
-        const [sy, sm] = startDateISO.split('-').map(Number);
         const endInp = document.getElementById('swapEndDate');
         if (!endInp) return;
 
-        if (endInp.value) {
-          const [, , ed] = endInp.value.split('-').map(Number);
-          const maxDay = new Date(sy, sm, 0).getDate();
-          const clampedDay = Math.min(ed || 1, maxDay);
-          const candidateEnd = `${sy}-${String(sm).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
-          endInp.value = candidateEnd >= startDateISO ? candidateEnd : '';
+        const minEndISO = addDaysISO(startDateISO, 1);
+        endInp.min = minEndISO;
+
+        if (endInp.value && endInp.value <= startDateISO) {
+          endInp.value = '';
           endInp.dispatchEvent(new Event('change', { bubbles: true }));
         }
+
+        const refForEnd = parseDateISO(endInp.value || minEndISO);
+        certasEndCalYear = refForEnd.getFullYear();
+        certasEndCalMonth = refForEnd.getMonth();
       }
 
       function getHistoricalCertasPartnerIds(prefElId) {
@@ -13569,11 +13790,22 @@
             startInp.value = pickedISO;
             startInp.dispatchEvent(new Event('change', { bubbles: true }));
             moveEndDateMonthToStartMonth(pickedISO);
-            const endCheck = (endInp && endInp.value && endInp.value >= pickedISO) ? endInp.value : pickedISO;
+            const endCheck = (endInp && endInp.value && endInp.value > pickedISO) ? endInp.value : pickedISO;
             const check = prefId ? checkCertasEligibilityForPreferredOnDate(prefId, pickedISO, endCheck) : null;
             setTimeout(() => {
               if (check && check.ok) autoAssignTrioToCertasSelectors(prefEl, check);
-              renderCertasStartMiniCalendar();
+              // Oculta o calendário da Data Inicial e abre logo o Mini-Calendário da Data Final nos dias posteriores
+              container.classList.add('hidden');
+              container.dataset.certasMode = '';
+              const endContainer = document.getElementById('menuSwapEndMiniCalContainer');
+              if (endContainer) {
+                endContainer.dataset.certasMode = '1';
+                endContainer.classList.remove('hidden');
+                const nextRef = parseDateISO((endInp && endInp.value && endInp.value > pickedISO) ? endInp.value : addDaysISO(pickedISO, 1));
+                certasEndCalYear = nextRef.getFullYear();
+                certasEndCalMonth = nextRef.getMonth();
+                renderCertasEndMiniCalendar();
+              }
             }, 0);
           });
         });
@@ -13588,8 +13820,13 @@
         if (!isCertasPanelActive()) return;
         e.stopImmediatePropagation();
         const container = document.getElementById('menuSwapStartMiniCalContainer');
+        const endContainer = document.getElementById('menuSwapEndMiniCalContainer');
         const startInp = document.getElementById('swapStartDate');
         if (!container) return;
+        if (endContainer) {
+          endContainer.classList.add('hidden');
+          endContainer.dataset.certasMode = '';
+        }
         if (container.dataset.certasMode === '1') {
           container.classList.toggle('hidden');
         } else {
@@ -13604,6 +13841,39 @@
         }
       }, true);
 
+      document.getElementById('btnToggleMenuDestrocaMiniCal')?.addEventListener('click', (e) => {
+        if (!isCertasPanelActive()) return;
+        e.stopImmediatePropagation();
+        const startContainer = document.getElementById('menuSwapStartMiniCalContainer');
+        const endContainer = document.getElementById('menuSwapEndMiniCalContainer');
+        const startInp = document.getElementById('swapStartDate');
+        const endInp = document.getElementById('swapEndDate');
+        if (!endContainer) return;
+        if (!startInp || !startInp.value) {
+          showToast('Selecione primeiro a Data Inicial (dia verde).');
+          return;
+        }
+        if (startContainer) {
+          startContainer.classList.add('hidden');
+          startContainer.dataset.certasMode = '';
+        }
+        if (endContainer.dataset.certasMode === '1') {
+          endContainer.classList.toggle('hidden');
+        } else {
+          endContainer.dataset.certasMode = '1';
+          endContainer.classList.remove('hidden');
+        }
+        if (!endContainer.classList.contains('hidden')) {
+          const baseISO = (endInp && endInp.value && endInp.value > startInp.value)
+            ? endInp.value
+            : addDaysISO(startInp.value, 1);
+          const ref = parseDateISO(baseISO);
+          certasEndCalYear = ref.getFullYear();
+          certasEndCalMonth = ref.getMonth();
+          renderCertasEndMiniCalendar();
+        }
+      }, true);
+
       document.getElementById('swapStartDate')?.addEventListener('change', (e) => {
         if (e.target.value) {
           const pickedISO = e.target.value;
@@ -13614,7 +13884,7 @@
             moveEndDateMonthToStartMonth(pickedISO);
             const prefEl = getPreferredElementForCertas();
             const endInp = document.getElementById('swapEndDate');
-            const endCheck = (endInp && endInp.value && endInp.value >= pickedISO) ? endInp.value : pickedISO;
+            const endCheck = (endInp && endInp.value && endInp.value > pickedISO) ? endInp.value : pickedISO;
             const check = prefEl ? checkCertasEligibilityForPreferredOnDate(Number(prefEl.id), pickedISO, endCheck) : null;
             setTimeout(() => {
               if (check && check.ok) autoAssignTrioToCertasSelectors(prefEl, check);
@@ -13622,11 +13892,19 @@
           }
         }
         renderCertasStartMiniCalendar();
+        renderCertasEndMiniCalendar();
       });
 
-      document.getElementById('swapEndDate')?.addEventListener('change', () => {
+      document.getElementById('swapEndDate')?.addEventListener('change', (e) => {
         if (isCertasPanelActive()) {
+          const startInp = document.getElementById('swapStartDate');
+          if (startInp && startInp.value && e.target.value && e.target.value <= startInp.value) {
+            showToast('A Data Final deve ser um dia posterior à Data Inicial.');
+            e.target.value = '';
+          }
           renderCertasStartMiniCalendar();
+          renderCertasEndMiniCalendar();
+          updateSwapButtonsDisabledState();
         }
       });
 
