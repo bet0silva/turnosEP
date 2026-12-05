@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.12)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.13)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -8957,8 +8957,14 @@
         btnNorm.querySelector('div').className = 'font-extrabold text-slate-200 text-sm';
         startLbl.textContent = 'Data Inicial';
         endLbl.textContent = 'Data Fim';
-        if (btnTrocaCal) btnTrocaCal.classList.add('hidden');
-        if (btnDestrocaCal) btnDestrocaCal.classList.add('hidden');
+        if (btnTrocaCal) {
+          btnTrocaCal.classList.remove('hidden');
+          btnTrocaCal.textContent = '📅 Mini-Calendário';
+        }
+        if (btnDestrocaCal) {
+          btnDestrocaCal.classList.remove('hidden');
+          btnDestrocaCal.textContent = '📅 Data Final';
+        }
         panelCert.classList.remove('hidden');
         panelNorm.classList.add('hidden');
         updateCertasSubTypeUI();
@@ -13392,8 +13398,9 @@
         if (!startMiniBtn) return;
 
         if (isCertasPanelActive()) {
+          startMiniBtn.classList.remove('hidden');
           startMiniBtn.textContent = '📅 Mini-Calendário';
-          startMiniBtn.title = 'Filtrar dias elegíveis (verde) para Data Inicial das Trocas Certas 1/2 e 2/4';
+          startMiniBtn.title = 'Abrir/fechar Mini-Calendário da Data Inicial (dias verdes elegíveis)';
           if (endMiniBtn) {
             endMiniBtn.classList.remove('hidden');
             endMiniBtn.textContent = '📅 Data Final';
@@ -13525,7 +13532,10 @@
                 <span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Início
                 <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block ml-1.5"></span> Dias posteriores válidos
               </span>
-              <button type="button" class="certas-end-cal-close px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">Fechar</button>
+              <div class="flex items-center gap-1">
+                <button type="button" class="certas-end-cal-back-start px-1.5 py-0.5 rounded bg-emerald-950/90 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold">📅 Data Inicial</button>
+                <button type="button" class="certas-end-cal-close px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">Fechar</button>
+              </div>
             </div>
           </div>
         `;
@@ -13566,9 +13576,26 @@
           });
         });
 
+        container.querySelector('.certas-end-cal-back-start')?.addEventListener('click', () => {
+          container.classList.add('hidden');
+          container.dataset.certasMode = '';
+          const startContainer = document.getElementById('menuSwapStartMiniCalContainer');
+          const startInpEl = document.getElementById('swapStartDate');
+          if (startContainer) {
+            startContainer.dataset.certasMode = '1';
+            startContainer.classList.remove('hidden');
+            const ref = parseDateISO((startInpEl && startInpEl.value) || appState.focusedDate || formatDateISO(new Date()));
+            certasCalYear = ref.getFullYear();
+            certasCalMonth = ref.getMonth();
+            renderCertasStartMiniCalendar();
+          }
+          syncCertasMiniCalButtonVisibility();
+        });
+
         container.querySelector('.certas-end-cal-close')?.addEventListener('click', () => {
           container.classList.add('hidden');
           container.dataset.certasMode = '';
+          syncCertasMiniCalButtonVisibility();
         });
       }
 
@@ -13813,6 +13840,7 @@
         container.querySelector('.certas-cal-close')?.addEventListener('click', () => {
           container.classList.add('hidden');
           container.dataset.certasMode = '';
+          syncCertasMiniCalButtonVisibility();
         });
       }
 
