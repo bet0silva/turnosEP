@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.39)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.40)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1322,7 +1322,7 @@
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.39'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.40'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -2253,17 +2253,33 @@
           if (!rule) return;
 
           if (rule.category === 'normal' && (rule.isBroadcast || !rule.el2 || (Array.isArray(rule.targetIds) && rule.targetIds.length > 1))) {
-            if (!canElementCoverShiftOnDate(uid, rule.shiftCode1, rule.startDate)) {
-              showToast('Já não cumpre os critérios para assumir este turno na Data da Troca.');
-              return;
-            }
             const dateInp = body.querySelector(`.notif-destroca-date[data-id="${ruleId}"]`);
             const shiftSel = body.querySelector(`.notif-destroca-shift[data-id="${ruleId}"]`);
             const chosenDestroca = dateInp ? dateInp.value : '';
             const chosenShift2 = shiftSel ? shiftSel.value : '';
+
+            const hasValidPaybackSelection = Boolean(
+              chosenDestroca &&
+              chosenShift2 &&
+              canRequesterPayBackSwapOnDate(rule.el1, uid, rule.startDate, chosenDestroca)
+            );
+
+            if (!hasValidPaybackSelection && !canElementCoverShiftOnDate(uid, rule.shiftCode1, rule.startDate)) {
+              const st = getElementDayStatusForNormalSwap(uid, rule.startDate);
+              const turnosAtuais = (st.workShifts || []).map((w) => getShiftConfig(w.code).code).join('+') || (st.isFolga ? 'Folga' : 'Sem escala');
+              showToast(`Não cumpre os critérios na Data da Troca (${formatDatePT(rule.startDate)}): tem "${turnosAtuais}" para cobrir ${getShiftConfig(rule.shiftCode1).code}.`);
+              return;
+            }
             if (chosenDestroca && !chosenShift2) {
               showToast('Selecione um turno compatível na Data de Destroca ou deixe a data vazia.');
               return;
+            }
+            if (chosenDestroca && chosenShift2) {
+              const cleanShift2 = String(chosenShift2).split('|')[0].trim().toUpperCase();
+              if (!canElementCoverShiftOnDate(rule.el1, cleanShift2, chosenDestroca)) {
+                showToast(`O elemento que pediu a troca não cumpre os critérios na Data da Destroca (${formatDatePT(chosenDestroca)}).`);
+                return;
+              }
             }
 
             const isMultiTarget = Array.isArray(rule.targetIds) && rule.targetIds.length > 1;
@@ -3198,12 +3214,34 @@
             } else if (elId === el2 || isPendingTarget) {
               items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, turnoEl1);
               items = items.filter((it) => it.code !== 'F');
-              items.push({
-                code: turnoEl1,
-                swapped: true,
-                pending: rulePending,
-                note: `${pendPrefix}Faz ${turnoEl1Desc} de ${name1}`
-              });
+
+              const existingWorkCodes = items
+                .filter((it) => WORK_SHIFT_CODES.includes(it.code))
+                .map((it) => formatShiftCodeAndHoursForUser(it.code));
+
+              const alreadyHasTurnoEl1 = items.some((it) => it.code === turnoEl1);
+              const extraNote = existingWorkCodes.length > 0
+                ? ` (mantém ${existingWorkCodes.join(' + ')})`
+                : '';
+
+              if (alreadyHasTurnoEl1) {
+                items = items.map((it) => it.code === turnoEl1
+                  ? {
+                      ...it,
+                      swapped: true,
+                      pending: it.pending || rulePending,
+                      note: `${pendPrefix}Faz ${turnoEl1Desc} de ${name1}${extraNote}`
+                    }
+                  : it
+                );
+              } else {
+                items.push({
+                  code: turnoEl1,
+                  swapped: true,
+                  pending: rulePending,
+                  note: `${pendPrefix}Faz ${turnoEl1Desc} de ${name1}${extraNote}`
+                });
+              }
             }
           }
 
@@ -3691,7 +3729,7 @@
     }
 
     function canElementCoverShiftOnDate(coverElId, targetShiftCode, dateISO) {
-      const target = String(targetShiftCode || '').toUpperCase();
+      const target = String(targetShiftCode || '').split('|')[0].trim().toUpperCase();
       const allowedExisting = NORMAL_SWAP_ALLOWED_EXISTING_SHIFTS[target];
       if (!allowedExisting) return false;
 
@@ -3703,7 +3741,7 @@
       // Regra: os elementos não podem fazer mais do que dois turnos seguidos (se já têm 2 ou mais turnos, não aparecem)
       if (status.workShifts.length >= 2) return false;
 
-      return status.workShifts.every((it) => allowedExisting.includes(String(it.code || '').toUpperCase()));
+      return status.workShifts.every((it) => allowedExisting.includes(String(it.code || '').trim().toUpperCase()));
     }
 
     function isDayEligibleForQuickNormalSwap(elementId, dateISO) {
