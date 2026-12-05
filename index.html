@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.45)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.49)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -314,6 +314,38 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL HISTÓRICO DE NOTIFICAÇÕES (MENU LATERAL) ==================== -->
+  <div id="notificationsHistoryModal" class="fixed inset-0 bg-black/75 z-[66] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <h3 class="font-extrabold text-base text-white">Histórico de Notificações</h3>
+          <p class="text-xs text-slate-400">Recebidas, enviadas, pendentes e respondidas (eliminação individual por elemento)</p>
+        </div>
+        <button id="btnCloseNotificationsHistoryModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
+      </div>
+      <div class="px-4 py-2.5 bg-slate-950/60 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700 text-xs">
+          <button type="button" data-notif-tab="all" class="notif-hist-tab px-2.5 py-1 rounded-lg font-bold bg-amber-500 text-slate-950 transition">Todas</button>
+          <button type="button" data-notif-tab="received" class="notif-hist-tab px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Recebidas</button>
+          <button type="button" data-notif-tab="sent" class="notif-hist-tab px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Enviadas</button>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <div class="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700 text-xs">
+            <button type="button" data-notif-status="all" class="notif-hist-status px-2.5 py-1 rounded-lg font-bold bg-sky-600 text-white transition">Todas</button>
+            <button type="button" data-notif-status="pending" class="notif-hist-status px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Pendentes</button>
+            <button type="button" data-notif-status="answered" class="notif-hist-status px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Respondidas</button>
+          </div>
+          <button id="btnClearAnsweredNotifHistory" type="button" title="Limpar todas as notificações já respondidas/concluídas da sua lista"
+            class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-950/90 border border-slate-700 hover:border-rose-700/60 text-slate-300 hover:text-rose-200 font-bold text-[11px] transition">
+            🧹 Limpar Respondidas
+          </button>
+        </div>
+      </div>
+      <div id="notificationsHistoryModalBody" class="p-4 overflow-y-auto space-y-2.5 text-xs sm:text-sm"></div>
+    </div>
+  </div>
+
   <!-- ==================== PARTE SUPERIOR FIXA REDUZIDA ==================== -->
   <header class="bg-slate-900 border-b border-slate-800 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1.5 shrink-0 z-30 shadow-md">
     <div class="flex items-center gap-1.5 min-w-0">
@@ -413,6 +445,10 @@
     </div>
 
     <nav class="p-3 space-y-1.5 flex-1 overflow-y-auto text-sm">
+      <button data-nav="notifications-history" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-amber-200">
+        <span class="flex items-center gap-3"><span>🔔</span><span>Notificações</span></span>
+        <span id="drawerNotifBadge" class="hidden text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">0</span>
+      </button>
       <button data-nav="guests" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-purple-200 hidden">
         <span>👤</span><span>Convidados (Nível 3)</span>
       </button>
@@ -1129,7 +1165,7 @@
   </div>
 
   <!-- ==================== CAIXA DE MENSAGEM / CONFIRMAÇÃO ==================== -->
-  <div id="toastMessage" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] hidden bg-slate-800 border border-slate-600 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold max-w-[92vw] text-center"></div>
+  <div id="toastMessage" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[80] hidden bg-slate-800 border border-slate-600 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold max-w-[92vw] text-center"></div>
 
   <div id="confirmDialog" class="fixed inset-0 bg-black/75 z-[70] hidden flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
@@ -1322,7 +1358,7 @@
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.45'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.49'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -1389,6 +1425,9 @@
       const prefs = appState.userPrefs[key];
       if (prefs.t1Minus1 === undefined) {
         prefs.t1Minus1 = false;
+      }
+      if (!Array.isArray(prefs.hiddenNotifKeys)) {
+        prefs.hiddenNotifKeys = [];
       }
       if (!prefs.shifts || typeof prefs.shifts !== 'object') {
         prefs.shifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
@@ -1565,9 +1604,29 @@
       });
     }
 
+    function formatShiftSiglaAndLabel(code) {
+      if (!code) return '';
+      const cleanCode = String(code).split('|')[0].trim();
+      const cfg = getShiftConfig(cleanCode);
+      const sigla = cfg.code || cleanCode;
+      const label = cfg.label || '';
+      return label && label !== sigla ? `${sigla} — ${label}` : sigla;
+    }
+
+    function getFinalizedSwapNotificationsForMe() {
+      const uid = getCurrentUserId();
+      if (!uid) return [];
+      return appState.swapRules.filter((r) => {
+        if (!r || r.status !== 'approved' || !r.finalConfirmationNotification) return false;
+        const notif = r.finalConfirmationNotification;
+        return Number(notif.recipientId) === Number(uid) && !notif.dismissed;
+      });
+    }
+
     function updateNotificationsBadge(notifyIfIncreased = false) {
       const awaitingMe = getPendingSwapsAwaitingMe();
-      const count = awaitingMe.length;
+      const finalizedForMe = getFinalizedSwapNotificationsForMe();
+      const count = awaitingMe.length + finalizedForMe.length;
       const badge = document.getElementById('notifBadgeCount');
       const bellIcon = document.getElementById('notifBellIcon');
       const bellBtn = document.getElementById('btnOpenNotifications');
@@ -1586,6 +1645,15 @@
         bellBtn.classList.toggle('border-amber-400/70', count > 0);
         bellBtn.classList.toggle('text-amber-300', count > 0);
       }
+      const drawerBadge = document.getElementById('drawerNotifBadge');
+      if (drawerBadge) {
+        if (count > 0) {
+          drawerBadge.textContent = String(count);
+          drawerBadge.classList.remove('hidden');
+        } else {
+          drawerBadge.classList.add('hidden');
+        }
+      }
       const uidNow = getCurrentUserId();
       const acceptedSig = uidNow
         ? awaitingMe.map((r) => `${r.id}:${getAcceptedBroadcastResponsesForRequester(r, uidNow).map((x) => x.elementId).join(',')}`).join('|')
@@ -1600,7 +1668,9 @@
       if (notifyIfIncreased && (count > lastNotifCount || hasNewAcceptance)) {
         showToast(hasNewAcceptance
           ? '🔔 Um elemento aceitou o seu pedido de troca!'
-          : `🔔 Tem ${count} notificação(ões) de troca pendente(s)!`);
+          : (finalizedForMe.length > 0 && awaitingMe.length === 0
+            ? '✅ Uma troca sua foi oficializada no Calendário!'
+            : `🔔 Tem ${count} notificação(ões) de troca!`));
       }
       lastNotifCount = count;
       lastAcceptedResponsesSignature = acceptedSig;
@@ -1612,7 +1682,8 @@
       if (!uid) return;
       if (autoOpenedNotifModalForUser === uid) return;
       const awaitingMe = getPendingSwapsAwaitingMe();
-      if (awaitingMe.length > 0) {
+      const finalizedForMe = getFinalizedSwapNotificationsForMe();
+      if (awaitingMe.length > 0 || finalizedForMe.length > 0) {
         autoOpenedNotifModalForUser = uid;
         openNotificationsModal();
       }
@@ -1654,6 +1725,9 @@
       // Notificações e filtro de trocas pendentes ocultos para Nível 3
       const notifBtn = document.getElementById('btnOpenNotifications');
       if (notifBtn) notifBtn.classList.toggle('hidden', guest);
+      document.querySelectorAll('[data-nav="notifications-history"]').forEach((btn) => {
+        btn.classList.toggle('hidden', guest);
+      });
       const swapFilterWrap = document.getElementById('btnSwapFilterApproved')?.parentElement;
       if (swapFilterWrap) swapFilterWrap.classList.toggle('hidden', guest);
       if (guest) swapVisibilityMode = 'approved';
@@ -2133,11 +2207,69 @@
         }).join(' ');
       };
 
+      const finalizedForMe = getFinalizedSwapNotificationsForMe();
       let html = '';
 
-      if (awaitingMe.length === 0 && allPendingMine.length === 0) {
+      if (finalizedForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0) {
         html = `<p class="text-slate-400 text-center py-6">Não existem pedidos de troca pendentes.</p>`;
       } else {
+        if (finalizedForMe.length > 0) {
+          html += `<div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">Trocas Oficializadas (${finalizedForMe.length})</h4>`;
+          finalizedForMe.forEach((r) => {
+            const notif = r.finalConfirmationNotification;
+            const reqEl = getElementById(notif.requesterId || r.el1);
+            const reqFirstLast = reqEl ? getFirstAndLastName(reqEl.name) : 'O colega';
+            const reqScaleTag = reqEl && reqEl.scaleNum ? ` [${reqEl.scaleNum}]` : '';
+
+            const visualStart = toVisualDestrocaDateForT0Minus1(notif.startDate, notif.shiftCode1);
+            const shift1Text = formatShiftSiglaAndLabel(notif.shiftCode1);
+
+            const hasDestroca = Boolean(notif.endDate && notif.shiftCode2);
+            const visualEnd = hasDestroca ? toVisualDestrocaDateForT0Minus1(notif.endDate, notif.shiftCode2) : '';
+            const shift2Text = hasDestroca ? formatShiftSiglaAndLabel(notif.shiftCode2) : '';
+
+            const formalMessage = hasDestroca
+              ? `<strong>${reqFirstLast}</strong>${reqScaleTag} aceitou a sua destroca. Fica efetivada a troca do dia <strong>${formatDatePT(visualStart)}</strong>, com o turno <strong>${shift1Text}</strong>, pelo dia <strong>${formatDatePT(visualEnd)}</strong>, com o turno <strong>${shift2Text}</strong>, passando esta troca a ser oficializada no Calendário.`
+              : `<strong>${reqFirstLast}</strong>${reqScaleTag} aceitou definitivamente a sua troca do dia <strong>${formatDatePT(visualStart)}</strong>, com o turno <strong>${shift1Text}</strong> (sem destroca associada), passando esta troca a ser oficializada no Calendário.`;
+
+            html += `
+              <div class="bg-emerald-950/50 border-2 border-emerald-500/70 rounded-2xl p-3 space-y-2.5 shadow-lg">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="inline-flex items-center gap-1.5 font-extrabold text-emerald-300 text-xs">
+                    <span>✅</span><span>Troca Oficializada no Calendário</span>
+                  </span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40">Autorizada</span>
+                </div>
+
+                <div class="grid grid-cols-1 ${hasDestroca ? 'sm:grid-cols-2' : ''} gap-2">
+                  <div class="bg-slate-950/85 border border-slate-700/80 rounded-xl p-2">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">🔄 Dia da Troca</div>
+                    <div class="text-xs font-extrabold text-white mt-0.5">${formatDatePT(visualStart)}</div>
+                    <div class="text-[11px] font-semibold text-amber-300">${shift1Text}</div>
+                  </div>
+                  ${hasDestroca ? `
+                    <div class="bg-slate-950/85 border border-slate-700/80 rounded-xl p-2">
+                      <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">🔁 Dia da Destroca</div>
+                      <div class="text-xs font-extrabold text-white mt-0.5">${formatDatePT(visualEnd)}</div>
+                      <div class="text-[11px] font-semibold text-amber-300">${shift2Text}</div>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <p class="text-xs text-slate-200 leading-relaxed bg-slate-900/70 border border-slate-800 rounded-xl p-2.5">
+                  ${formalMessage}
+                </p>
+
+                <button type="button" data-id="${r.id}" class="btn-dismiss-finalized-notif w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition shadow">
+                  ✓ Tomar Conhecimento e Fechar Aviso
+                </button>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+
         if (awaitingMe.length > 0) {
           html += `<div class="space-y-2">
             <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">A aguardar a sua decisão (${awaitingMe.length})</h4>`;
@@ -2171,7 +2303,7 @@
                     </div>
                     <button type="button" data-id="${r.id}" data-cand-id="${resp.elementId}"
                       class="btn-finalize-broadcast-swap px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition shrink-0 shadow">
-                      ✓ Autorizar Troca
+                      ✓ Aceitar Troca definitivamente
                     </button>
                   </div>
                 `;
@@ -2685,21 +2817,42 @@
       });
 
       body.querySelectorAll('.btn-finalize-broadcast-swap').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+
           const ruleId = Number(btn.dataset.id);
           const chosenCandId = Number(btn.dataset.candId);
           const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
-          if (!rule || !chosenCandId) return;
+          if (!rule || !chosenCandId) {
+            showToast('Não foi possível identificar o pedido de troca ou o elemento selecionado.');
+            return;
+          }
 
           const responses = getAcceptedBroadcastResponsesForRequester(rule, uid);
           const chosenResp = responses.find((resp) => Number(resp.elementId) === chosenCandId);
-          if (!chosenResp) return;
+          if (!chosenResp) {
+            showToast('A resposta selecionada já não se encontra disponível.');
+            return;
+          }
 
-          if (!canElementCoverShiftOnDate(chosenCandId, rule.shiftCode1, rule.startDate)) {
+          const shiftToCover = rule.shiftCode1 || rule.shiftCode || '';
+          const hasValidRespPayback = Boolean(
+            chosenResp.endDate &&
+            chosenResp.shiftCode2 &&
+            canRequesterPayBackSwapOnDate(rule.el1, chosenCandId, rule.startDate, toVisualDestrocaDateForT0Minus1(chosenResp.endDate, chosenResp.shiftCode2))
+          );
+
+          if (!hasValidRespPayback && !canElementCoverShiftOnDate(chosenCandId, shiftToCover, rule.startDate)) {
             showToast('O elemento escolhido já não cumpre os critérios na Data da Troca.');
             return;
           }
 
+          if (!Array.isArray(rule.originalTargetIds) || rule.originalTargetIds.length === 0) {
+            rule.originalTargetIds = Array.isArray(rule.targetIds) && rule.targetIds.length > 0
+              ? [...rule.targetIds]
+              : [chosenCandId];
+          }
           rule.el2 = chosenCandId;
           rule.targetIds = [chosenCandId];
           rule.isBroadcast = false;
@@ -2709,6 +2862,16 @@
           }
           rule.approvals = { [Number(rule.el1)]: true, [chosenCandId]: true };
           rule.status = 'approved';
+          rule.finalConfirmationNotification = {
+            recipientId: chosenCandId,
+            requesterId: Number(rule.el1),
+            startDate: rule.startDate || '',
+            shiftCode1: rule.shiftCode1 || rule.shiftCode || '',
+            endDate: chosenResp.endDate || rule.endDate || '',
+            shiftCode2: chosenResp.shiftCode2 || rule.shiftCode2 || '',
+            createdAt: new Date().toISOString(),
+            dismissed: false
+          };
 
           saveState();
           if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
@@ -2716,7 +2879,7 @@
           renderActiveView();
           openNotificationsModal();
           const candEl = getElementById(chosenCandId);
-          showToast(`Troca oficializada e autorizada com ${candEl ? getFirstAndLastName(candEl.name) : 'o elemento'}!`);
+          showToast(`Troca aceite definitivamente com ${candEl ? getFirstAndLastName(candEl.name) : 'o elemento'}!`);
         });
       });
 
@@ -2866,6 +3029,13 @@
             !isAdmin()
           ) {
             openConfirmDialog('Recusar Pedido de Troca', 'Deseja recusar este pedido de troca para si?', () => {
+              if (!Array.isArray(rule.originalTargetIds) || rule.originalTargetIds.length === 0) {
+                rule.originalTargetIds = [...rule.targetIds];
+              }
+              if (!Array.isArray(rule.rejectedBy)) rule.rejectedBy = [];
+              if (!rule.rejectedBy.map(Number).includes(uid)) {
+                rule.rejectedBy.push(uid);
+              }
               rule.targetIds = rule.targetIds.map(Number).filter((tid) => tid !== uid);
               if (Array.isArray(rule.acceptedBy)) {
                 rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== uid);
@@ -2878,7 +3048,7 @@
               updateNotificationsBadge(false);
               renderActiveView();
               openNotificationsModal();
-              showToast('Pedido de troca recusado.');
+              showToast('Pedido de troca recusado e registado no histórico.');
             });
             return;
           }
@@ -2903,7 +3073,341 @@
         });
       });
 
+      body.querySelectorAll('.btn-dismiss-finalized-notif').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          if (rule && rule.finalConfirmationNotification) {
+            rule.finalConfirmationNotification.dismissed = true;
+            saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          }
+          updateNotificationsBadge(false);
+          openNotificationsModal();
+        });
+      });
+
       document.getElementById('notificationsModal').classList.remove('hidden');
+    }
+
+    let notifHistDirectionFilter = 'all'; // 'all' | 'received' | 'sent'
+    let notifHistStatusFilter = 'all'; // 'all' | 'pending' | 'answered'
+
+    function getHiddenNotifKeysSet() {
+      const prefs = getCurrentUserPrefs();
+      return new Set(Array.isArray(prefs.hiddenNotifKeys) ? prefs.hiddenNotifKeys.map(String) : []);
+    }
+
+    function hideNotifKeyForCurrentUser(notifKey) {
+      if (!notifKey) return;
+      const prefs = getCurrentUserPrefs();
+      if (!Array.isArray(prefs.hiddenNotifKeys)) prefs.hiddenNotifKeys = [];
+      const k = String(notifKey);
+      if (!prefs.hiddenNotifKeys.includes(k)) {
+        prefs.hiddenNotifKeys.push(k);
+        saveState();
+        if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+      }
+    }
+
+    function buildUserNotificationHistoryEntries() {
+      const uid = getCurrentUserId();
+      if (!uid) return [];
+      const hiddenSet = getHiddenNotifKeysSet();
+      const entries = [];
+
+      const formatElNameWithScale = (id) => {
+        const el = getElementById(id);
+        if (!el) return `Elemento ${id}`;
+        const name = getFirstAndLastName(el.name);
+        return el.scaleNum ? `[${el.scaleNum}] ${name}` : name;
+      };
+
+      (appState.swapRules || []).forEach((r) => {
+        if (!r || !r.id) return;
+        const ruleId = Number(r.id);
+
+        if (r.category === 'normal') {
+          const el1 = Number(r.el1);
+          const el2 = Number(r.el2 || 0);
+          const reqBy = Number(r.requestedBy || el1);
+          const isSender = (el1 === uid || reqBy === uid);
+          const targetList = Array.isArray(r.targetIds) && r.targetIds.length > 0
+            ? r.targetIds.map(Number).filter((x) => x > 0 && x !== el1)
+            : (el2 && el2 !== el1 ? [el2] : []);
+          const origTargets = Array.isArray(r.originalTargetIds) && r.originalTargetIds.length > 0
+            ? r.originalTargetIds.map(Number).filter((x) => x > 0 && x !== el1)
+            : targetList;
+          const isRecipient = !isSender && (
+            el2 === uid ||
+            targetList.includes(uid) ||
+            origTargets.includes(uid) ||
+            (Array.isArray(r.rejectedBy) && r.rejectedBy.map(Number).includes(uid)) ||
+            (r.approvals && Object.prototype.hasOwnProperty.call(r.approvals, uid)) ||
+            (Array.isArray(r.acceptedBy) && r.acceptedBy.some((a) => Number(a && a.elementId) === uid))
+          );
+
+          if (!isSender && !isRecipient) return;
+
+          const startVisual = toVisualDestrocaDateForT0Minus1(r.startDate, r.shiftCode1 || r.shiftCode || '');
+          const shift1Str = formatShiftSiglaAndLabel(r.shiftCode1 || r.shiftCode || '');
+          const hasEnd = Boolean(r.endDate && r.shiftCode2);
+          const endVisual = hasEnd ? toVisualDestrocaDateForT0Minus1(r.endDate, r.shiftCode2) : '';
+          const shift2Str = hasEnd ? formatShiftSiglaAndLabel(r.shiftCode2) : '';
+
+          if (isSender) {
+            const key = `sent_rule_${ruleId}`;
+            if (hiddenSet.has(key)) return;
+
+            const acceptedArr = Array.isArray(r.acceptedBy) ? r.acceptedBy : [];
+            const isPending = r.status === 'pending';
+            let statusCategory = isPending ? 'pending' : 'answered';
+            let statusBadge = '';
+            let detailLines = [];
+
+            if (r.status === 'approved') {
+              const chosenEl = el2 ? formatElNameWithScale(el2) : 'Colega';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ Respondida / Concluída</span>`;
+              detailLines.push(`A troca pretendida foi efetuada entre <strong>${formatElNameWithScale(el1)}</strong> e <strong>${chosenEl}</strong>.`);
+            } else if (r.status === 'rejected') {
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">✕ Recusada</span>`;
+            } else {
+              if (targetList.length > 1) {
+                const accNames = acceptedArr.map((a) => formatElNameWithScale(a.elementId));
+                const missingIds = targetList.filter((tid) => !acceptedArr.some((a) => Number(a.elementId) === tid));
+                const missingNames = missingIds.map((tid) => formatElNameWithScale(tid));
+                statusBadge = accNames.length > 0
+                  ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ ${accNames.length}/${targetList.length} aceitaram (aguarda sua decisão)</span>`
+                  : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente de resposta (0/${targetList.length})</span>`;
+                if (accNames.length > 0) detailLines.push(`<span class="text-emerald-300">Já aceitaram:</span> ${accNames.join(', ')}`);
+                if (missingNames.length > 0) detailLines.push(`<span class="text-amber-300">Faltam responder:</span> ${missingNames.join(', ')}`);
+              } else {
+                const targetName = targetList[0] ? formatElNameWithScale(targetList[0]) : 'Colega';
+                const targetAccepted = Boolean(
+                  (targetList[0] && r.approvals && r.approvals[targetList[0]] === true) ||
+                  acceptedArr.some((a) => Number(a.elementId) === Number(targetList[0]))
+                );
+                statusBadge = targetAccepted
+                  ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">⏳ Aceite por ${targetName} (aguarda sua confirmação)</span>`
+                  : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente de resposta de ${targetName}</span>`;
+              }
+            }
+
+            entries.push({
+              key,
+              ruleId,
+              direction: 'sent',
+              statusCategory,
+              title: 'Pedido de Troca Enviado',
+              statusBadge,
+              trocaInfo: `${formatDatePT(startVisual)} • ${shift1Str}`,
+              destrocaInfo: hasEnd ? `${formatDatePT(endVisual)} • ${shift2Str}` : 'Sem destroca definida',
+              detailHtml: detailLines.join('<br/>'),
+              sortTs: ruleId
+            });
+          }
+
+          if (isRecipient) {
+            const key = `recv_rule_${ruleId}`;
+            if (hiddenSet.has(key)) return;
+
+            const senderName = formatElNameWithScale(el1);
+            const myAcceptedObj = Array.isArray(r.acceptedBy)
+              ? r.acceptedBy.find((a) => Number(a && a.elementId) === uid)
+              : null;
+            const iAnsweredYes = Boolean(myAcceptedObj || (r.approvals && r.approvals[uid] === true));
+            const iRejected = Array.isArray(r.rejectedBy) && r.rejectedBy.map(Number).includes(uid);
+            const isApprovedWithMe = r.status === 'approved' && Number(r.el2) === uid;
+            const isApprovedWithOther = r.status === 'approved' && Number(r.el2) !== uid;
+
+            let statusCategory = 'pending';
+            let statusBadge = '';
+            let detailLines = [`Pedido por: <strong>${senderName}</strong>`];
+
+            if (iRejected) {
+              statusCategory = 'answered';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">✕ Respondida / Concluída (Recusou)</span>`;
+              detailLines.push(`Recusou este pedido de troca.`);
+            } else if (isApprovedWithMe) {
+              statusCategory = 'answered';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ Respondida / Concluída (Oficializada consigo)</span>`;
+              detailLines.push(`<strong>${senderName}</strong> aceitou definitivamente a troca consigo.`);
+            } else if (isApprovedWithOther) {
+              const chosenAcceptorName = el2 ? formatElNameWithScale(el2) : 'outro colega';
+              statusCategory = 'answered';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-700 text-slate-200 border border-slate-500">✓ Respondida / Concluída</span>`;
+              detailLines.push(`A troca pretendida foi efetuada entre <strong>${senderName}</strong> e <strong>${chosenAcceptorName}</strong>.`);
+              if (iAnsweredYes) {
+                detailLines.push(`<span class="text-slate-400">Chegou a enviar disponibilidade, mas o pedido foi concluído com outro colega.</span>`);
+              }
+            } else if (r.status === 'rejected') {
+              statusCategory = 'answered';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">✕ Recusada / Cancelada</span>`;
+            } else if (iAnsweredYes) {
+              statusCategory = 'answered';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">✓ Já respondeu (aguarda confirmação de ${senderName})</span>`;
+              if (myAcceptedObj && myAcceptedObj.endDate) {
+                const myVisDest = toVisualDestrocaDateForT0Minus1(myAcceptedObj.endDate, myAcceptedObj.shiftCode2);
+                const myShift2 = formatShiftSiglaAndLabel(myAcceptedObj.shiftCode2);
+                detailLines.push(`Destroca que propôs: <strong>${formatDatePT(myVisDest)}</strong> (${myShift2})`);
+              }
+            } else {
+              statusCategory = 'pending';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">⏳ Pendente da sua resposta</span>`;
+            }
+
+            const dispEndVisual = (myAcceptedObj && myAcceptedObj.endDate)
+              ? toVisualDestrocaDateForT0Minus1(myAcceptedObj.endDate, myAcceptedObj.shiftCode2)
+              : endVisual;
+            const dispShift2 = (myAcceptedObj && myAcceptedObj.shiftCode2)
+              ? formatShiftSiglaAndLabel(myAcceptedObj.shiftCode2)
+              : shift2Str;
+
+            entries.push({
+              key,
+              ruleId,
+              direction: 'received',
+              statusCategory,
+              title: 'Pedido de Troca Recebido',
+              statusBadge,
+              trocaInfo: `${formatDatePT(startVisual)} • ${shift1Str}`,
+              destrocaInfo: dispEndVisual ? `${formatDatePT(dispEndVisual)} • ${dispShift2}` : 'Sem destroca definida',
+              detailHtml: detailLines.join('<br/>'),
+              sortTs: ruleId
+            });
+          }
+        } else if (r.category === 'certas') {
+          const parts = [Number(r.elA), Number(r.elB), Number(r.elC)].filter((n) => n > 0);
+          if (!parts.includes(uid) && Number(r.requestedBy) !== uid) return;
+          const isSender = Number(r.requestedBy) === uid;
+          const key = `${isSender ? 'sent' : 'recv'}_certa_${ruleId}`;
+          if (hiddenSet.has(key)) return;
+
+          const iApproved = Boolean(r.approvals && r.approvals[uid] === true);
+          const isPending = r.status === 'pending';
+          const statusCategory = (r.status === 'approved' || iApproved) ? 'answered' : 'pending';
+          const statusBadge = r.status === 'approved'
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Oficializada</span>`
+            : (iApproved
+              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">✓ Já confirmou (aguarda restantes)</span>`
+              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente de resposta</span>`);
+
+          entries.push({
+            key,
+            ruleId,
+            direction: isSender ? 'sent' : 'received',
+            statusCategory,
+            title: r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`,
+            statusBadge,
+            trocaInfo: `${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`,
+            destrocaInfo: '',
+            detailHtml: `Elementos: <strong>${formatElNameWithScale(r.elA)}</strong>, <strong>${formatElNameWithScale(r.elB)}</strong>, <strong>${formatElNameWithScale(r.elC)}</strong>`,
+            sortTs: ruleId
+          });
+        }
+      });
+
+      entries.sort((a, b) => Number(b.sortTs) - Number(a.sortTs));
+      return entries;
+    }
+
+    function openNotificationsHistoryModal() {
+      const modal = document.getElementById('notificationsHistoryModal');
+      const body = document.getElementById('notificationsHistoryModalBody');
+      if (!modal || !body) return;
+
+      document.querySelectorAll('.notif-hist-tab').forEach((btn) => {
+        const active = btn.dataset.notifTab === notifHistDirectionFilter;
+        btn.className = active
+          ? 'notif-hist-tab px-2.5 py-1 rounded-lg font-bold bg-amber-500 text-slate-950 transition'
+          : 'notif-hist-tab px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition';
+      });
+
+      document.querySelectorAll('.notif-hist-status').forEach((btn) => {
+        const active = btn.dataset.notifStatus === notifHistStatusFilter;
+        btn.className = active
+          ? 'notif-hist-status px-2.5 py-1 rounded-lg font-bold bg-sky-600 text-white transition'
+          : 'notif-hist-status px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition';
+      });
+
+      const allEntries = buildUserNotificationHistoryEntries();
+      const filtered = allEntries.filter((item) => {
+        if (notifHistDirectionFilter !== 'all' && item.direction !== notifHistDirectionFilter) return false;
+        if (notifHistStatusFilter !== 'all' && item.statusCategory !== notifHistStatusFilter) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        body.innerHTML = `<p class="text-slate-400 text-center py-8">Não existem notificações neste filtro.</p>`;
+      } else {
+        body.innerHTML = filtered.map((item) => {
+          const dirBadge = item.direction === 'sent'
+            ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">📤 Enviada</span>`
+            : `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-teal-500/20 text-teal-300 border border-teal-500/40">📥 Recebida</span>`;
+
+          return `
+            <div class="bg-slate-800/85 border border-slate-700 rounded-2xl p-3 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${dirBadge}
+                  <span class="font-extrabold text-white text-xs">${item.title}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  ${item.statusBadge}
+                  <button type="button" data-notif-key="${item.key}" title="Eliminar esta notificação apenas da sua lista"
+                    class="btn-delete-user-notif px-2 py-1 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-[11px] transition">
+                    🗑️ Eliminar
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 ${item.destrocaInfo ? 'sm:grid-cols-2' : ''} gap-1.5 text-[11px]">
+                <div class="bg-slate-950/75 border border-slate-800 rounded-xl px-2.5 py-1.5">
+                  <span class="text-slate-400">Troca:</span> <strong class="text-white">${item.trocaInfo}</strong>
+                </div>
+                ${item.destrocaInfo ? `
+                  <div class="bg-slate-950/75 border border-slate-800 rounded-xl px-2.5 py-1.5">
+                    <span class="text-slate-400">Destroca:</span> <strong class="text-amber-300">${item.destrocaInfo}</strong>
+                  </div>
+                ` : ''}
+              </div>
+
+              ${item.detailHtml ? `<div class="text-[11px] text-slate-300 leading-relaxed">${item.detailHtml}</div>` : ''}
+
+              ${item.statusCategory === 'pending' ? `
+                <div class="pt-0.5">
+                  <button type="button" class="btn-open-pending-action-modal px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-[11px] transition">
+                    Abrir nas Notificações Ativas →
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+
+        body.querySelectorAll('.btn-delete-user-notif').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const k = btn.dataset.notifKey;
+            hideNotifKeyForCurrentUser(k);
+            openNotificationsHistoryModal();
+            showToast('Notificação eliminada apenas da sua lista.');
+          });
+        });
+
+        body.querySelectorAll('.btn-open-pending-action-modal').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            closeNotificationsHistoryModal();
+            openNotificationsModal();
+          });
+        });
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeNotificationsHistoryModal() {
+      const modal = document.getElementById('notificationsHistoryModal');
+      if (modal) modal.classList.add('hidden');
     }
 
     let renderedMonths = [];
@@ -3168,6 +3672,13 @@
       return el.scaleNum ? String(el.scaleNum) : getFirstAndLastName(el.name);
     }
 
+    function formatOwnerInParens(ownerEl) {
+      if (!ownerEl) return '';
+      const ownerName = getFirstAndLastName(ownerEl.name) || formatElementScaleOnly(ownerEl);
+      const ownerScale = ownerEl.scaleNum ? ` #${ownerEl.scaleNum}` : '';
+      return ownerName ? ` (${ownerName}${ownerScale})` : '';
+    }
+
     /* ==================== UTILITÁRIOS DE DATA ==================== */
 
     function parseDateISO(iso) {
@@ -3381,44 +3892,45 @@
       const nameB = objB ? getFirstAndLastName(objB.name) : 'B';
       const nameC = objC ? getFirstAndLastName(objC.name) : 'C';
 
-      const setRestFromSwap = (noteText) => {
-        items = [{ code: 'F', swapped: false, note: noteText }];
+      const curElObj = getElementById(elId);
+      const setRestFromSwap = (noteText, coveringEl = null, ownerEl = curElObj) => {
+        items = [{ code: 'F', swapped: false, swapFolga: true, doerEl: coveringEl || curElObj, ownerEl: ownerEl || curElObj, note: noteText }];
       };
 
       if (rule.subType === '1_2') {
         if (phase === 0) {
-          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`);
+          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objB, objA);
           if (elId === elB) items = [
             { code: 'T1', swapped: false, note: '' },
-            { code: 'T3', swapped: true, note: `Troca 1/2: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameA}` }
+            { code: 'T3', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 1/2: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameA}` }
           ];
           if (elId === elC) items = [{ code: 'T0', swapped: false, note: '' }];
         } else if (phase === 1) {
-          if (elId === elA) items = [{ code: 'T2', swapped: true, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameB}` }];
-          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu ${getCustomShiftSigla('T2')} (08-19))`);
+          if (elId === elA) items = [{ code: 'T2', swapped: true, doerEl: objA, ownerEl: objB, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameB}` }];
+          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objA, objB);
           if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
         } else if (phase === 2) {
           if (elId === elA) items = [{ code: 'T0', swapped: false, note: '' }];
-          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu ${getCustomShiftSigla('T3')} (16-00))`);
+          if (elId === elB) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objC, objB);
           if (elId === elC) items = [
             { code: 'T1', swapped: false, note: '' },
-            { code: 'T3', swapped: true, note: `Troca 1/2: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameB}` }
+            { code: 'T3', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 1/2: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameB}` }
           ];
         } else if (phase === 3) {
           if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
-          if (elId === elB) items = [{ code: 'T2', swapped: true, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameC}` }];
-          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu ${getCustomShiftSigla('T2')} (08-19))`);
+          if (elId === elB) items = [{ code: 'T2', swapped: true, doerEl: objB, ownerEl: objC, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameC}` }];
+          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameB} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objB, objC);
         } else if (phase === 4) {
           if (elId === elA) items = [
             { code: 'T1', swapped: false, note: '' },
-            { code: 'T3', swapped: true, note: `Troca 1/2: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameC}` }
+            { code: 'T3', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 1/2: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameC}` }
           ];
           if (elId === elB) items = [{ code: 'T0', swapped: false, note: '' }];
-          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu ${getCustomShiftSigla('T3')} (16-00))`);
+          if (elId === elC) setRestFromSwap(`Troca 1/2: Folga (${nameA} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objA, objC);
         } else if (phase === 5) {
-          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu ${getCustomShiftSigla('T2')} (08-19))`);
+          if (elId === elA) setRestFromSwap(`Troca 1/2: Folga (${nameC} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objC, objA);
           if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
-          if (elId === elC) items = [{ code: 'T2', swapped: true, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameA}` }];
+          if (elId === elC) items = [{ code: 'T2', swapped: true, doerEl: objC, ownerEl: objA, note: `Troca 1/2: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameA}` }];
         }
       } else if (rule.subType === '2_4') {
         const elev = rule.elevador || '16-00';
@@ -3427,22 +3939,22 @@
           if (phase === 0) {
             if (elId === elA) {
               if (elev === '16-00') {
-                items = [{ code: 'T0', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameC}` }];
+                items = [{ code: 'T0', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameC}` }];
               } else if (d >= 6) {
-                items = [{ code: 'T0', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameC}` }];
+                items = [{ code: 'T0', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameC}` }];
               } else {
-                setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`);
+                setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T3')} (16-00))`, objB, objA);
               }
             }
             if (elId === elB) items = [
               { code: 'T1', swapped: false, note: '' },
-              { code: 'T3', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameA}` }
+              { code: 'T3', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameA}` }
             ];
             if (elId === elC) {
               if (elev === '16-00') {
-                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T0')} (00-08))`);
+                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objA, objC);
               } else if (d >= 6) {
-                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T0')} (00-08))`);
+                setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objA, objC);
               } else {
                 items = [{ code: 'T0', swapped: false, note: '' }];
               }
@@ -3452,13 +3964,13 @@
             if (elId === elB) items = [{ code: 'T2', swapped: false, note: '' }];
             if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
           } else if (phase === 2) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T0')} (00-08))`);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objB, objA);
             if (elId === elB) items = [
-              { code: 'T0', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameA}` }
+              { code: 'T0', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameA}` }
             ];
             if (elId === elC) items = [
               { code: 'T1', swapped: false, note: '' },
-              { code: 'T3', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameB}` }
+              { code: 'T3', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameB}` }
             ];
           } else if (phase === 3) {
             if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
@@ -3467,11 +3979,11 @@
           } else if (phase === 4) {
             if (elId === elA) items = [
               { code: 'T1', swapped: false, note: '' },
-              { code: 'T3', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameC}` }
+              { code: 'T3', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) próprio + ${getCustomShiftSigla('T3')} (16-00) de ${nameC}` }
             ];
-            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T0')} (00-08))`);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T0')} (00-08))`, objC, objB);
             if (elId === elC) items = [
-              { code: 'T0', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameB}` }
+              { code: 'T0', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 2/4: faz ${getCustomShiftSigla('T0')} (00-08) de ${nameB}` }
             ];
           } else if (phase === 5) {
             if (elId === elA) items = [{ code: 'T2', swapped: false, note: '' }];
@@ -3480,70 +3992,70 @@
           }
         } else if (elev === '08-16') {
           if (phase === 0) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T1')} (08-16))`);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T1')} (08-16))`, objB, objA);
             if (elId === elB) items = [
-              { code: 'T1', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) de ${nameA} + T3 (16-00) próprio` },
+              { code: 'T1', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) de ${nameA} + T3 (16-00) próprio` },
               { code: 'T3', swapped: false, note: '' }
             ];
             if (elId === elC) items = [{ code: 'T0', swapped: false, note: '' }];
           } else if (phase === 1) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T2')} (08-19))`);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: Folga (${nameB} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objB, objA);
             if (elId === elB) items = [
-              { code: 'T2', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameA}` }
+              { code: 'T2', swapped: true, doerEl: objB, ownerEl: objA, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameA}` }
             ];
             if (elId === elC) items = [{ code: 'F', swapped: false, note: '' }];
           } else if (phase === 2) {
             if (elId === elA) items = [
-              { code: 'T1', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) de ${nameC} + T3 (16-00) próprio` },
+              { code: 'T1', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) de ${nameC} + T3 (16-00) próprio` },
               { code: 'T3', swapped: false, note: '' }
             ];
             if (elId === elB) items = [{ code: 'T0', swapped: false, note: '' }];
-            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T1')} (08-16))`);
+            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T1')} (08-16))`, objA, objC);
           } else if (phase === 3) {
             if (elId === elA) items = [
-              { code: 'T2', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameC}` }
+              { code: 'T2', swapped: true, doerEl: objA, ownerEl: objC, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameC}` }
             ];
             if (elId === elB) items = [{ code: 'F', swapped: false, note: '' }];
-            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T2')} (08-19))`);
+            if (elId === elC) setRestFromSwap(`Troca 2/4: Folga (${nameA} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objA, objC);
           } else if (phase === 4) {
             if (elId === elA) items = [{ code: 'T0', swapped: false, note: '' }];
-            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T1')} (08-16))`);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T1')} (08-16))`, objC, objB);
             if (elId === elC) items = [
-              { code: 'T1', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) de ${nameB} + T3 (16-00) próprio` },
+              { code: 'T1', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 2/4: faz ${getCustomShiftSigla('T1')} (08-16) de ${nameB} + T3 (16-00) próprio` },
               { code: 'T3', swapped: false, note: '' }
             ];
           } else if (phase === 5) {
             if (elId === elA) items = [{ code: 'F', swapped: false, note: '' }];
-            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T2')} (08-19))`);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: Folga (${nameC} faz o seu ${getCustomShiftSigla('T2')} (08-19))`, objC, objB);
             if (elId === elC) items = [
-              { code: 'T2', swapped: true, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameB}` }
+              { code: 'T2', swapped: true, doerEl: objC, ownerEl: objB, note: `Troca 2/4: faz ${getCustomShiftSigla('T2')} (08-19) de ${nameB}` }
             ];
           }
         } else if (elev === '08-19') {
           const baseCode = CYCLE_SEQUENCE[mod((elId === elA ? 4 : elId === elB ? 2 : 0) + d, 6)];
           items = [{ code: baseCode, swapped: false, note: '' }];
-          const addSwappedShift = (code, noteText) => {
+          const addSwappedShift = (code, noteText, ownerEl) => {
             items = items.filter((it) => it.code !== 'F');
-            items.unshift({ code, swapped: true, note: noteText });
+            items.unshift({ code, swapped: true, doerEl: curElObj, ownerEl, note: noteText });
           };
           if (phase === 0) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu ${getCustomShiftSigla('T2')}`);
-            if (elId === elB) addSwappedShift('T2', `Troca 2/4: faz ${getCustomShiftSigla('T2')} de ${nameA}`);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu ${getCustomShiftSigla('T2')}`, objB, objA);
+            if (elId === elB) addSwappedShift('T2', `Troca 2/4: faz ${getCustomShiftSigla('T2')} de ${nameA}`, objA);
           } else if (phase === 1) {
-            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu ${getCustomShiftSigla('T1')}`);
-            if (elId === elA) addSwappedShift('T1', `Troca 2/4: faz ${getCustomShiftSigla('T1')} de ${nameC}`);
+            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu ${getCustomShiftSigla('T1')}`, objA, objC);
+            if (elId === elA) addSwappedShift('T1', `Troca 2/4: faz ${getCustomShiftSigla('T1')} de ${nameC}`, objC);
           } else if (phase === 2) {
-            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu ${getCustomShiftSigla('T2')}`);
-            if (elId === elA) addSwappedShift('T2', `Troca 2/4: faz ${getCustomShiftSigla('T2')} de ${nameC}`);
+            if (elId === elC) setRestFromSwap(`Troca 2/4: ${nameA} faz o seu ${getCustomShiftSigla('T2')}`, objA, objC);
+            if (elId === elA) addSwappedShift('T2', `Troca 2/4: faz ${getCustomShiftSigla('T2')} de ${nameC}`, objC);
           } else if (phase === 3) {
-            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu ${getCustomShiftSigla('T1')}`);
-            if (elId === elC) addSwappedShift('T1', `Troca 2/4: faz ${getCustomShiftSigla('T1')} de ${nameB}`);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu ${getCustomShiftSigla('T1')}`, objC, objB);
+            if (elId === elC) addSwappedShift('T1', `Troca 2/4: faz ${getCustomShiftSigla('T1')} de ${nameB}`, objB);
           } else if (phase === 4) {
-            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu ${getCustomShiftSigla('T2')}`);
-            if (elId === elC) addSwappedShift('T2', `Troca 2/4: faz ${getCustomShiftSigla('T2')} de ${nameB}`);
+            if (elId === elB) setRestFromSwap(`Troca 2/4: ${nameC} faz o seu ${getCustomShiftSigla('T2')}`, objC, objB);
+            if (elId === elC) addSwappedShift('T2', `Troca 2/4: faz ${getCustomShiftSigla('T2')} de ${nameB}`, objB);
           } else if (phase === 5) {
-            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu ${getCustomShiftSigla('T1')}`);
-            if (elId === elB) addSwappedShift('T1', `Troca 2/4: faz ${getCustomShiftSigla('T1')} de ${nameA}`);
+            if (elId === elA) setRestFromSwap(`Troca 2/4: ${nameB} faz o seu ${getCustomShiftSigla('T1')}`, objB, objA);
+            if (elId === elB) addSwappedShift('T1', `Troca 2/4: faz ${getCustomShiftSigla('T1')} de ${nameA}`, objA);
           }
         }
       }
@@ -3682,6 +4194,8 @@
               items.push({
                 code: turnoEl2Clean,
                 swapped: true,
+                doerEl: e1Obj,
+                ownerEl: e2Obj,
                 pending: rulePending,
                 note: `${pendPrefix}Acumula ${turnoEl2Desc} de ${name2} (mantém ${turnoEl1Desc || 'turno próprio'})`
               });
@@ -3694,6 +4208,8 @@
                   code: 'F',
                   swapped: false,
                   swapFolga: true,
+                  doerEl: e1Obj,
+                  ownerEl: e2Obj,
                   swappedShiftCode: String(turnoEl2Clean || '').toUpperCase(),
                   pending: rulePending,
                   note: `${pendPrefix}Folga derivada de troca (${name1} acumula ${turnoEl2Desc})`
@@ -3714,6 +4230,8 @@
                   code: 'F',
                   swapped: false,
                   swapFolga: true,
+                  doerEl: e2Obj || e1Obj,
+                  ownerEl: e1Obj,
                   swappedShiftCode: String(turnoEl1 || '').toUpperCase(),
                   pending: rulePending,
                   note: `${pendPrefix}Folga derivada de troca (${name2} faz ${turnoEl1Desc})`
@@ -3722,6 +4240,7 @@
                 items = items.filter((it) => it.code !== 'F');
               }
             } else if (elId === el2 || isPendingTarget) {
+              const curDoerObj = getElementById(elId);
               items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, turnoEl1);
               items = items.filter((it) => it.code !== 'F');
 
@@ -3739,6 +4258,8 @@
                   ? {
                       ...it,
                       swapped: true,
+                      doerEl: curDoerObj,
+                      ownerEl: e1Obj,
                       pending: it.pending || rulePending,
                       note: `${pendPrefix}Faz ${turnoEl1Desc} de ${name1}${extraNote}`
                     }
@@ -3748,6 +4269,8 @@
                 items.push({
                   code: turnoEl1,
                   swapped: true,
+                  doerEl: curDoerObj,
+                  ownerEl: e1Obj,
                   pending: rulePending,
                   note: `${pendPrefix}Faz ${turnoEl1Desc} de ${name1}${extraNote}`
                 });
@@ -3762,6 +4285,8 @@
               items.push({
                 code: turnoEl2Clean,
                 swapped: true,
+                doerEl: e1Obj,
+                ownerEl: e2Obj,
                 pending: rulePending,
                 note: `${pendPrefix}Destroca (ref. ${formatDatePT(dataTroca)}): faz ${turnoEl2Desc} de ${name2}`
               });
@@ -3774,6 +4299,8 @@
                   code: 'F',
                   swapped: false,
                   swapFolga: true,
+                  doerEl: e1Obj,
+                  ownerEl: e2Obj,
                   swappedShiftCode: String(turnoEl2Clean || '').toUpperCase(),
                   pending: rulePending,
                   note: `${pendPrefix}Folga derivada de destroca (ref. ${formatDatePT(dataTroca)}: ${name1} faz ${turnoEl2Desc})`
@@ -3803,6 +4330,8 @@
                 items.push({
                   code: rawAccShift,
                   swapped: true,
+                  doerEl: e1Obj,
+                  ownerEl: candElObj,
                   pending: true,
                   note: `[Por autorizar] Destroca proposta por ${candName} (ref. ${formatDatePT(dataTroca)}): faz ${accShiftDesc}`
                 });
@@ -3815,6 +4344,8 @@
                     code: 'F',
                     swapped: false,
                     swapFolga: true,
+                    doerEl: e1Obj,
+                    ownerEl: candElObj,
                     swappedShiftCode: String(rawAccShift || '').toUpperCase(),
                     pending: true,
                     note: `[Por autorizar] Folga derivada da destroca proposta (ref. ${formatDatePT(dataTroca)}: ${name1} faz ${accShiftDesc})`
@@ -4937,6 +5468,7 @@
                 el1,
                 el2: targetIds.length === 1 ? targetIds[0] : null,
                 targetIds,
+                originalTargetIds: [...targetIds],
                 shiftCode1,
                 shiftCode2: '',
                 shiftCode: shiftCode1,
@@ -5103,12 +5635,16 @@
       return getFirstAndLastName(el.name);
     }
 
-    function createColoredElementRowHTML(el, items, isFullWidthMonth = true, useScaleName = false) {
+    function createColoredElementRowHTML(el, items, isFullWidthMonth = true, useScaleName = false, showOwnerParens = false) {
       const primaryItem = items[0];
       const cfg = getShiftConfig(primaryItem.code);
       const hasAnyPending = items.some((it) => it.pending);
       const hasAnySwap = items.some((it) => it.swapped || it.swapFolga);
-      const codesText = items.map((it) => getShiftConfig(it.code).code).join('+');
+      const codesText = items.map((it) => {
+        const codeLabel = getShiftConfig(it.code).code;
+        const ownerTag = showOwnerParens && it.ownerEl ? formatOwnerInParens(it.ownerEl) : '';
+        return `${codeLabel}${ownerTag}`;
+      }).join('+');
       const scaleLabel = useScaleName ? formatElementScaleNameOnly(el) : formatElementScaleOnly(el);
 
       const widthClass = isFullWidthMonth ? 'w-full' : (useScaleName ? 'min-w-[118px]' : 'min-w-[92px]');
@@ -5244,7 +5780,23 @@
             content.innerHTML = `<span class="text-[10px] text-slate-600 text-center">—</span>`;
           } else {
             items.forEach((it) => {
-              content.innerHTML += createShiftBadgeHTML(it, 'individual-wide');
+              const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending);
+              if (!hasSwap) {
+                content.innerHTML += createShiftBadgeHTML(it, 'individual-wide');
+              } else {
+                const cfg = getShiftConfig(it.code);
+                const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
+                const doerEl = it.doerEl || elObj;
+                const doerScale = doerEl && doerEl.scaleNum ? `Nr.${doerEl.scaleNum}` : (doerEl ? getFirstAndLastName(doerEl.name) : '');
+                const ownerParens = it.ownerEl ? formatOwnerInParens(it.ownerEl) : '';
+                content.innerHTML += `
+                  <div class="w-full flex flex-col items-center justify-center rounded-lg px-1 py-1 leading-tight shadow-xs ${swapClass}"
+                    style="background-color:${cfg.bg};color:${cfg.text};">
+                    <span class="text-xs sm:text-sm font-extrabold tracking-wide">${cfg.code}</span>
+                    <span class="text-[9px] font-bold opacity-95 truncate max-w-full">${doerScale}${ownerParens}</span>
+                  </div>
+                `;
+              }
             });
           }
         } else if (activeScheduledElements.length === 0) {
@@ -5258,7 +5810,7 @@
             elementsToDisplay.forEach((el) => {
               const items = getDayItemsForElement(el.id, dateISO);
               if (items.length === 0) return;
-              content.innerHTML += createColoredElementRowHTML(el, items, true);
+              content.innerHTML += createColoredElementRowHTML(el, items, true, false, true);
             });
           } else {
             const orderedTodos = getOrderedElementsForTodos(dateISO);
@@ -5424,19 +5976,27 @@
           const isOwnElement = Number(el.id) === Number(getCurrentUserId());
           const note = isOwnElement && hasAnyNoteForElementOnDate(dISO, el.id);
 
+          const renderWeekShiftChips = (shiftItems) => shiftItems.map((it) => {
+            const cfg = getShiftConfig(it.code);
+            const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
+            const ownerSuffix = it.ownerEl ? ` <span class="font-semibold opacity-95">${formatOwnerInParens(it.ownerEl)}</span>` : '';
+            return `<span class="inline-flex items-center gap-1 font-extrabold rounded-md text-[10px] px-1.5 py-0.5 leading-tight ${swapClass}"
+              style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}${ownerSuffix}</span>`;
+          }).join('');
+
           if (appState.displayMode !== 'individual' && items.length > 0) {
             return `
               <div class="flex items-center gap-1">
-                ${createColoredElementRowHTML(el, items, false, true)}
+                ${createColoredElementRowHTML(el, items, false, true, true)}
                 ${note ? '<span class="text-amber-400 text-xs" title="Tem nota">📝</span>' : ''}
               </div>
             `;
           }
 
           return `
-            <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5">
-              <span class="text-[11px] font-bold text-slate-300">${formatElementShortLabel(el)}:</span>
-              ${items.length === 0 ? '<span class="text-[11px] text-slate-500">Sem escala</span>' : items.map((it) => createShiftBadgeHTML(it, 'compact')).join('')}
+            <div class="bg-slate-800/90 border border-slate-700/80 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 flex-wrap">
+              <span class="text-[11px] font-bold text-slate-300">${getFirstAndLastName(el.name)}:</span>
+              ${items.length === 0 ? '<span class="text-[11px] text-slate-500">Sem escala</span>' : renderWeekShiftChips(items)}
               ${note ? '<span class="text-amber-400 text-xs" title="Tem nota">📝</span>' : ''}
             </div>
           `;
@@ -5589,6 +6149,14 @@
         const isOwnElement = Number(el.id) === Number(getCurrentUserId());
         const notesInputsHtml = isOwnElement ? buildElementNotesHTML(dISO, el, items, 'day') : '';
 
+        const renderDayShiftBadges = (shiftItems) => shiftItems.map((it) => {
+          const cfg = getShiftConfig(it.code);
+          const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
+          const ownerSuffix = it.ownerEl ? ` <span class="font-semibold opacity-95">${formatOwnerInParens(it.ownerEl)}</span>` : '';
+          return `<span class="inline-flex items-center gap-1 font-extrabold rounded-md text-xs px-2 py-0.5 leading-tight ${swapClass}"
+            style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}${ownerSuffix}</span>`;
+        }).join('');
+
         const row = document.createElement('div');
         row.className = 'bg-slate-800/70 border border-slate-700/80 rounded-xl p-2.5 space-y-2';
         if (appState.displayMode === 'all') {
@@ -5603,7 +6171,7 @@
                 </div>
               </div>
               <div class="w-1/2 flex items-center justify-start gap-1.5 flex-wrap">
-                ${items.length === 0 ? '<span class="text-xs text-slate-500">Sem escala</span>' : items.map((it) => createShiftBadgeHTML(it, 'normal')).join('')}
+                ${items.length === 0 ? '<span class="text-xs text-slate-500">Sem escala</span>' : renderDayShiftBadges(items)}
               </div>
             </div>
             ${swapNotes ? `<div class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-2.5 py-1">${swapNotes}</div>` : ''}
@@ -5619,7 +6187,7 @@
                 </div>
               </div>
               <div class="w-1/2 flex items-center justify-start gap-1.5 flex-wrap">
-                ${items.length === 0 ? '<span class="text-xs text-slate-500">Sem escala</span>' : items.map((it) => createShiftBadgeHTML(it, 'normal')).join('')}
+                ${items.length === 0 ? '<span class="text-xs text-slate-500">Sem escala</span>' : renderDayShiftBadges(items)}
               </div>
             </div>
             ${swapNotes ? `<div class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-2.5 py-1">${swapNotes}</div>` : ''}
@@ -5778,6 +6346,16 @@
           const isOwnModalEl = myUidModal && Number(el.id) === Number(myUidModal);
           const notesInputsHtml = isOwnModalEl ? buildElementNotesHTML(dateISO, el, items, 'modal') : '';
 
+          const badgesHtml = items.length === 0
+            ? '<span class="text-xs text-slate-500">Sem escala</span>'
+            : items.map((it) => {
+                const cfg = getShiftConfig(it.code);
+                const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
+                const ownerSuffix = it.ownerEl ? ` <span class="font-semibold opacity-95">${formatOwnerInParens(it.ownerEl)}</span>` : '';
+                return `<span class="inline-flex items-center gap-1 font-extrabold rounded-md text-xs px-2 py-0.5 leading-tight ${swapClass}"
+                  style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}${ownerSuffix}</span>`;
+              }).join('');
+
           html += `
             <div class="bg-slate-800/80 border ${isPref ? 'border-amber-400/70' : 'border-slate-700'} rounded-2xl p-3 space-y-2">
               <div class="flex items-center justify-between gap-2">
@@ -5790,8 +6368,8 @@
                     ${el.category ? `${el.category} • ` : ''}Nr.: ${el.scaleNum || '—'}${el.srh ? ` • SRH: ${el.srh}` : ''}
                   </div>
                 </div>
-                <div class="flex items-center gap-1.5">
-                  ${items.length === 0 ? '<span class="text-xs text-slate-500">Sem escala</span>' : items.map((it) => createShiftBadgeHTML(it, 'normal')).join('')}
+                <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                  ${badgesHtml}
                 </div>
               </div>
               ${swapNotes ? `<div class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-2.5 py-1">${swapNotes}</div>` : ''}
@@ -8975,6 +9553,7 @@
           el1,
           el2: targetIds.length === 1 ? targetIds[0] : null,
           targetIds,
+          originalTargetIds: [...targetIds],
           shiftCode1,
           shiftCode2: '',
           shiftCode: shiftCode1,
@@ -10050,6 +10629,8 @@
             renderActiveView();
           } else if (action === 'elements') {
             openElementsModal();
+          } else if (action === 'notifications-history') {
+            openNotificationsHistoryModal();
           } else if (action === 'guests') {
             openGuestsModal();
           } else if (action === 'schedule') {
@@ -10066,6 +10647,35 @@
         });
       });
 
+      document.getElementById('btnCloseNotificationsHistoryModal')?.addEventListener('click', closeNotificationsHistoryModal);
+      document.querySelectorAll('.notif-hist-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          notifHistDirectionFilter = btn.dataset.notifTab || 'all';
+          openNotificationsHistoryModal();
+        });
+      });
+      document.querySelectorAll('.notif-hist-status').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          notifHistStatusFilter = btn.dataset.notifStatus || 'all';
+          openNotificationsHistoryModal();
+        });
+      });
+      document.getElementById('btnClearAnsweredNotifHistory')?.addEventListener('click', () => {
+        const answeredEntries = buildUserNotificationHistoryEntries().filter((e) => e.statusCategory === 'answered');
+        if (answeredEntries.length === 0) {
+          showToast('Não existem notificações respondidas para limpar.');
+          return;
+        }
+        const prefs = getCurrentUserPrefs();
+        if (!Array.isArray(prefs.hiddenNotifKeys)) prefs.hiddenNotifKeys = [];
+        answeredEntries.forEach((e) => {
+          if (!prefs.hiddenNotifKeys.includes(e.key)) prefs.hiddenNotifKeys.push(e.key);
+        });
+        saveState();
+        if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+        openNotificationsHistoryModal();
+        showToast(`${answeredEntries.length} notificação(ões) respondida(s) removida(s) da sua lista.`);
+      });
       document.getElementById('btnCloseBackupModal').addEventListener('click', closeBackupModal);
       document.getElementById('btnBackupShareDrive').addEventListener('click', () => {
         closeBackupModal();
