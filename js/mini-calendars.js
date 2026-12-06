@@ -410,8 +410,13 @@
         });
       }
 
-      // Verifica se um elemento tem Troca Normal com outros elementos no dia (ou no intervalo se definido)
-      function hasNormalSwapOnDateOrRangeForElement(elId, dateISO, endDateISO = '') {
+      function getCertasCompatibleNormalCodes(subType = activeCertasSubType) {
+        return subType === '1_2' ? new Set(['T0', 'T1']) : new Set(['T1', 'T2']);
+      }
+
+      // Verifica se um elemento tem Troca Normal com outros elementos no dia (ou no intervalo se definido).
+      // Se `allowedCodesSet` for passado, devolve `true` apenas quando existir uma Troca Normal INCOMPATÍVEL.
+      function hasNormalSwapOnDateOrRangeForElement(elId, dateISO, endDateISO = '', allowedCodesSet = null) {
         const idNum = Number(elId);
         if (!idNum || !dateISO) return false;
         const endCheck = (endDateISO && endDateISO >= dateISO) ? endDateISO : dateISO;
@@ -431,14 +436,30 @@
           }
           if (!involved.has(idNum)) return false;
 
-          if (rule.startDate && rule.startDate >= dateISO && rule.startDate <= endCheck) return true;
-          if (rule.endDate && rule.endDate >= dateISO && rule.endDate <= endCheck) return true;
-          if (Array.isArray(rule.acceptedBy)) {
-            if (rule.acceptedBy.some((acc) => acc && acc.endDate && acc.endDate >= dateISO && acc.endDate <= endCheck)) {
-              return true;
-            }
+          const matchedShiftRaws = [];
+          if (rule.startDate && rule.startDate >= dateISO && rule.startDate <= endCheck) {
+            matchedShiftRaws.push(rule.shiftCode1 || rule.shiftCode || '');
           }
-          return false;
+          if (rule.endDate && rule.endDate >= dateISO && rule.endDate <= endCheck) {
+            matchedShiftRaws.push(rule.shiftCode2 || rule.shiftCode || '');
+          }
+          if (Array.isArray(rule.acceptedBy)) {
+            rule.acceptedBy.forEach((acc) => {
+              if (acc && acc.endDate && acc.endDate >= dateISO && acc.endDate <= endCheck) {
+                matchedShiftRaws.push(acc.shiftCode2 || '');
+              }
+            });
+          }
+
+          if (matchedShiftRaws.length === 0) return false;
+          if (!(allowedCodesSet instanceof Set)) return true;
+
+          return matchedShiftRaws.some((rawShift) => {
+            const codes = typeof parseShiftCodesList === 'function'
+              ? parseShiftCodesList(rawShift)
+              : String(rawShift || '').split('+').map((c) => c.split('|')[0].trim().toUpperCase()).filter(Boolean);
+            return codes.length === 0 || !codes.every((c) => allowedCodesSet.has(c));
+          });
         });
       }
 
@@ -580,13 +601,15 @@
           trioIds = [prefId, ...startCheck.partners.map((p) => Number(p.el.id))];
         }
 
+        const allowedNormalCodes = getCertasCompatibleNormalCodes(activeCertasSubType);
         const totalDays = diffDays(startISO, endISO);
         for (let offset = 0; offset <= totalDays; offset++) {
           const curISO = addDaysISO(startISO, offset);
           for (const memberId of trioIds) {
             if (hasCertaSwapInRangeForElement(memberId, curISO, curISO)) return false;
-            if (hasNormalSwapOnDateOrRangeForElement(memberId, curISO, curISO)) return false;
-            if (getAbsenceScheduleOnDate(memberId, curISO)) return false;
+            if (hasNormalSwapOnDateOrRangeForElement(memberId, curISO, curISO, allowedNormalCodes)) return false;
+            const abs = getAbsenceScheduleOnDate(memberId, curISO);
+            if (abs && abs.code !== 'F') return false;
             if (!hasLaunchedScheduleCoveringDate(memberId, curISO)) return false;
           }
         }
