@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.16)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.17)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -876,6 +876,34 @@
           </button>
         </div>
 
+        <!-- Opções de Trocas Certas (antes das Datas) -->
+        <div id="certasTopOptionsPanel" class="hidden space-y-3 bg-slate-800/80 border border-slate-700 p-3.5 rounded-2xl">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1.5">Tipo de Troca Certa</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnSubType12" type="button" class="p-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/15 text-left transition">
+                <div class="font-extrabold text-amber-300 text-xs">Trocas 1/2 (Ciclo 6d)</div>
+                <div class="text-[10px] text-slate-300 mt-0.5">Troca T3 (16-00) e T2 (08-19) entre A, B, C</div>
+              </button>
+              <button id="btnSubType24" type="button" class="p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-left transition">
+                <div class="font-extrabold text-slate-200 text-xs">Trocas 2/4 (Ciclo 6d)</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">Rotação 2/4 com escolha do turno elevador</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Elevador exclusivo para Trocas 2/4 -->
+          <div id="elevador24Wrapper" class="hidden">
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elevador de Turnos (Trocas 2/4)</label>
+            <select id="swap24Elevador" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-semibold">
+              <option value="16-00">A inicia no Turno 3 (16-00) — Troca T3 e T0</option>
+              <option value="08-16">A inicia no Turno 1 (08-16) — Troca T1 e T2</option>
+              <option value="00-08">Modo 00-08 (Paralelo e Espelhado 16-00 / 00-08)</option>
+              <option value="08-19">Modo 08-19 (Sequencial Manhãs 08-19 / 08-16)</option>
+            </select>
+          </div>
+        </div>
+
         <!-- Datas Comuns -->
         <div class="bg-slate-800/60 p-3 rounded-2xl border border-slate-700 space-y-2.5">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -956,30 +984,6 @@
 
         <!-- PAINEL B: TROCAS CERTAS (1/2 e 2/4) -->
         <div id="certasSwapsPanel" class="hidden space-y-3 bg-slate-800/80 border border-slate-700 p-3.5 rounded-2xl">
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-300 mb-1.5">Tipo de Troca Certa</label>
-            <div class="grid grid-cols-2 gap-2">
-              <button id="btnSubType12" type="button" class="p-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/15 text-left transition">
-                <div class="font-extrabold text-amber-300 text-xs">Trocas 1/2 (Ciclo 6d)</div>
-                <div class="text-[10px] text-slate-300 mt-0.5">Troca T3 (16-00) e T2 (08-19) entre A, B, C</div>
-              </button>
-              <button id="btnSubType24" type="button" class="p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-left transition">
-                <div class="font-extrabold text-slate-200 text-xs">Trocas 2/4 (Ciclo 6d)</div>
-                <div class="text-[10px] text-slate-400 mt-0.5">Rotação 2/4 com escolha do turno elevador</div>
-              </button>
-            </div>
-          </div>
-
-          <!-- Elevador exclusivo para Trocas 2/4 -->
-          <div id="elevador24Wrapper" class="hidden">
-            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elevador de Turnos (Trocas 2/4)</label>
-            <select id="swap24Elevador" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-semibold">
-              <option value="16-00">A inicia no Turno 3 (16-00) — Troca T3 e T0</option>
-              <option value="08-16">A inicia no Turno 1 (08-16) — Troca T1 e T2</option>
-              <option value="00-08">Modo 00-08 (Paralelo e Espelhado 16-00 / 00-08)</option>
-              <option value="08-19">Modo 08-19 (Sequencial Manhãs 08-19 / 08-16)</option>
-            </select>
-          </div>
 
           <!-- 3 Elementos (A, B, C) -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1407,7 +1411,7 @@
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.12.16'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.12.17'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -8928,6 +8932,7 @@
       const btnCert = document.getElementById('btnCategoryCertas');
       const panelNorm = document.getElementById('normalSwapsPanel');
       const panelCert = document.getElementById('certasSwapsPanel');
+      const panelCertTop = document.getElementById('certasTopOptionsPanel');
       const startLbl = document.getElementById('swapStartDateLabel');
       const endLbl = document.getElementById('swapEndDateLabel');
 
@@ -8951,6 +8956,7 @@
         if (btnDestrocaCal) btnDestrocaCal.classList.remove('hidden');
         panelNorm.classList.remove('hidden');
         panelCert.classList.add('hidden');
+        if (panelCertTop) panelCertTop.classList.add('hidden');
         refreshNormalSwapSelectors();
       } else {
         btnCert.className = 'p-3 rounded-2xl border-2 border-amber-400 bg-amber-500/15 text-left transition';
@@ -8968,6 +8974,7 @@
           btnDestrocaCal.textContent = '📅 Data Final';
         }
         panelCert.classList.remove('hidden');
+        if (panelCertTop) panelCertTop.classList.remove('hidden');
         panelNorm.classList.add('hidden');
         updateCertasSubTypeUI();
       }
@@ -14031,9 +14038,23 @@
               endInp.value = '';
               updateSwapButtonsDisabledState();
             }
+            renderCertasStartMiniCalendar();
             renderCertasEndMiniCalendar();
           }, 0);
         });
+      });
+
+      document.getElementById('swap24Elevador')?.addEventListener('change', () => {
+        setTimeout(() => {
+          const startInp = document.getElementById('swapStartDate');
+          const endInp = document.getElementById('swapEndDate');
+          if (startInp && startInp.value && endInp && endInp.value && !isCertasEndDateEligible(startInp.value, endInp.value)) {
+            endInp.value = '';
+            updateSwapButtonsDisabledState();
+          }
+          renderCertasStartMiniCalendar();
+          renderCertasEndMiniCalendar();
+        }, 0);
       });
 
       ['btnCategoryNormal', 'btnCategoryCertas', 'btnSubType12', 'btnSubType24', 'swapElA', 'btnQuickSwaps'].forEach((id) => {
