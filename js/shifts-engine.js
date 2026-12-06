@@ -42,11 +42,6 @@
       if (fer) {
         return { code: 'FER', label: 'Férias', startDate: dateISO, endDate: dateISO, isManual: true };
       }
-      const hasWork = manual.some((it) => WORK_SHIFT_CODES.includes(it.code));
-      const folga = manual.find((it) => String(it.code || '').toUpperCase() === 'F');
-      if (!hasWork && (folga || manual.length === 0)) {
-        return { code: 'F', label: 'Folga', startDate: dateISO, endDate: dateISO, isManual: true };
-      }
       return null;
     }
 
@@ -83,7 +78,7 @@
       for (let d = 0; d <= totalDays; d++) {
         const curISO = addDaysISO(startDate, d);
         const abs = getAbsenceScheduleOnDate(elId, curISO);
-        if (abs) return abs;
+        if (abs && (abs.code === 'FER' || abs.code === 'FLT')) return abs;
       }
       return null;
     }
@@ -437,7 +432,6 @@
         }
       }
 
-      // Se houver turno avulso compatível com as Trocas Certas, mantém-no e deixa a Certas assumir o seu turno
       if (hasCertasOnDate && manualWorkItems.length > 0 && isManualAvulsoCompatibleWithCertas(elId, dateISO, manual)) {
         const certasCodes = new Set(items.filter((it) => WORK_SHIFT_CODES.includes(it.code)).map((it) => it.code));
         const keptManualWork = manualWorkItems
@@ -682,7 +676,6 @@
             }
           }
 
-          // Mostrar também no calendário (+ Pend.) as propostas de destroca aceites ainda por autorizar
           if (rulePending && Array.isArray(rule.acceptedBy) && rule.acceptedBy.length > 0) {
             rule.acceptedBy.forEach((acc) => {
               if (!acc || !acc.endDate || acc.endDate !== dateISO) return;
@@ -790,7 +783,6 @@
         items = computedToday
           .filter((it) => it.code !== 'T0')
           .map((it) => {
-            // Sob T0-1, a folga derivada de uma troca/destroca do T0 pertence ao dia anterior
             if (it.swapFolga && String(it.swappedShiftCode || '').toUpperCase() === 'T0') {
               return { code: 'F', swapped: false, note: '' };
             }
@@ -1471,17 +1463,15 @@
       if (codes.length >= 3) return true;
       if (codes.length === 0) return false;
 
-      // Verifica se já existem 2 turnos no próprio dia com um 3.º
       if (codes.length === 2) {
         const [x, y] = codes;
         if (!areTwoWorkShiftsCompatible(x, y)) return true;
       }
 
-      // Verifica dias adjacentes (-1 e +1) para evitar 3 turnos seguidos (ex.: T3 no dia anterior + T0 + T1 no dia, ou T2 + T3 + T0 no dia seguinte)
       const prevDate = addDaysISO(dateISO, -1);
       const nextDate = addDaysISO(dateISO, 1);
 
-      const getSimpleWorkOnAdj = (dISO, lookAtPrevForT3, lookAtNextForT0) => {
+      const getSimpleWorkOnAdj = (dISO) => {
         const manual = getManualItemsForElement(elId, dISO);
         if (manual !== null) {
           return manual.map((it) => String(it.code || '').trim().toUpperCase()).filter((c) => WORK_SHIFT_CODES.includes(c));
@@ -1491,10 +1481,9 @@
         return [];
       };
 
-      const prevWork = getSimpleWorkOnAdj(prevDate, true, false);
-      const nextWork = getSimpleWorkOnAdj(nextDate, false, true);
+      const prevWork = getSimpleWorkOnAdj(prevDate);
+      const nextWork = getSimpleWorkOnAdj(nextDate);
 
-      // Se o dia anterior termina em T3 e o dia atual tem T0 e T1 (ou se dia atual já tinha T1+T3 e adiciona T0)
       const hasT0 = codes.includes('T0');
       const hasT1 = codes.includes('T1');
       const hasT2 = codes.includes('T2');
@@ -1523,12 +1512,10 @@
       const hasFolga = codes.includes('F');
       const workCodes = codes.filter((c) => WORK_SHIFT_CODES.includes(c));
 
-      // Folga avulsa não interfere na rotação das Trocas Certas
       if (hasFolga && workCodes.length === 0) return true;
 
       if (wouldCauseThreeConsecutiveShifts(elId, dateISO, workCodes)) return false;
 
-      // Calcula qual o turno principal previsto pela Troca Certa neste dia para este elemento
       let certasItems = [];
       const baseCode = getEffectiveBaseShift(elId, dateISO);
       certasItems = baseCode ? [{ code: baseCode, swapped: false, note: '' }] : [];
@@ -1537,7 +1524,6 @@
       }
       const certasWork = certasItems.map((it) => String(it.code || '').trim().toUpperCase()).filter((c) => WORK_SHIFT_CODES.includes(c));
 
-      // Se o utilizador colocou um turno avulso de trabalho, verifica compatibilidade com o turno da Troca Certa
       for (const wCode of workCodes) {
         for (const cCode of certasWork) {
           if (wCode !== cCode && !areTwoWorkShiftsCompatible(wCode, cCode)) {
@@ -1546,7 +1532,6 @@
         }
       }
 
-      // Garante que combinando o turno avulso com o turno da Troca Certa não ficam 3 turnos seguidos
       const combinedWork = Array.from(new Set([...workCodes, ...certasWork]));
       if (combinedWork.length >= 3) return false;
       if (combinedWork.length === 2 && !areTwoWorkShiftsCompatible(combinedWork[0], combinedWork[1])) {
@@ -1561,8 +1546,6 @@
       const compatible = [];
 
       const is12 = subType === '1_2';
-      // Em 1/2 só trocam T3 e T2; logo T0 e T1 não entram em conflito.
-      // Em 2/4 trocam T3 e T0; logo T1 e T2 não entram em conflito.
       const allowedNonConflictingCodes = is12 ? new Set(['T0', 'T1']) : new Set(['T1', 'T2']);
 
       (appState.swapRules || []).forEach((rule) => {
