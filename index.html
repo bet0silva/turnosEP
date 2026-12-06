@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.17)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.18)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1411,7 +1411,7 @@
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.12.17'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.12.18'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -13592,12 +13592,12 @@
               { label: '+2 Ciclos (12d)', iso: addDaysISO(startISO, 11) },
               { label: '+4 Ciclos (24d)', iso: addDaysISO(startISO, 23) }
             ]);
-        const quickChipsHtml = rawChips.filter((q) => isCertasEndDateEligible(startISO, q.iso, prefId)).map((q) => `
+        const quickChipsHtml = !startISO ? '' : rawChips.filter((q) => isCertasEndDateEligible(startISO, q.iso, prefId)).map((q) => `
           <button type="button" data-quick-end="${q.iso}"
             class="certas-end-quick-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600/40 border border-slate-600 hover:border-sky-400 text-[9px] font-bold text-sky-200 transition">
             ${q.label} (${formatDatePT(q.iso).slice(0, 5)})
           </button>
-        `).join('') : '';
+        `).join('');
 
         container.innerHTML = `
           <div class="bg-slate-950/95 border border-sky-500/45 rounded-xl p-2.5 space-y-1.5">
