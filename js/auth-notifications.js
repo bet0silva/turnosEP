@@ -1,0 +1,2335 @@
+/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES ==================== */
+    const SESSION_KEY = 'turnos_ep_session_v1';
+    const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.12.18'}`;
+    let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
+    let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
+    let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
+    let lastNotifCount = 0;
+    let lastAcceptedResponsesSignature = '';
+
+    function isAdmin() {
+      return Boolean(currentUser && Number(currentUser.level) === 1);
+    }
+
+    function isGuest() {
+      return Boolean(currentUser && Number(currentUser.level) === 3);
+    }
+
+    function canCreateCustomShifts() {
+      // Níveis 1 e 2 podem criar turnos personalizados; Nível 3 não pode
+      return !isGuest();
+    }
+
+    function getGuestById(id) {
+      return (appState.guests || []).find((g) => Number(g.id) === Number(id)) || null;
+    }
+
+    function getCurrentUserId() {
+      if (!currentUser || isGuest()) return null;
+      return Number(currentUser.id);
+    }
+
+    function userHasOwnSchedule(uid = getCurrentUserId()) {
+      if (!uid) return false;
+      return appState.schedules.some((s) => Number(s.elementId) === Number(uid));
+    }
+
+    function canUserAutoSyncToDrive() {
+      if (!currentUser || isGuest()) return false;
+      if (isAdmin()) return true;
+      return userHasOwnSchedule(getCurrentUserId());
+    }
+
+    function getUserNotePrefix() {
+      if (isGuest() && currentUser.id) return `g${currentUser.id}|`;
+      const uid = getCurrentUserId();
+      return uid !== null && uid > 0 ? `u${uid}|` : '';
+    }
+
+    function getUserPrefKey() {
+      if (isGuest() && currentUser.id) return `g_${currentUser.id}`;
+      const uid = getCurrentUserId();
+      return uid !== null && uid > 0 ? String(uid) : '0';
+    }
+
+    function getCurrentUserPrefs() {
+      if (!appState.userPrefs || typeof appState.userPrefs !== 'object') {
+        appState.userPrefs = {};
+      }
+      const key = getUserPrefKey();
+      if (!appState.userPrefs[key]) {
+        appState.userPrefs[key] = {
+          appBgColor: '#ffffff',
+          t1Minus1: false,
+          shifts: JSON.parse(JSON.stringify(DEFAULT_SHIFTS))
+        };
+      }
+      const prefs = appState.userPrefs[key];
+      if (prefs.t1Minus1 === undefined) {
+        prefs.t1Minus1 = false;
+      }
+      if (!Array.isArray(prefs.hiddenNotifKeys)) {
+        prefs.hiddenNotifKeys = [];
+      }
+      if (!prefs.shifts || typeof prefs.shifts !== 'object') {
+        prefs.shifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
+      }
+      // Garante que os turnos base existem sempre com Nome e Horário originais bloqueados
+      CORE_SHIFT_KEYS.forEach((k) => {
+        const def = DEFAULT_SHIFTS[k];
+        const cur = prefs.shifts[k] || {};
+        prefs.shifts[k] = {
+          code: cur.code || def.code,
+          label: def.label,
+          hours: def.hours,
+          bg: cur.bg || def.bg,
+          text: cur.text || def.text
+        };
+      });
+      return prefs;
+    }
+
+    function getUserShifts() {
+      return getCurrentUserPrefs().shifts;
+    }
+
+    function getUserAppBgColor() {
+      return getCurrentUserPrefs().appBgColor || '#ffffff';
+    }
+
+    function getUserT1Minus1() {
+      return Boolean(getCurrentUserPrefs().t1Minus1);
+    }
+
+    function isSwapRuleVisibleInCalendar(rule) {
+      if (!rule) return false;
+      const status = rule.status || 'approved';
+      if (status === 'rejected') return false;
+      if (status === 'approved') return true;
+      if (swapVisibilityMode === 'all_with_pending') {
+        if (isAdmin()) return true;
+        const uid = getCurrentUserId();
+        if (!uid) return false;
+        const participants = getSwapParticipants(rule);
+        return participants.includes(uid);
+      }
+      return false;
+    }
+
+    function isSwapRulePending(rule) {
+      return Boolean(rule && rule.status === 'pending');
+    }
+
+    function getSwapParticipants(rule) {
+      if (!rule) return [];
+      if (rule.category === 'certas') {
+        return [Number(rule.elA), Number(rule.elB), Number(rule.elC)].filter((n) => !Number.isNaN(n) && n > 0);
+      }
+      const ids = new Set();
+      if (Number(rule.el1) > 0) ids.add(Number(rule.el1));
+      if (Number(rule.el2) > 0) ids.add(Number(rule.el2));
+      if (rule.status === 'pending' && Array.isArray(rule.targetIds)) {
+        rule.targetIds.forEach((tid) => {
+          if (Number(tid) > 0) ids.add(Number(tid));
+        });
+      }
+      return Array.from(ids);
+    }
+
+    function loadSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return null;
+        const s = JSON.parse(raw);
+        if (!s || !s.email) return null;
+        const emailLower = String(s.email).trim().toLowerCase();
+
+        if (s.isGuest || Number(s.level) === 3) {
+          const g = (appState.guests || []).find(
+            (item) => String(item.email || '').trim().toLowerCase() === emailLower
+          );
+          if (!g) return null;
+          return {
+            id: Number(g.id),
+            email: String(g.email).trim(),
+            level: 3,
+            isGuest: true,
+            hostElementId: g.hostElementId ? Number(g.hostElementId) : null,
+            preferredElementId: g.preferredElementId ? Number(g.preferredElementId) : null
+          };
+        }
+
+        const el = appState.elements.find(
+          (e) => Number(e.id) === Number(s.id) &&
+            String(e.email || '').trim().toLowerCase() === emailLower
+        ) || appState.elements.find(
+          (e) => String(e.email || '').trim().toLowerCase() === emailLower
+        );
+        if (!el) return null;
+        return { id: Number(el.id), email: String(el.email).trim(), level: Number(el.level || 2), isGuest: false };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveSession(userObj) {
+      currentUser = userObj;
+      try {
+        if (userObj) localStorage.setItem(SESSION_KEY, JSON.stringify(userObj));
+        else localStorage.removeItem(SESSION_KEY);
+      } catch (e) {}
+    }
+
+    let autoOpenedNotifModalForUser = null;
+
+    function getAcceptedBroadcastResponsesForRequester(rule, uid) {
+      if (!rule || rule.category !== 'normal' || rule.status !== 'pending') return [];
+      if (Number(rule.el1) !== Number(uid) && Number(rule.requestedBy) !== Number(uid)) return [];
+      const isMulti = Boolean(rule.isBroadcast) || (Array.isArray(rule.targetIds) && rule.targetIds.length > 1) || (Array.isArray(rule.acceptedBy) && rule.acceptedBy.length > 0);
+      if (!isMulti) return [];
+
+      const list = [];
+      const seenIds = new Set();
+      if (Array.isArray(rule.acceptedBy)) {
+        rule.acceptedBy.forEach((entry) => {
+          const cid = Number(entry && entry.elementId);
+          if (cid > 0 && !seenIds.has(cid)) {
+            seenIds.add(cid);
+            list.push({
+              elementId: cid,
+              endDate: entry.endDate || '',
+              shiftCode2: entry.shiftCode2 || '',
+              acceptedAt: entry.acceptedAt || ''
+            });
+          }
+        });
+      }
+      // Compatibilidade com pedidos onde approvals[cid] === true antes de existir acceptedBy
+      if (rule.approvals && typeof rule.approvals === 'object') {
+        Object.keys(rule.approvals).forEach((k) => {
+          const cid = Number(k);
+          if (cid > 0 && cid !== Number(rule.el1) && rule.approvals[k] === true && !seenIds.has(cid)) {
+            seenIds.add(cid);
+            list.push({
+              elementId: cid,
+              endDate: rule.endDate || '',
+              shiftCode2: rule.shiftCode2 || '',
+              acceptedAt: ''
+            });
+          }
+        });
+      }
+      return list;
+    }
+
+    function getPendingSwapsAwaitingMe() {
+      const uid = getCurrentUserId();
+      if (!uid) return [];
+      return appState.swapRules.filter((r) => {
+        if (r.status !== 'pending') return false;
+        // Caso 1: Pedido dirigido a este elemento e ainda não aceitou
+        if (r.approvals && r.approvals[uid] === false) return true;
+        // Caso 2: Este elemento pediu troca para vários e já há pelo menos 1 aceitação para escolher/autorizar
+        const responses = getAcceptedBroadcastResponsesForRequester(r, uid);
+        if (responses.length > 0) return true;
+        return false;
+      });
+    }
+
+    function getPendingSwapsRequestedByOrInvolvingMe() {
+      const uid = getCurrentUserId();
+      if (!uid) return [];
+      return appState.swapRules.filter((r) => {
+        if (r.status !== 'pending') return false;
+        if (isAdmin()) return true;
+        return getSwapParticipants(r).includes(uid) || Number(r.requestedBy) === uid;
+      });
+    }
+
+    function formatShiftSiglaAndLabel(code) {
+      if (!code) return '';
+      const cleanCode = String(code).split('|')[0].trim();
+      if (cleanCode.includes('+')) {
+        return cleanCode.split('+').map((part) => {
+          const c = part.trim();
+          const cfg = getShiftConfig(c);
+          const sigla = cfg.code || c;
+          const hours = cfg.hours ? ` (${cfg.hours})` : '';
+          return `${sigla}${hours}`;
+        }).join(' + ');
+      }
+      const cfg = getShiftConfig(cleanCode);
+      const sigla = cfg.code || cleanCode;
+      const label = cfg.label || '';
+      const hours = cfg.hours ? ` (${cfg.hours})` : '';
+      return label && label !== sigla ? `${sigla} — ${label}${hours}` : `${sigla}${hours}`;
+    }
+
+    function getFinalizedSwapNotificationsForMe() {
+      const uid = getCurrentUserId();
+      if (!uid) return [];
+      return appState.swapRules.filter((r) => {
+        if (!r || r.status !== 'approved' || !r.finalConfirmationNotification) return false;
+        const notif = r.finalConfirmationNotification;
+        return Number(notif.recipientId) === Number(uid) && !notif.dismissed;
+      });
+    }
+
+    function updateNotificationsBadge(notifyIfIncreased = false) {
+      const awaitingMe = getPendingSwapsAwaitingMe();
+      const finalizedForMe = getFinalizedSwapNotificationsForMe();
+      const count = awaitingMe.length + finalizedForMe.length;
+      const badge = document.getElementById('notifBadgeCount');
+      const bellIcon = document.getElementById('notifBellIcon');
+      const bellBtn = document.getElementById('btnOpenNotifications');
+      if (badge) {
+        if (count > 0) {
+          badge.textContent = String(count);
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+      if (bellIcon) {
+        bellIcon.classList.toggle('bell-shake-anim', count > 0);
+      }
+      if (bellBtn) {
+        bellBtn.classList.toggle('border-amber-400/70', count > 0);
+        bellBtn.classList.toggle('text-amber-300', count > 0);
+      }
+      const drawerBadge = document.getElementById('drawerNotifBadge');
+      if (drawerBadge) {
+        if (count > 0) {
+          drawerBadge.textContent = String(count);
+          drawerBadge.classList.remove('hidden');
+        } else {
+          drawerBadge.classList.add('hidden');
+        }
+      }
+      const uidNow = getCurrentUserId();
+      const acceptedSig = uidNow
+        ? awaitingMe.map((r) => `${r.id}:${getAcceptedBroadcastResponsesForRequester(r, uidNow).map((x) => x.elementId).join(',')}`).join('|')
+        : '';
+      const hasNewAcceptance = Boolean(
+        notifyIfIncreased &&
+        acceptedSig &&
+        acceptedSig !== lastAcceptedResponsesSignature &&
+        count > 0 &&
+        count === lastNotifCount
+      );
+      if (notifyIfIncreased && (count > lastNotifCount || hasNewAcceptance)) {
+        showToast(hasNewAcceptance
+          ? '🔔 Um elemento aceitou o seu pedido de troca!'
+          : (finalizedForMe.length > 0 && awaitingMe.length === 0
+            ? '✅ Uma troca sua foi oficializada no Calendário!'
+            : `🔔 Tem ${count} notificação(ões) de troca!`));
+      }
+      lastNotifCount = count;
+      lastAcceptedResponsesSignature = acceptedSig;
+    }
+
+    function maybeAutoOpenNotificationsOnStartup() {
+      if (isGuest()) return;
+      const uid = getCurrentUserId();
+      if (!uid) return;
+      if (autoOpenedNotifModalForUser === uid) return;
+      const awaitingMe = getPendingSwapsAwaitingMe();
+      const finalizedForMe = getFinalizedSwapNotificationsForMe();
+      if (awaitingMe.length > 0 || finalizedForMe.length > 0) {
+        autoOpenedNotifModalForUser = uid;
+        openNotificationsModal();
+      }
+    }
+
+    function syncSwapVisibilityFilterUI() {
+      const btnApp = document.getElementById('btnSwapFilterApproved');
+      const btnPend = document.getElementById('btnSwapFilterPending');
+      if (!btnApp || !btnPend) return;
+      if (swapVisibilityMode === 'approved') {
+        btnApp.className = 'px-2 py-1 text-[11px] font-bold rounded-md bg-emerald-600 text-white shadow-xs transition';
+        btnPend.className = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
+      } else {
+        btnPend.className = 'px-2 py-1 text-[11px] font-bold rounded-md bg-amber-500 text-slate-950 shadow-xs transition';
+        btnApp.className = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
+      }
+    }
+
+    function applyRoleRestrictionsUI(forceSelectOwn = false) {
+      const admin = isAdmin();
+      const guest = isGuest();
+      const guestObj = guest && currentUser.id ? getGuestById(currentUser.id) : null;
+      if (guest && guestObj) {
+        currentUser.hostElementId = guestObj.hostElementId ? Number(guestObj.hostElementId) : null;
+        currentUser.preferredElementId = guestObj.preferredElementId ? Number(guestObj.preferredElementId) : null;
+      }
+      const el = !guest && currentUser && currentUser.id ? getElementById(currentUser.id) : null;
+
+      // Exclusivos do Administrador (Nível 1): Backup e Convidados (Nível 3)
+      document.querySelectorAll('[data-nav="backup"], [data-nav="guests"]').forEach((btn) => {
+        btn.classList.toggle('hidden', !admin);
+      });
+
+      // Nível 3 (Convidado) NÃO vê os botões rápidos de Elementos, Escala e Trocas
+      document.querySelectorAll('#btnQuickElements, #btnQuickSchedule, #btnQuickSwaps').forEach((btn) => {
+        btn.classList.toggle('hidden', guest);
+      });
+
+      // Notificações e filtro de trocas pendentes ocultos para Nível 3
+      const notifBtn = document.getElementById('btnOpenNotifications');
+      if (notifBtn) notifBtn.classList.toggle('hidden', guest);
+      document.querySelectorAll('[data-nav="notifications-history"]').forEach((btn) => {
+        btn.classList.toggle('hidden', guest);
+      });
+      const swapFilterWrap = document.getElementById('btnSwapFilterApproved')?.parentElement;
+      if (swapFilterWrap) swapFilterWrap.classList.toggle('hidden', guest);
+      if (guest) swapVisibilityMode = 'approved';
+
+      // Controlo de acesso a outros elementos no cabeçalho para Nível 3
+      const guestPrefId = guest && currentUser.preferredElementId ? Number(currentUser.preferredElementId) : null;
+      const restrictGuestToHost = Boolean(guest && guestPrefId);
+
+      const btnElTrocas = document.getElementById('btnModeElTrocas');
+      const btnAll = document.getElementById('btnModeAll');
+      if (btnElTrocas) btnElTrocas.classList.toggle('hidden', restrictGuestToHost);
+      if (btnAll) btnAll.classList.toggle('hidden', restrictGuestToHost);
+
+      if (restrictGuestToHost) {
+        appState.preferredElementId = guestPrefId;
+        appState.selectedElement = guestPrefId;
+        appState.displayMode = 'individual';
+      } else if (el) {
+        appState.preferredElementId = Number(el.id);
+        if (forceSelectOwn || !appState.selectedElement) {
+          appState.selectedElement = Number(el.id);
+          appState.displayMode = 'individual';
+        }
+      }
+
+      const lbl = document.getElementById('drawerUserLabel');
+      const lvl = document.getElementById('drawerUserLevel');
+      if (lbl) {
+        lbl.textContent = guest
+          ? (guestObj ? getFirstAndLastName(guestObj.name) : 'Convidado')
+          : (el ? formatElementShortLabel(el) : 'Administrador (Inicial)');
+      }
+      if (lvl) {
+        lvl.textContent = admin
+          ? 'Nível 1 — Administrador'
+          : (guest ? 'Nível 3 — Convidado (Leitura)' : 'Nível 2 — Utilizador');
+      }
+
+      syncSwapVisibilityFilterUI();
+      updateNotificationsBadge(false);
+      if (typeof updateScriptSyncUI === 'function') updateScriptSyncUI();
+    }
+
+    function resetLoginFormUI() {
+      pendingFirstLoginTarget = null;
+      const errEl = document.getElementById('loginErrorText');
+      if (errEl) errEl.classList.add('hidden');
+      const sub = document.getElementById('loginSubtitle');
+      if (sub) sub.textContent = 'Introduza o seu email registado pelo Administrador';
+      const pwdLbl = document.getElementById('loginPasswordLabel');
+      if (pwdLbl) pwdLbl.textContent = 'Palavra-passe';
+      const confirmWrap = document.getElementById('loginConfirmPasswordWrap');
+      if (confirmWrap) confirmWrap.classList.add('hidden');
+      const btn = document.getElementById('btnDoLogin');
+      if (btn) btn.textContent = 'Entrar';
+    }
+
+    function hasSavedAppSecret() {
+      try {
+        if (window.scriptSyncCfg && String(window.scriptSyncCfg.secret || '').trim()) {
+          return true;
+        }
+        const raw = localStorage.getItem('turnos_ep_apps_script_cfg_v1');
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        return Boolean(parsed && String(parsed.secret || '').trim());
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function checkLoginOnStartup() {
+      const overlay = document.getElementById('loginOverlay');
+      if (!hasSavedAppSecret()) {
+        currentUser = null;
+        if (overlay) overlay.classList.add('hidden');
+        if (typeof openScriptSyncModal === 'function') {
+          openScriptSyncModal();
+        }
+        return;
+      }
+
+      let forceReauthForLinkUpdate = false;
+      try {
+        const lastSig = localStorage.getItem(APP_LINK_VERSION_KEY);
+        if (lastSig !== CURRENT_APP_LINK_SIGNATURE) {
+          localStorage.setItem(APP_LINK_VERSION_KEY, CURRENT_APP_LINK_SIGNATURE);
+          localStorage.removeItem(SESSION_KEY);
+          forceReauthForLinkUpdate = true;
+        }
+      } catch (e) {}
+
+      const hasAnyEmailConfigured =
+        appState.elements.some((el) => String(el.email || '').trim() !== '') ||
+        (appState.guests || []).some((g) => String(g.email || '').trim() !== '');
+      if (!hasAnyEmailConfigured) {
+        currentUser = { id: 0, email: 'admin@local', level: 1, isGuest: false };
+        if (overlay) overlay.classList.add('hidden');
+        applyRoleRestrictionsUI(true);
+        return;
+      }
+
+      const saved = forceReauthForLinkUpdate ? null : loadSession();
+      if (saved) {
+        currentUser = saved;
+        if (overlay) overlay.classList.add('hidden');
+        applyRoleRestrictionsUI(true);
+      } else {
+        currentUser = null;
+        resetLoginFormUI();
+        if (overlay) overlay.classList.remove('hidden');
+      }
+    }
+
+    function handleLoginSubmit() {
+      const email = (document.getElementById('loginEmailInput').value || '').trim().toLowerCase();
+      const pass = document.getElementById('loginPasswordInput').value || '';
+      const confirmPass = document.getElementById('loginConfirmPasswordInput').value || '';
+      const errEl = document.getElementById('loginErrorText');
+      errEl.classList.add('hidden');
+
+      const showErr = (msg) => {
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+      };
+
+      if (!email) return showErr('Introduza o seu email.');
+
+      const el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
+      const guest = !el
+        ? (appState.guests || []).find((g) => String(g.email || '').trim().toLowerCase() === email)
+        : null;
+
+      const account = el || guest;
+      const accountType = el ? 'element' : (guest ? 'guest' : null);
+
+      if (!account) return showErr('Email não autorizado. Contacte o Administrador ou o seu anfitrião.');
+
+      const hasPassword = Boolean(String(account.password || '').trim());
+
+      if (!hasPassword) {
+        if (!pendingFirstLoginTarget || pendingFirstLoginTarget.type !== accountType || pendingFirstLoginTarget.id !== Number(account.id)) {
+          pendingFirstLoginTarget = { type: accountType, id: Number(account.id) };
+          document.getElementById('loginPasswordLabel').textContent = 'Definir Nova Palavra-passe (1.ª Entrada)';
+          document.getElementById('loginConfirmPasswordWrap').classList.remove('hidden');
+          document.getElementById('loginPasswordInput').value = '';
+          document.getElementById('loginConfirmPasswordInput').value = '';
+          document.getElementById('loginSubtitle').textContent = `Bem-vindo, ${getFirstAndLastName(account.name)}. Crie a sua palavra-passe de acesso.`;
+          document.getElementById('btnDoLogin').textContent = 'Guardar Palavra-passe e Entrar';
+          document.getElementById('loginPasswordInput').focus();
+          return;
+        }
+        if (pass.length < 4) return showErr('A palavra-passe deve ter pelo menos 4 caracteres.');
+        if (pass !== confirmPass) return showErr('As palavras-passe não coincidem.');
+
+        account.password = pass;
+        pendingFirstLoginTarget = null;
+        saveState(true);
+        var isNewPasswordSet = true;
+      } else {
+        if (!pass) return showErr('Introduza a sua palavra-passe.');
+        if (pass !== account.password) return showErr('Palavra-passe incorreta.');
+      }
+
+      if (accountType === 'guest') {
+        saveSession({
+          id: Number(guest.id),
+          email: String(guest.email).trim(),
+          level: 3,
+          isGuest: true,
+          hostElementId: guest.hostElementId ? Number(guest.hostElementId) : null,
+          preferredElementId: guest.preferredElementId ? Number(guest.preferredElementId) : null
+        });
+      } else {
+        appState.preferredElementId = Number(el.id);
+        appState.selectedElement = Number(el.id);
+        appState.displayMode = 'individual';
+        saveSession({
+          id: Number(el.id),
+          email: String(el.email).trim(),
+          level: Number(el.level || 2),
+          isGuest: false
+        });
+      }
+
+      appState.viewMode = 'month';
+      appState.focusedDate = formatDateISO(new Date());
+      document.getElementById('loginOverlay').classList.add('hidden');
+      resetLoginFormUI();
+      applyRoleRestrictionsUI(true);
+      syncControlsUI();
+      renderActiveView();
+      if (typeof isNewPasswordSet !== 'undefined' && isNewPasswordSet && typeof pushToAppsScript === 'function') {
+        pushToAppsScript('saveAll', true, { allowPasswordOnly: true });
+      }
+      showToast(`Sessão iniciada: ${getFirstAndLastName(account.name)}`);
+      maybeAutoOpenNotificationsOnStartup();
+    }
+
+    function parseShiftCodesList(codeStr) {
+      if (!codeStr) return [];
+      const clean = String(codeStr).split('|')[0].trim().toUpperCase();
+      if (!clean || clean === 'F' || clean === 'AUTO') return [];
+      return clean.split('+').map((c) => c.trim()).filter((c) => WORK_SHIFT_CODES.includes(c));
+    }
+
+    function isDoubleShiftSwapSelection(codeStr) {
+      return parseShiftCodesList(codeStr).length >= 2;
+    }
+
+    function formatShiftCodeAndHoursForUser(code) {
+      if (!code) return '';
+      const cleanCode = String(code).split('|')[0].trim();
+      if (cleanCode.includes('+')) {
+        return cleanCode.split('+').map((part) => {
+          const c = part.trim();
+          const cfg = getShiftConfig(c);
+          const sig = cfg.code || c;
+          const hrs = cfg.hours ? ` (${cfg.hours})` : '';
+          return `${sig}${hrs}`;
+        }).join(' + ');
+      }
+      const cfg = getShiftConfig(cleanCode);
+      const sig = cfg.code || cleanCode;
+      const hrs = cfg.hours ? ` (${cfg.hours})` : '';
+      return `${sig}${hrs}`;
+    }
+
+    function getVisualPaybackCandidateOptions(requesterId, coveringElId, dataTroca, visualDateISO, requesterShiftCode = '') {
+      const reqId = Number(requesterId);
+      const covId = Number(coveringElId);
+      if (!reqId || !visualDateISO) return [];
+
+      const reqShiftsList = parseShiftCodesList(requesterShiftCode);
+      const isDoubleSwap = reqShiftsList.length >= 2;
+
+      if (isDoubleSwap) {
+        if (!covId) return [];
+        if (dataTroca && visualDateISO <= dataTroca) return [];
+        const requiredSig = [...reqShiftsList].sort().join('+');
+        const covStatus = getElementDayStatusForNormalSwap(covId, visualDateISO);
+        if (!covStatus.valid || covStatus.isFolga || !covStatus.workShifts || covStatus.workShifts.length < 2) {
+          return [];
+        }
+        if (getShiftCodesSignature(covStatus.workShifts) !== requiredSig) {
+          return [];
+        }
+        if (!canElementCoverDoubleShiftOnDate(reqId, reqShiftsList, visualDateISO)) {
+          return [];
+        }
+        const orderedCodes = covStatus.workShifts.map((w) => String(w.code || '').trim().toUpperCase());
+        return [{ realDateISO: visualDateISO, code: orderedCodes.join('+') }];
+      }
+
+      if (!covId) {
+        if (dataTroca && visualDateISO <= dataTroca) return [];
+        const st = getElementDayStatusForNormalSwap(reqId, visualDateISO);
+        return (st.valid && st.workShifts.length < 2) ? [{ realDateISO: visualDateISO, code: '' }] : [];
+      }
+
+      const results = [];
+      const t0Minus1 = getUserT1Minus1();
+
+      if (!t0Minus1) {
+        if (dataTroca && visualDateISO <= dataTroca) return [];
+        const covStatus = getElementDayStatusForNormalSwap(covId, visualDateISO);
+        if (!covStatus.valid || covStatus.isFolga || !covStatus.workShifts || covStatus.workShifts.length === 0) {
+          return [];
+        }
+        covStatus.workShifts.forEach((it) => {
+          const code = String(it.code || '').toUpperCase();
+          if (canElementCoverShiftOnDate(reqId, code, visualDateISO)) {
+            results.push({ realDateISO: visualDateISO, code });
+          }
+        });
+        return results;
+      }
+
+      // Com T0-1 ativo:
+      // - Turnos não-T0 de visualDateISO pertencem ao próprio dia visualDateISO
+      // - O turno T0 visível em visualDateISO pertence na realidade ao dia seguinte (addDaysISO(visualDateISO, 1))
+      const todayRealStatus = getElementDayStatusForNormalSwap(covId, visualDateISO);
+      if ((!dataTroca || visualDateISO > dataTroca) && todayRealStatus.valid && !todayRealStatus.isFolga && todayRealStatus.workShifts) {
+        todayRealStatus.workShifts.forEach((it) => {
+          const code = String(it.code || '').toUpperCase();
+          if (code === 'T0') return; // T0 deste dia real foi antecipado para visualDateISO - 1
+          if (canElementCoverShiftOnDate(reqId, code, visualDateISO)) {
+            results.push({ realDateISO: visualDateISO, code });
+          }
+        });
+      }
+
+      const nextRealDateISO = addDaysISO(visualDateISO, 1);
+      if (!dataTroca || nextRealDateISO > dataTroca) {
+        const nextRealStatus = getElementDayStatusForNormalSwap(covId, nextRealDateISO);
+        if (nextRealStatus.valid && !nextRealStatus.isFolga && nextRealStatus.workShifts) {
+          nextRealStatus.workShifts.forEach((it) => {
+            const code = String(it.code || '').toUpperCase();
+            if (code !== 'T0') return;
+            if (canElementCoverShiftOnDate(reqId, 'T0', nextRealDateISO)) {
+              results.push({ realDateISO: nextRealDateISO, code: 'T0' });
+            }
+          });
+        }
+      }
+
+      return results;
+    }
+
+    function toVisualDestrocaDateForT0Minus1(realDateISO, shiftCodeWithTag) {
+      if (!realDateISO) return '';
+      const cleanCode = String(shiftCodeWithTag || '').split('|')[0].trim().toUpperCase();
+      if (getUserT1Minus1() && cleanCode === 'T0') {
+        return addDaysISO(realDateISO, -1);
+      }
+      return realDateISO;
+    }
+
+    function fromVisualDestrocaDateForT0Minus1(visualDateISO, shiftCodeWithTag) {
+      if (!visualDateISO) return '';
+      const cleanCode = String(shiftCodeWithTag || '').split('|')[0].trim().toUpperCase();
+      if (getUserT1Minus1() && cleanCode === 'T0') {
+        return addDaysISO(visualDateISO, 1);
+      }
+      return visualDateISO;
+    }
+
+    function canRequesterPayBackSwapOnDate(requesterId, coveringElId, dataTroca, candidateDestrocaISO, requesterShiftCode = '') {
+      return getVisualPaybackCandidateOptions(requesterId, coveringElId, dataTroca, candidateDestrocaISO, requesterShiftCode).length > 0;
+    }
+
+    function buildMiniPaybackCalendarHTML(rule, responderId, year, monthIndex, selectedDateISO) {
+      const firstDay = new Date(year, monthIndex, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      const responderEl = responderId ? getElementById(responderId) : null;
+      const requesterEl = rule.el1 ? getElementById(rule.el1) : null;
+      const reqShiftCode = rule.shiftCode1 || rule.shiftCode || '';
+      const reqShiftLabel = reqShiftCode ? getShiftConfig(String(reqShiftCode).split('|')[0]).code : '';
+
+      let cellsHtml = '';
+      for (let i = 0; i < startOffset; i++) {
+        cellsHtml += `<div class="h-8"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateISO = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const isRequesterSwapDay = Boolean(rule.startDate && dateISO === rule.startDate);
+        const canPay = !isRequesterSwapDay && canRequesterPayBackSwapOnDate(rule.el1, responderId, rule.startDate, dateISO, reqShiftCode);
+        const isSelected = selectedDateISO && selectedDateISO === dateISO;
+
+        const respItems = responderId ? getDayItemsForElement(responderId, dateISO) : [];
+        const respCodesText = respItems
+          .map((it) => getShiftConfig(it.code).code)
+          .filter(Boolean)
+          .join('+');
+
+        let cls = 'h-8 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight transition ';
+        if (isSelected) {
+          cls += 'bg-sky-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer';
+        } else if (isRequesterSwapDay) {
+          cls += 'bg-amber-400 text-slate-950 font-extrabold ring-1 ring-amber-200 cursor-not-allowed';
+        } else if (canPay) {
+          cls += 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer shadow-xs';
+        } else {
+          cls += 'bg-slate-900/60 text-slate-400 cursor-not-allowed';
+        }
+
+        const shiftSubCls = (isSelected || isRequesterSwapDay)
+          ? 'text-slate-950'
+          : (canPay ? 'text-emerald-950' : 'text-slate-300');
+
+        const reqDisplayLabel = reqShiftCode
+          ? (parseShiftCodesList(reqShiftCode).map((c) => getShiftConfig(c).code).join('+') || reqShiftLabel)
+          : '';
+        const cellSubText = isRequesterSwapDay
+          ? (reqDisplayLabel || respCodesText || 'Troca')
+          : (respCodesText || '—');
+
+        cellsHtml += `<button type="button" data-date="${dateISO}" data-can-pay="${canPay ? '1' : '0'}" class="mini-payback-day ${cls}">
+          <span>${d}</span>
+          <span class="text-[8px] font-black tracking-tighter ${shiftSubCls}">${cellSubText}</span>
+        </button>`;
+      }
+
+      return `
+        <div class="bg-slate-950/90 border border-slate-700 rounded-xl p-2 space-y-1.5 mt-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <button type="button" class="mini-cal-prev px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
+            <span class="text-[10px] font-extrabold text-white">
+              ${MONTH_NAMES[monthIndex]} ${year}${responderEl ? ` <span class="text-sky-300 font-semibold">• Turnos: ${getFirstAndLastName(responderEl.name)}</span>` : ''}
+            </span>
+            <button type="button" class="mini-cal-next px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400">
+            <div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div><div>D</div>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5">
+            ${cellsHtml}
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-1.5 text-[9px] text-slate-300 pt-0.5">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Dia pedido (${requesterEl ? getFirstAndLastName(requesterEl.name) : 'Pedido'})</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Destroca possível</span>
+            <span>${selectedDateISO ? `Escolhido: ${formatDatePT(selectedDateISO)}` : 'Toque num dia verde'}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildRequesterResponsesMiniCalHTML(rule, responses, year, monthIndex, highlightedCandId = null) {
+      const firstDay = new Date(year, monthIndex, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      const requesterEl = rule.el1 ? getElementById(rule.el1) : null;
+      const reqShiftCode = rule.shiftCode1 || rule.shiftCode || '';
+      const reqShiftLabel = reqShiftCode ? getShiftConfig(String(reqShiftCode).split('|')[0]).code : '';
+
+      const responsesByDate = new Map();
+      (responses || []).forEach((resp) => {
+        if (!resp || !resp.endDate) return;
+        if (!responsesByDate.has(resp.endDate)) responsesByDate.set(resp.endDate, []);
+        responsesByDate.get(resp.endDate).push(resp);
+      });
+
+      let cellsHtml = '';
+      for (let i = 0; i < startOffset; i++) {
+        cellsHtml += `<div class="h-10"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateISO = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const isSwapDay = Boolean(rule.startDate && dateISO === rule.startDate);
+        const dayResponses = responsesByDate.get(dateISO) || [];
+        const hasDestroca = dayResponses.length > 0;
+        const isHighlighted = hasDestroca && highlightedCandId && dayResponses.some((r) => Number(r.elementId) === Number(highlightedCandId));
+
+        let cls = 'h-10 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight px-0.5 transition ';
+        let subCls = 'text-slate-400';
+        let ownerLabel = '';
+        let shiftTag = '';
+
+        if (isSwapDay) {
+          cls += 'bg-amber-400 text-slate-950 font-extrabold ring-2 ring-amber-200 cursor-default';
+          subCls = 'text-slate-950';
+          ownerLabel = 'Troca';
+          shiftTag = reqShiftLabel;
+        } else if (hasDestroca) {
+          cls += isHighlighted
+            ? 'bg-cyan-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer shadow'
+            : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold cursor-pointer shadow-xs';
+          subCls = 'text-slate-950';
+          ownerLabel = dayResponses.map((resp) => {
+            const cEl = getElementById(resp.elementId);
+            if (!cEl) return `El.${resp.elementId}`;
+            return formatElementScaleNameOnly(cEl);
+          }).join(' / ');
+          const rawS2 = String(dayResponses[0].shiftCode2 || '').split('|')[0];
+          shiftTag = rawS2 ? getShiftConfig(rawS2).code : '';
+        } else {
+          cls += 'bg-slate-900/60 text-slate-400 cursor-default';
+        }
+
+        const candAttr = hasDestroca ? `data-cand-id="${dayResponses[0].elementId}"` : '';
+        const titleAttr = isSwapDay
+          ? `Dia pedido por ${requesterEl ? getFirstAndLastName(requesterEl.name) : 'si'} (${reqShiftLabel || 'Troca'})`
+          : (hasDestroca ? `Destroca proposta por: ${ownerLabel}${shiftTag ? ' • ' + shiftTag : ''}` : '');
+
+        cellsHtml += `<button type="button" data-date="${dateISO}" ${candAttr} title="${titleAttr.replace(/"/g, '&quot;')}" class="req-resp-cal-day ${cls}">
+          <span class="leading-none">${d}${shiftTag ? ` <span class="text-[8px] font-black opacity-90">${shiftTag}</span>` : ''}</span>
+          <span class="w-full truncate text-center text-[7.5px] font-black tracking-tight ${subCls}">${ownerLabel || '—'}</span>
+        </button>`;
+      }
+
+      return `
+        <div class="bg-slate-950/90 border border-slate-700 rounded-xl p-2 space-y-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <button type="button" class="req-cal-prev px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
+            <span class="text-[10px] font-extrabold text-white">
+              Mini-Calendário • ${MONTH_NAMES[monthIndex]} ${year}
+            </span>
+            <button type="button" class="req-cal-next px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400">
+            <div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div><div>D</div>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5">
+            ${cellsHtml}
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-1.5 text-[9px] text-slate-300 pt-0.5">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Dia pedido (${formatDatePT(rule.startDate)})</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Destroca aceite (com dono)</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function openNotificationsModal() {
+      const body = document.getElementById('notificationsModalBody');
+      const uid = getCurrentUserId();
+      const awaitingMe = getPendingSwapsAwaitingMe();
+      const allPendingMine = getPendingSwapsRequestedByOrInvolvingMe().filter(
+        (r) => !awaitingMe.some((a) => Number(a.id) === Number(r.id))
+      );
+
+      const describeRule = (r) => {
+        if (r.category === 'normal') {
+          const e1 = getElementById(r.el1);
+          const e2 = r.el2 ? getElementById(r.el2) : null;
+          const c1Formatted = formatShiftCodeAndHoursForUser(r.shiftCode1 || r.shiftCode || '');
+          const rawC2 = String(r.shiftCode2 || '').split('|')[0];
+          const c2Formatted = rawC2 ? formatShiftCodeAndHoursForUser(rawC2) : '';
+          const isOpenDestroca = !r.endDate;
+          const targetCount = Array.isArray(r.targetIds) ? r.targetIds.length : 0;
+          const el2Label = e2
+            ? `${formatElementShortLabel(e2)}${c2Formatted ? ` • ${c2Formatted}` : ''}`
+            : (targetCount > 1 ? `${targetCount} elementos elegíveis` : 'A aguardar aceitação');
+          const isDoubleReq = isDoubleShiftSwapSelection(r.shiftCode1 || r.shiftCode || '');
+          const doubleBadgeText = isDoubleReq ? ' (Os 2 Turnos seguidos)' : '';
+          return {
+            tipo: (isOpenDestroca ? 'Troca Normal (Sem Destroca)' : 'Troca Normal') + doubleBadgeText,
+            resumo: `${e1 ? formatElementShortLabel(e1) : 'El.1'}${c1Formatted ? ` • ${c1Formatted}` : ''} ↔ ${el2Label}`,
+            datas: isOpenDestroca
+              ? `Troca: ${formatDatePT(r.startDate)} • Destroca: Por definir`
+              : (r.startDate === r.endDate
+                ? `Data: ${formatDatePT(r.startDate)}`
+                : `Troca: ${formatDatePT(r.startDate)} • Destroca: ${formatDatePT(r.endDate)}`)
+          };
+        }
+        const eA = getElementById(r.elA);
+        const eB = getElementById(r.elB);
+        const eC = getElementById(r.elC);
+        return {
+          tipo: r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`,
+          resumo: `A: ${eA ? getFirstAndLastName(eA.name) : 'A'} | B: ${eB ? getFirstAndLastName(eB.name) : 'B'} | C: ${eC ? getFirstAndLastName(eC.name) : 'C'}`,
+          datas: `${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`
+        };
+      };
+
+      const renderApprovalsChips = (r) => {
+        const parts = getSwapParticipants(r);
+        return parts.map((pid) => {
+          const pEl = getElementById(pid);
+          const pName = pEl ? getFirstAndLastName(pEl.name) : `El.${pid}`;
+          const ok = r.approvals && r.approvals[pid] === true;
+          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${ok ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'}">${ok ? '✓' : '⏳'} ${pName}</span>`;
+        }).join(' ');
+      };
+
+      const finalizedForMe = getFinalizedSwapNotificationsForMe();
+      let html = '';
+
+      if (finalizedForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0) {
+        html = `<p class="text-slate-400 text-center py-6">Não existem pedidos de troca pendentes.</p>`;
+      } else {
+        if (finalizedForMe.length > 0) {
+          html += `<div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">Trocas Oficializadas (${finalizedForMe.length})</h4>`;
+          finalizedForMe.forEach((r) => {
+            const notif = r.finalConfirmationNotification;
+            const reqEl = getElementById(notif.requesterId || r.el1);
+            const reqFirstLast = reqEl ? getFirstAndLastName(reqEl.name) : 'O colega';
+            const reqScaleTag = reqEl && reqEl.scaleNum ? ` [${reqEl.scaleNum}]` : '';
+            const recipEl = getElementById(notif.recipientId || r.el2 || uid);
+            const recipFirstLast = recipEl ? getFirstAndLastName(recipEl.name) : 'O colega';
+
+            const visualStart = toVisualDestrocaDateForT0Minus1(notif.startDate, notif.shiftCode1);
+            const shift1Text = formatShiftSiglaAndLabel(notif.shiftCode1);
+
+            const hasDestroca = Boolean(notif.endDate && notif.shiftCode2);
+            const visualEnd = hasDestroca ? toVisualDestrocaDateForT0Minus1(notif.endDate, notif.shiftCode2) : '';
+            const shift2Text = hasDestroca ? formatShiftSiglaAndLabel(notif.shiftCode2) : '';
+
+            const formalMessage = hasDestroca
+              ? `<strong>${reqFirstLast}</strong>${reqScaleTag} aceitou a sua destroca. Fica efetivada a troca do dia <strong>${formatDatePT(visualStart)}</strong>, com o turno <strong>${shift1Text}</strong>, pelo dia <strong>${formatDatePT(visualEnd)}</strong>, com o turno <strong>${shift2Text}</strong>, passando esta troca a ser oficializada no Calendário.`
+              : `<strong>${reqFirstLast}</strong>${reqScaleTag} aceitou definitivamente a sua troca do dia <strong>${formatDatePT(visualStart)}</strong>, com o turno <strong>${shift1Text}</strong> (sem destroca associada), passando esta troca a ser oficializada no Calendário.`;
+
+            html += `
+              <div class="bg-emerald-950/50 border-2 border-emerald-500/70 rounded-2xl p-3 space-y-2.5 shadow-lg">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="inline-flex items-center gap-1.5 font-extrabold text-emerald-300 text-xs">
+                    <span>✅</span><span>Troca Oficializada no Calendário</span>
+                  </span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40">Autorizada</span>
+                </div>
+
+                <div class="grid grid-cols-1 ${hasDestroca ? 'sm:grid-cols-2' : ''} gap-2">
+                  <div class="bg-slate-950/85 border border-slate-700/80 rounded-xl p-2 space-y-0.5">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-sky-300">🔄 Dia da Troca</div>
+                    <div class="text-xs font-extrabold text-white">${formatDatePT(visualStart)}</div>
+                    <div class="text-[11px] font-semibold text-amber-300">${shift1Text}</div>
+                    <div class="text-[10px] text-slate-300 pt-0.5">Troca pedida por <strong class="text-white">${reqFirstLast}</strong></div>
+                  </div>
+                  ${hasDestroca ? `
+                    <div class="bg-slate-950/85 border border-slate-700/80 rounded-xl p-2 space-y-0.5">
+                      <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">🔁 Dia da Destroca</div>
+                      <div class="text-xs font-extrabold text-white">${formatDatePT(visualEnd)}</div>
+                      <div class="text-[11px] font-semibold text-amber-300">${shift2Text}</div>
+                      <div class="text-[10px] text-slate-300 pt-0.5">Destroca pedida por <strong class="text-white">${recipFirstLast}</strong></div>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <p class="text-xs text-slate-200 leading-relaxed bg-slate-900/70 border border-slate-800 rounded-xl p-2.5">
+                  ${formalMessage}
+                </p>
+
+                <button type="button" data-id="${r.id}" class="btn-dismiss-finalized-notif w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition shadow">
+                  ✓ Tomar Conhecimento e Fechar Aviso
+                </button>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+
+        if (awaitingMe.length > 0) {
+          html += `<div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">A aguardar a sua decisão (${awaitingMe.length})</h4>`;
+          awaitingMe.forEach((r) => {
+            const requesterResponses = getAcceptedBroadcastResponsesForRequester(r, uid);
+            const isRequesterChoosing = requesterResponses.length > 0 && Number(r.el1) === Number(uid);
+
+            if (isRequesterChoosing) {
+              const reqShiftDesc = formatShiftCodeAndHoursForUser(r.shiftCode1 || r.shiftCode || '');
+              const acceptedIdsSet = new Set(requesterResponses.map((resp) => Number(resp.elementId)));
+              const allTargets = Array.isArray(r.targetIds)
+                ? r.targetIds.map(Number).filter((tid) => tid > 0 && tid !== Number(r.el1))
+                : [];
+              const pendingTargetIds = allTargets.filter((tid) => !acceptedIdsSet.has(tid));
+              const firstRespWithDate = requesterResponses.find((resp) => resp.endDate);
+              const calRefDateObj = parseDateISO((firstRespWithDate && firstRespWithDate.endDate) || r.startDate || formatDateISO(new Date()));
+
+              const choicesHtml = requesterResponses.map((resp) => {
+                const candEl = getElementById(resp.elementId);
+                const candName = candEl ? getFirstAndLastName(candEl.name) : `Elemento ${resp.elementId}`;
+                const candScale = candEl && candEl.scaleNum ? `[${candEl.scaleNum}] ` : '';
+                const rawShift2 = String(resp.shiftCode2 || '').split('|')[0];
+                const shift2Desc = rawShift2 ? formatShiftCodeAndHoursForUser(rawShift2) : 'Sem turno definido';
+                const destrocaStr = resp.endDate ? formatDatePT(resp.endDate) : 'Por definir';
+                return `
+                  <div data-cand-card="${resp.elementId}" class="req-cand-card bg-slate-950/90 border border-emerald-500/40 rounded-xl p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition">
+                    <div class="space-y-0.5 text-[11px]">
+                      <div class="font-extrabold text-emerald-300">✓ ${candScale}${candName}</div>
+                      <div class="text-slate-300">Dia da Destroca: <strong class="text-white">${destrocaStr}</strong></div>
+                      <div class="text-slate-300">Turno da Destroca: <strong class="text-amber-300">${shift2Desc}</strong></div>
+                    </div>
+                    <button type="button" data-id="${r.id}" data-cand-id="${resp.elementId}"
+                      class="btn-finalize-broadcast-swap px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition shrink-0 shadow">
+                      ✓ Aceitar Troca definitivamente
+                    </button>
+                  </div>
+                `;
+              }).join('');
+
+              const missingChipsHtml = pendingTargetIds.length > 0
+                ? pendingTargetIds.map((tid) => {
+                    const mEl = getElementById(tid);
+                    const mScale = mEl && mEl.scaleNum ? `[${mEl.scaleNum}] ` : '';
+                    const mName = mEl ? getFirstAndLastName(mEl.name) : `Elemento ${tid}`;
+                    return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/35">⏳ ${mScale}${mName}</span>`;
+                  }).join(' ')
+                : `<span class="text-[11px] text-emerald-300 font-semibold">Todos os destinatários já responderam.</span>`;
+
+              html += `
+                <div class="bg-slate-800/90 border border-emerald-500/60 rounded-2xl p-3 space-y-2" data-notif-card-id="${r.id}" data-requester-choosing="1">
+                  <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <span class="font-extrabold text-emerald-300 text-xs">Estado da Troca (${requesterResponses.length}/${allTargets.length || requesterResponses.length} aceitaram)</span>
+                    <span class="text-[10px] text-slate-300">Dia da Troca: <strong class="text-white">${formatDatePT(r.startDate)}</strong>${reqShiftDesc ? ` • <strong class="text-amber-300">${reqShiftDesc}</strong>` : ''}</span>
+                  </div>
+
+                  <div class="req-resp-cal-wrap" data-cal-year="${calRefDateObj.getFullYear()}" data-cal-month="${calRefDateObj.getMonth()}">
+                    <div class="req-resp-mini-cal-container"></div>
+                  </div>
+
+                  <div class="space-y-1">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">Já aceitaram (${requesterResponses.length}):</div>
+                    <div class="space-y-1.5">${choicesHtml}</div>
+                  </div>
+
+                  <div class="space-y-1 pt-0.5 border-t border-slate-700/70">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Faltam aceitar (${pendingTargetIds.length}):</div>
+                    <div class="flex flex-wrap gap-1">${missingChipsHtml}</div>
+                  </div>
+
+                  <div class="flex gap-2 pt-1">
+                    <button type="button" data-id="${r.id}" class="btn-reject-swap flex-1 py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-xs transition">
+                      ✕ Cancelar Pedido de Troca
+                    </button>
+                  </div>
+                </div>
+              `;
+              return;
+            }
+
+            const reqEl = getElementById(r.requestedBy || r.el1);
+            const reqName = reqEl ? formatElementShortLabel(reqEl) : 'Colega';
+            const reqShiftDesc = r.category === 'normal'
+              ? formatShiftCodeAndHoursForUser(r.shiftCode1 || r.shiftCode || '')
+              : '';
+            const isDoubleIncoming = r.category === 'normal' && isDoubleShiftSwapSelection(r.shiftCode1 || r.shiftCode || '');
+            const info = describeRule(r);
+            const isOpenDestroca = r.category === 'normal' && !r.endDate;
+            const baseDateObj = parseDateISO(r.startDate || formatDateISO(new Date()));
+            html += `
+              <div class="bg-slate-800/90 border border-amber-500/50 rounded-2xl p-3 space-y-2" data-notif-card-id="${r.id}">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                  <span class="font-extrabold text-amber-300 text-xs">${info.tipo}</span>
+                  <span class="text-[10px] text-slate-300">
+                    Pedido por: <strong class="text-white">${reqName}</strong>${reqShiftDesc ? ` • <strong class="text-amber-300">${reqShiftDesc}</strong>` : ''}
+                  </span>
+                </div>
+                ${isDoubleIncoming ? `
+                  <div class="text-[11px] text-amber-100 bg-amber-500/20 border border-amber-400/50 rounded-xl px-2.5 py-1.5 font-semibold">
+                    🔄 <strong>${reqName}</strong> está a pedir os <strong>dois Turnos seguidos</strong> (${reqShiftDesc}) neste dia. Na destroca, escolha um dia verde em que tenha os mesmos 2 turnos no mesmo dia e em que ${reqName} esteja de Folga.
+                  </div>
+                ` : ''}
+                <div class="text-xs text-white font-semibold">${info.resumo}</div>
+                <div class="text-[11px] text-slate-300">${info.datas}</div>
+                ${isOpenDestroca ? `
+                  <div class="bg-slate-900/80 border border-slate-700 rounded-xl p-2 space-y-1.5"
+                    data-cal-year="${baseDateObj.getFullYear()}" data-cal-month="${baseDateObj.getMonth()}">
+                    <div class="flex items-center justify-between gap-2">
+                      <label class="text-[10px] font-semibold text-sky-300">Data de Destroca (opcional ao aceitar):</label>
+                      <button type="button" data-id="${r.id}" class="btn-toggle-mini-cal px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-emerald-300">
+                        📅 Ocultar Calendário
+                      </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <input type="date" data-id="${r.id}" class="notif-destroca-date bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white" />
+                      <select data-id="${r.id}" class="notif-destroca-shift bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white">
+                        <option value="">Sem destroca / definir depois</option>
+                      </select>
+                    </div>
+                    <div class="notif-mini-cal-container"></div>
+                  </div>
+                ` : ''}
+                <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r)}</div>
+                <div class="flex gap-2 pt-1.5">
+                  <button type="button" data-id="${r.id}" class="btn-approve-swap flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
+                    ✓ Aceitar Troca
+                  </button>
+                  <button type="button" data-id="${r.id}" class="btn-reject-swap flex-1 py-2 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-xs transition">
+                    ✕ Recusar
+                  </button>
+                </div>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+
+        if (allPendingMine.length > 0) {
+          html += `<div class="space-y-2 pt-1">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">Pedidos em espera de outros elementos (${allPendingMine.length})</h4>`;
+          allPendingMine.forEach((r) => {
+            const info = describeRule(r);
+            const canCancelOwn = Number(r.el1) === uid || Number(r.requestedBy) === uid;
+            const myAcceptedEntry = (r.category === 'normal' && Array.isArray(r.acceptedBy))
+              ? r.acceptedBy.find((item) => Number(item.elementId) === Number(uid))
+              : null;
+            const canEditMyDestroca = Boolean(
+              r.category === 'normal' &&
+              r.status === 'pending' &&
+              Number(r.el1) !== Number(uid) &&
+              (myAcceptedEntry || (Number(r.el2) === Number(uid) && r.approvals && r.approvals[uid] === true))
+            );
+            const currentMyDestrocaDate = myAcceptedEntry
+              ? (myAcceptedEntry.endDate || '')
+              : (r.endDate || '');
+            const currentMyDestrocaShift = myAcceptedEntry
+              ? (myAcceptedEntry.shiftCode2 || '')
+              : (r.shiftCode2 || '');
+            const visualMyDestrocaDate = toVisualDestrocaDateForT0Minus1(currentMyDestrocaDate, currentMyDestrocaShift);
+            const editCalRefObj = parseDateISO(visualMyDestrocaDate || currentMyDestrocaDate || r.startDate || formatDateISO(new Date()));
+            const currentMyDestrocaShiftClean = String(currentMyDestrocaShift || '').split('|')[0];
+            const currentMyDestrocaDesc = currentMyDestrocaDate
+              ? `${formatDatePT(visualMyDestrocaDate || currentMyDestrocaDate)}${currentMyDestrocaShiftClean ? ' (' + formatShiftCodeAndHoursForUser(currentMyDestrocaShiftClean) + ')' : ''}`
+              : 'Sem destroca definida';
+
+            html += `
+              <div class="bg-slate-800/70 border border-slate-700 rounded-2xl p-3 space-y-1.5" data-pending-mine-id="${r.id}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-sky-300 text-xs">${info.tipo}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">⏳ Por autorizar</span>
+                </div>
+                <div class="text-xs text-white font-semibold">${info.resumo}</div>
+                <div class="text-[11px] text-slate-300">${info.datas}</div>
+                ${canEditMyDestroca ? `
+                  <div class="bg-slate-900/85 border border-sky-500/40 rounded-xl p-2 space-y-1.5"
+                    data-cal-year="${editCalRefObj.getFullYear()}" data-cal-month="${editCalRefObj.getMonth()}">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[10px] font-semibold text-sky-300">A sua destroca proposta: <strong class="text-white">${currentMyDestrocaDesc}</strong></span>
+                      <button type="button" data-id="${r.id}" class="btn-toggle-edit-my-destroca px-2 py-0.5 rounded bg-sky-600/30 hover:bg-sky-600/50 border border-sky-400/40 text-[10px] font-bold text-sky-200">
+                        ✏️ Editar Data Destroca
+                      </button>
+                    </div>
+                    <div class="edit-my-destroca-panel hidden space-y-1.5 pt-1 border-t border-slate-800">
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        <input type="date" data-id="${r.id}" value="${visualMyDestrocaDate}" class="edit-destroca-date bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white" />
+                        <select data-id="${r.id}" data-initial-shift="${currentMyDestrocaShift}" class="edit-destroca-shift bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white">
+                          <option value="">Sem destroca / definir depois</option>
+                        </select>
+                      </div>
+                      <div class="edit-mini-cal-container"></div>
+                      <button type="button" data-id="${r.id}" class="btn-save-edited-destroca w-full py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-[11px] transition">
+                        💾 Guardar Alteração da Destroca
+                      </button>
+                      <div class="flex gap-1.5 pt-0.5">
+                        <button type="button" data-id="${r.id}" class="btn-revert-to-pending flex-1 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-[11px] transition">
+                          ↩️ Reverter p/ Pendente
+                        </button>
+                        <button type="button" data-id="${r.id}" class="btn-reject-swap flex-1 py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-[11px] transition">
+                          ✕ Recusar
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ` : ''}
+                <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r)}</div>
+                ${(isAdmin() || canCancelOwn) ? `
+                  <div class="flex gap-2 pt-1">
+                    ${isAdmin() && !r.isBroadcast ? `
+                      <button type="button" data-id="${r.id}" class="btn-admin-force-approve flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px]">
+                        ✓ Autorizar (Admin)
+                      </button>
+                    ` : ''}
+                    <button type="button" data-id="${r.id}" class="btn-reject-swap ${isAdmin() && !r.isBroadcast ? 'px-3' : 'flex-1'} py-1.5 rounded-xl bg-rose-950/90 hover:bg-rose-900 text-rose-200 font-bold text-[11px]">
+                      ✕ Cancelar Pedido
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+      }
+
+      body.innerHTML = html;
+
+      const syncDestrocaShiftsForRule = (rule, dDestroca, shiftSel) => {
+        if (!rule || !shiftSel) return;
+        if (!dDestroca) {
+          shiftSel.innerHTML = `<option value="">Sem destroca / definir depois</option>`;
+          return;
+        }
+        const validOptions = getVisualPaybackCandidateOptions(rule.el1, uid, rule.startDate, dDestroca, rule.shiftCode1 || rule.shiftCode || '');
+        if (validOptions.length === 0) {
+          shiftSel.innerHTML = `<option value="">Sem turno compatível nesta data</option>`;
+          return;
+        }
+        shiftSel.innerHTML = validOptions.map((opt) => {
+          const isSameDay = rule.startDate === opt.realDateISO;
+          const descShift = formatShiftCodeAndHoursForUser(opt.code);
+          return `<option value="${opt.code}|${isSameDay ? 'TROCA' : 'DESTROCA'}">${descShift}</option>`;
+        }).join('');
+      };
+
+      const bindPaybackCalendarEvents = (calContainer, wrapEl, rule, yr, mo, selectedISO, dateSelector, shiftSelector, rerenderFn) => {
+        calContainer.querySelector('.mini-cal-prev')?.addEventListener('click', () => {
+          const prevD = new Date(yr, mo - 1, 1);
+          wrapEl.dataset.calYear = String(prevD.getFullYear());
+          wrapEl.dataset.calMonth = String(prevD.getMonth());
+          rerenderFn(wrapEl, rule, selectedISO);
+        });
+
+        calContainer.querySelector('.mini-cal-next')?.addEventListener('click', () => {
+          const nextD = new Date(yr, mo + 1, 1);
+          wrapEl.dataset.calYear = String(nextD.getFullYear());
+          wrapEl.dataset.calMonth = String(nextD.getMonth());
+          rerenderFn(wrapEl, rule, selectedISO);
+        });
+
+        calContainer.querySelectorAll('.mini-payback-day').forEach((dayBtn) => {
+          if (dayBtn.dataset.canPay !== '1') return;
+          dayBtn.addEventListener('click', () => {
+            const pickedISO = dayBtn.dataset.date;
+            const dateInp = wrapEl.querySelector(dateSelector);
+            const shiftSel = wrapEl.querySelector(shiftSelector);
+            if (dateInp) dateInp.value = pickedISO;
+            syncDestrocaShiftsForRule(rule, pickedISO, shiftSel);
+            rerenderFn(wrapEl, rule, pickedISO);
+          });
+        });
+      };
+
+      const renderMiniCalInsideWrap = (wrapEl, rule, selectedISO) => {
+        if (!wrapEl || !rule) return;
+        const yr = Number(wrapEl.dataset.calYear);
+        const mo = Number(wrapEl.dataset.calMonth);
+        const calContainer = wrapEl.querySelector('.notif-mini-cal-container');
+        if (!calContainer) return;
+
+        calContainer.innerHTML = buildMiniPaybackCalendarHTML(rule, uid, yr, mo, selectedISO);
+
+        bindPaybackCalendarEvents(calContainer, wrapEl, rule, yr, mo, selectedISO, '.notif-destroca-date', '.notif-destroca-shift', renderMiniCalInsideWrap);
+      };
+
+      body.querySelectorAll('.btn-toggle-mini-cal').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          const dateInp = body.querySelector(`.notif-destroca-date[data-id="${ruleId}"]`);
+          const wrapEl = dateInp ? dateInp.closest('[data-cal-year]') : null;
+          const calContainer = wrapEl ? wrapEl.querySelector('.notif-mini-cal-container') : null;
+          if (!rule || !wrapEl || !calContainer) return;
+
+          calContainer.classList.toggle('hidden');
+          const isHidden = calContainer.classList.contains('hidden');
+          btn.textContent = isHidden ? '📅 Ver Calendário (Verde)' : '📅 Ocultar Calendário';
+          if (!isHidden) {
+            if (dateInp && dateInp.value) {
+              const dt = parseDateISO(dateInp.value);
+              wrapEl.dataset.calYear = String(dt.getFullYear());
+              wrapEl.dataset.calMonth = String(dt.getMonth());
+            }
+            renderMiniCalInsideWrap(wrapEl, rule, dateInp ? dateInp.value : '');
+          }
+        });
+      });
+
+      // Renderiza Mini-Calendário imediato para quem pediu a troca (dia pedido vs destrocas aceites com identificação)
+      const renderRequesterRespCalInsideCard = (cardEl, rule, highlightedCandId = null) => {
+        const wrapEl = cardEl.querySelector('.req-resp-cal-wrap');
+        const calContainer = wrapEl ? wrapEl.querySelector('.req-resp-mini-cal-container') : null;
+        if (!wrapEl || !calContainer || !rule) return;
+        const yr = Number(wrapEl.dataset.calYear);
+        const mo = Number(wrapEl.dataset.calMonth);
+        const responses = getAcceptedBroadcastResponsesForRequester(rule, uid);
+        calContainer.innerHTML = buildRequesterResponsesMiniCalHTML(rule, responses, yr, mo, highlightedCandId);
+
+        calContainer.querySelector('.req-cal-prev')?.addEventListener('click', () => {
+          const prevD = new Date(yr, mo - 1, 1);
+          wrapEl.dataset.calYear = String(prevD.getFullYear());
+          wrapEl.dataset.calMonth = String(prevD.getMonth());
+          renderRequesterRespCalInsideCard(cardEl, rule, highlightedCandId);
+        });
+
+        calContainer.querySelector('.req-cal-next')?.addEventListener('click', () => {
+          const nextD = new Date(yr, mo + 1, 1);
+          wrapEl.dataset.calYear = String(nextD.getFullYear());
+          wrapEl.dataset.calMonth = String(nextD.getMonth());
+          renderRequesterRespCalInsideCard(cardEl, rule, highlightedCandId);
+        });
+
+        calContainer.querySelectorAll('.req-resp-cal-day[data-cand-id]').forEach((dayBtn) => {
+          dayBtn.addEventListener('click', () => {
+            const cid = Number(dayBtn.dataset.candId);
+            cardEl.querySelectorAll('.req-cand-card').forEach((c) => {
+              c.classList.remove('ring-2', 'ring-cyan-400');
+            });
+            const targetCard = cardEl.querySelector(`.req-cand-card[data-cand-card="${cid}"]`);
+            if (targetCard) {
+              targetCard.classList.add('ring-2', 'ring-cyan-400');
+              targetCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            renderRequesterRespCalInsideCard(cardEl, rule, cid);
+          });
+        });
+      };
+
+      // Abre e renderiza imediatamente o Mini-Calendário em cada notificação
+      body.querySelectorAll('[data-notif-card-id]').forEach((cardEl) => {
+        const ruleId = Number(cardEl.dataset.notifCardId);
+        const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+        if (!rule) return;
+        if (cardEl.dataset.requesterChoosing === '1') {
+          renderRequesterRespCalInsideCard(cardEl, rule, null);
+          return;
+        }
+        const wrapEl = cardEl.querySelector('[data-cal-year]');
+        const calContainer = wrapEl ? wrapEl.querySelector('.notif-mini-cal-container') : null;
+        if (wrapEl && calContainer && !calContainer.classList.contains('hidden')) {
+          renderMiniCalInsideWrap(wrapEl, rule, '');
+        }
+      });
+
+      // Edição da data de destroca pelo elemento que aceitou antes de quem pediu autorizar
+      const renderEditDestrocaMiniCal = (wrapEl, rule, selectedISO) => {
+        if (!wrapEl || !rule) return;
+        const yr = Number(wrapEl.dataset.calYear);
+        const mo = Number(wrapEl.dataset.calMonth);
+        const calContainer = wrapEl.querySelector('.edit-mini-cal-container');
+        if (!calContainer) return;
+
+        calContainer.innerHTML = buildMiniPaybackCalendarHTML(rule, uid, yr, mo, selectedISO);
+
+        bindPaybackCalendarEvents(calContainer, wrapEl, rule, yr, mo, selectedISO, '.edit-destroca-date', '.edit-destroca-shift', renderEditDestrocaMiniCal);
+      };
+
+      body.querySelectorAll('.btn-toggle-edit-my-destroca').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          const wrapEl = btn.closest('[data-cal-year]');
+          const panel = wrapEl ? wrapEl.querySelector('.edit-my-destroca-panel') : null;
+          if (!rule || !wrapEl || !panel) return;
+
+          panel.classList.toggle('hidden');
+          const isOpen = !panel.classList.contains('hidden');
+          btn.textContent = isOpen ? '✕ Fechar Edição' : '✏️ Editar Data Destroca';
+          if (isOpen) {
+            const dateInp = panel.querySelector('.edit-destroca-date');
+            const shiftSel = panel.querySelector('.edit-destroca-shift');
+            const curDate = dateInp ? dateInp.value : '';
+            syncDestrocaShiftsForRule(rule, curDate, shiftSel);
+            const initShift = shiftSel ? shiftSel.dataset.initialShift : '';
+            if (shiftSel && initShift && Array.from(shiftSel.options).some((o) => o.value === initShift)) {
+              shiftSel.value = initShift;
+            }
+            if (curDate) {
+              const dt = parseDateISO(curDate);
+              wrapEl.dataset.calYear = String(dt.getFullYear());
+              wrapEl.dataset.calMonth = String(dt.getMonth());
+            }
+            renderEditDestrocaMiniCal(wrapEl, rule, curDate);
+          }
+        });
+      });
+
+      body.querySelectorAll('.edit-destroca-date').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const ruleId = Number(inp.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          const wrapEl = inp.closest('[data-cal-year]');
+          const shiftSel = wrapEl ? wrapEl.querySelector('.edit-destroca-shift') : null;
+          if (!rule || !wrapEl || !shiftSel) return;
+          const dDestroca = inp.value;
+          syncDestrocaShiftsForRule(rule, dDestroca, shiftSel);
+          if (dDestroca) {
+            const dt = parseDateISO(dDestroca);
+            wrapEl.dataset.calYear = String(dt.getFullYear());
+            wrapEl.dataset.calMonth = String(dt.getMonth());
+          }
+          renderEditDestrocaMiniCal(wrapEl, rule, dDestroca);
+        });
+      });
+
+      body.querySelectorAll('.btn-save-edited-destroca').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          if (!rule || rule.status !== 'pending') {
+            showToast('Esta troca já foi oficializada e não pode ser editada.');
+            return;
+          }
+          const wrapEl = btn.closest('[data-cal-year]');
+          const dateInp = wrapEl ? wrapEl.querySelector('.edit-destroca-date') : null;
+          const shiftSel = wrapEl ? wrapEl.querySelector('.edit-destroca-shift') : null;
+          const rawVisualDestroca = dateInp ? dateInp.value : '';
+          const newShift2 = shiftSel ? shiftSel.value : '';
+          const newDestroca = fromVisualDestrocaDateForT0Minus1(rawVisualDestroca, newShift2);
+
+          if (newDestroca && !newShift2) {
+            showToast('Selecione um turno compatível na nova Data de Destroca ou deixe a data vazia.');
+            return;
+          }
+          if (newDestroca && newShift2) {
+            const cleanShift2 = String(newShift2).split('|')[0].trim().toUpperCase();
+            if (!canElementCoverShiftOnDate(rule.el1, cleanShift2, newDestroca)) {
+              showToast(`O elemento que pediu a troca não cumpre os critérios na Data da Destroca (${formatDatePT(newDestroca)}).`);
+              return;
+            }
+          }
+
+          if (!Array.isArray(rule.acceptedBy)) rule.acceptedBy = [];
+          const existingIdx = rule.acceptedBy.findIndex((item) => Number(item.elementId) === Number(uid));
+          if (existingIdx !== -1) {
+            rule.acceptedBy[existingIdx].endDate = newDestroca || '';
+            rule.acceptedBy[existingIdx].shiftCode2 = newShift2 || '';
+            rule.acceptedBy[existingIdx].updatedAt = new Date().toISOString();
+          } else {
+            rule.acceptedBy.push({
+              elementId: uid,
+              endDate: newDestroca || '',
+              shiftCode2: newShift2 || '',
+              acceptedAt: new Date().toISOString()
+            });
+          }
+
+          if (Number(rule.el2) === Number(uid) && (!Array.isArray(rule.targetIds) || rule.targetIds.length <= 1)) {
+            rule.el2 = uid;
+            rule.targetIds = [uid];
+            rule.isBroadcast = true;
+            rule.endDate = newDestroca || '';
+            rule.shiftCode2 = newShift2 || '';
+          }
+
+          saveState();
+          if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+          showToast(newDestroca
+            ? `Data da destroca atualizada para ${formatDatePT(newDestroca)}!`
+            : 'Data da destroca removida (mantém-se em + Pend.).');
+        });
+      });
+
+      body.querySelectorAll('.btn-revert-to-pending').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          if (!rule || rule.status !== 'pending') return;
+
+          if (Array.isArray(rule.acceptedBy)) {
+            rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== Number(uid));
+          }
+          if (!rule.approvals || typeof rule.approvals !== 'object') rule.approvals = {};
+          rule.approvals[uid] = false;
+
+          if (Number(rule.el2) === Number(uid) && (!Array.isArray(rule.targetIds) || rule.targetIds.length <= 1)) {
+            rule.endDate = '';
+            rule.shiftCode2 = '';
+            rule.isBroadcast = true;
+            rule.targetIds = [uid];
+          }
+
+          saveState();
+          if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+          showToast('Aceitação revertida para pendente (como não respondida).');
+        });
+      });
+
+      body.querySelectorAll('.notif-destroca-date').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const ruleId = Number(inp.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          const shiftSel = body.querySelector(`.notif-destroca-shift[data-id="${ruleId}"]`);
+          const wrapEl = inp.closest('[data-cal-year]');
+          if (!rule || !shiftSel) return;
+          const dDestroca = inp.value;
+          syncDestrocaShiftsForRule(rule, dDestroca, shiftSel);
+          if (wrapEl && !wrapEl.querySelector('.notif-mini-cal-container')?.classList.contains('hidden')) {
+            if (dDestroca) {
+              const dt = parseDateISO(dDestroca);
+              wrapEl.dataset.calYear = String(dt.getFullYear());
+              wrapEl.dataset.calMonth = String(dt.getMonth());
+            }
+            renderMiniCalInsideWrap(wrapEl, rule, dDestroca);
+          }
+        });
+      });
+
+      body.querySelectorAll('.btn-finalize-broadcast-swap').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+
+          const ruleId = Number(btn.dataset.id);
+          const chosenCandId = Number(btn.dataset.candId);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          if (!rule || !chosenCandId) {
+            showToast('Não foi possível identificar o pedido de troca ou o elemento selecionado.');
+            return;
+          }
+
+          const responses = getAcceptedBroadcastResponsesForRequester(rule, uid);
+          const chosenResp = responses.find((resp) => Number(resp.elementId) === chosenCandId);
+          if (!chosenResp) {
+            showToast('A resposta selecionada já não se encontra disponível.');
+            return;
+          }
+
+          const shiftToCover = rule.shiftCode1 || rule.shiftCode || '';
+          const hasValidRespPayback = Boolean(
+            chosenResp.endDate &&
+            chosenResp.shiftCode2 &&
+            canRequesterPayBackSwapOnDate(rule.el1, chosenCandId, rule.startDate, toVisualDestrocaDateForT0Minus1(chosenResp.endDate, chosenResp.shiftCode2), rule.shiftCode1 || rule.shiftCode || '')
+          );
+
+          if (!hasValidRespPayback && !canElementCoverShiftOnDate(chosenCandId, shiftToCover, rule.startDate)) {
+            showToast('O elemento escolhido já não cumpre os critérios na Data da Troca.');
+            return;
+          }
+
+          if (!Array.isArray(rule.originalTargetIds) || rule.originalTargetIds.length === 0) {
+            rule.originalTargetIds = Array.isArray(rule.targetIds) && rule.targetIds.length > 0
+              ? [...rule.targetIds]
+              : [chosenCandId];
+          }
+          rule.el2 = chosenCandId;
+          rule.targetIds = [chosenCandId];
+          rule.isBroadcast = false;
+          if (chosenResp.endDate && chosenResp.shiftCode2) {
+            rule.endDate = chosenResp.endDate;
+            rule.shiftCode2 = chosenResp.shiftCode2;
+          }
+          rule.approvals = { [Number(rule.el1)]: true, [chosenCandId]: true };
+          rule.status = 'approved';
+          rule.finalConfirmationNotification = {
+            recipientId: chosenCandId,
+            requesterId: Number(rule.el1),
+            startDate: rule.startDate || '',
+            shiftCode1: rule.shiftCode1 || rule.shiftCode || '',
+            endDate: chosenResp.endDate || rule.endDate || '',
+            shiftCode2: chosenResp.shiftCode2 || rule.shiftCode2 || '',
+            createdAt: new Date().toISOString(),
+            dismissed: false
+          };
+
+          saveState();
+          if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+          const candEl = getElementById(chosenCandId);
+          showToast(`Troca aceite definitivamente com ${candEl ? getFirstAndLastName(candEl.name) : 'o elemento'}!`);
+        });
+      });
+
+      body.querySelectorAll('.btn-approve-swap').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          if (!rule) return;
+
+          if (rule.category === 'normal' && (rule.isBroadcast || !rule.el2 || (Array.isArray(rule.targetIds) && rule.targetIds.length > 1))) {
+            const dateInp = body.querySelector(`.notif-destroca-date[data-id="${ruleId}"]`);
+            const shiftSel = body.querySelector(`.notif-destroca-shift[data-id="${ruleId}"]`);
+            const rawChosenVisualDestroca = dateInp ? dateInp.value : '';
+            const chosenShift2 = shiftSel ? shiftSel.value : '';
+            const chosenDestroca = fromVisualDestrocaDateForT0Minus1(rawChosenVisualDestroca, chosenShift2);
+
+            const hasValidPaybackSelection = Boolean(
+              chosenDestroca &&
+              chosenShift2 &&
+              canRequesterPayBackSwapOnDate(rule.el1, uid, rule.startDate, chosenDestroca, rule.shiftCode1 || rule.shiftCode || '')
+            );
+
+            if (!hasValidPaybackSelection && !canElementCoverShiftOnDate(uid, rule.shiftCode1, rule.startDate)) {
+              const st = getElementDayStatusForNormalSwap(uid, rule.startDate);
+              const turnosAtuais = (st.workShifts || []).map((w) => getShiftConfig(w.code).code).join('+') || (st.isFolga ? 'Folga' : 'Sem escala');
+              showToast(`Não cumpre os critérios na Data da Troca (${formatDatePT(rule.startDate)}): tem "${turnosAtuais}" para cobrir ${getShiftConfig(rule.shiftCode1).code}.`);
+              return;
+            }
+            if (chosenDestroca && !chosenShift2) {
+              showToast('Selecione um turno compatível na Data de Destroca ou deixe a data vazia.');
+              return;
+            }
+            if (chosenDestroca && chosenShift2) {
+              const cleanShift2 = String(chosenShift2).split('|')[0].trim().toUpperCase();
+              if (!canElementCoverShiftOnDate(rule.el1, cleanShift2, chosenDestroca)) {
+                showToast(`O elemento que pediu a troca não cumpre os critérios na Data da Destroca (${formatDatePT(chosenDestroca)}).`);
+                return;
+              }
+            }
+
+            const isMultiTarget = Array.isArray(rule.targetIds) && rule.targetIds.length > 1;
+            if (isMultiTarget) {
+              // Enviado a vários elementos: regista a aceitação deste elemento e notifica quem pediu para escolher e autorizar
+              if (!Array.isArray(rule.acceptedBy)) rule.acceptedBy = [];
+              rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== Number(uid));
+              rule.acceptedBy.push({
+                elementId: uid,
+                endDate: chosenDestroca || '',
+                shiftCode2: chosenShift2 || '',
+                acceptedAt: new Date().toISOString()
+              });
+              if (!rule.approvals) rule.approvals = { [Number(rule.el1)]: true };
+              rule.approvals[uid] = true;
+              rule.status = 'pending';
+              saveState();
+              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+              updateNotificationsBadge(false);
+              renderActiveView();
+              openNotificationsModal();
+              showToast('Aceitação enviada! O elemento que pediu a troca foi notificado para escolher e oficializar.');
+              return;
+            }
+
+            // Enviado apenas a 1 elemento:
+            // Se o destinatário escolheu data de destroca, fica pendente de autorização final do requerente (permitindo editar a destroca antes da autorização)
+            if (chosenDestroca && chosenShift2) {
+              if (!Array.isArray(rule.acceptedBy)) rule.acceptedBy = [];
+              rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== Number(uid));
+              rule.acceptedBy.push({
+                elementId: uid,
+                endDate: chosenDestroca,
+                shiftCode2: chosenShift2,
+                acceptedAt: new Date().toISOString()
+              });
+              rule.el2 = uid;
+              rule.targetIds = [uid];
+              rule.isBroadcast = true;
+              rule.endDate = chosenDestroca;
+              rule.shiftCode2 = chosenShift2;
+              rule.approvals = { [Number(rule.el1)]: true, [uid]: true };
+              rule.status = 'pending';
+              saveState();
+              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+              updateNotificationsBadge(false);
+              renderActiveView();
+              openNotificationsModal();
+              showToast('Troca aceite com destroca! Pode editar a data da destroca até o requerente autorizar.');
+              return;
+            }
+
+            rule.el2 = uid;
+            rule.targetIds = [uid];
+            rule.isBroadcast = false;
+            rule.approvals = { [Number(rule.el1)]: true, [uid]: true };
+            rule.status = 'approved';
+            saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+            updateNotificationsBadge(false);
+            renderActiveView();
+            openNotificationsModal();
+            showToast('Troca aceite e oficializada no calendário!');
+            return;
+          }
+
+          if (!rule.approvals) rule.approvals = {};
+          rule.approvals[uid] = true;
+          const parts = getSwapParticipants(rule);
+          parts.forEach((pid) => {
+            if (!elementHasEmail(pid)) rule.approvals[pid] = true;
+          });
+          const allApproved = parts.every((pid) => rule.approvals[pid] === true);
+          if (allApproved) rule.status = 'approved';
+          saveState();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+          showToast(allApproved ? 'Troca autorizada por todos e aplicada no calendário!' : 'A sua confirmação foi registada. A aguardar restantes elementos.');
+        });
+      });
+
+      body.querySelectorAll('.btn-admin-force-approve').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!isAdmin()) return;
+          const rule = appState.swapRules.find((r) => Number(r.id) === Number(btn.dataset.id));
+          if (!rule) return;
+          if (!rule.approvals) rule.approvals = {};
+          getSwapParticipants(rule).forEach((pid) => { rule.approvals[pid] = true; });
+          rule.status = 'approved';
+          saveState();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+          showToast('Troca autorizada pelo Administrador!');
+        });
+      });
+
+      body.querySelectorAll('.btn-reject-swap').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === id);
+          if (!rule) return;
+
+          if (
+            rule.category === 'normal' &&
+            rule.status === 'pending' &&
+            Array.isArray(rule.targetIds) &&
+            rule.targetIds.length > 1 &&
+            rule.targetIds.map(Number).includes(uid) &&
+            Number(rule.el1) !== uid &&
+            !isAdmin()
+          ) {
+            openConfirmDialog('Recusar Pedido de Troca', 'Deseja recusar este pedido de troca para si?', () => {
+              if (!Array.isArray(rule.originalTargetIds) || rule.originalTargetIds.length === 0) {
+                rule.originalTargetIds = [...rule.targetIds];
+              }
+              if (!Array.isArray(rule.rejectedBy)) rule.rejectedBy = [];
+              if (!rule.rejectedBy.map(Number).includes(uid)) {
+                rule.rejectedBy.push(uid);
+              }
+              rule.targetIds = rule.targetIds.map(Number).filter((tid) => tid !== uid);
+              if (Array.isArray(rule.acceptedBy)) {
+                rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== uid);
+              }
+              if (rule.approvals) delete rule.approvals[uid];
+              if (rule.targetIds.length === 1) {
+                rule.el2 = rule.targetIds[0];
+              }
+              saveState();
+              updateNotificationsBadge(false);
+              renderActiveView();
+              openNotificationsModal();
+              showToast('Pedido de troca recusado e registado no histórico.');
+            });
+            return;
+          }
+
+          const info = describeRule(rule);
+          const confirmMsg =
+            `Tem a certeza que pretende recusar/eliminar esta Troca (${info.tipo})?
+
+` +
+            `• ${info.datas}
+` +
+            `• Elementos: ${info.resumo}`;
+          openConfirmDialog('Recusar / Eliminar Troca', confirmMsg, () => {
+            if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
+            appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
+            saveState();
+            updateNotificationsBadge(false);
+            renderActiveView();
+            openNotificationsModal();
+            showToast('Pedido de troca recusado e removido.');
+          });
+        });
+      });
+
+      body.querySelectorAll('.btn-dismiss-finalized-notif').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          if (rule && rule.finalConfirmationNotification) {
+            rule.finalConfirmationNotification.dismissed = true;
+            saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          }
+          updateNotificationsBadge(false);
+          openNotificationsModal();
+        });
+      });
+
+      document.getElementById('notificationsModal').classList.remove('hidden');
+    }
+
+    let notifHistDirectionFilter = 'all'; // 'all' | 'received' | 'sent'
+    let notifHistStatusFilter = 'all'; // 'all' | 'pending' | 'answered'
+
+    function getHiddenNotifKeysSet() {
+      const prefs = getCurrentUserPrefs();
+      return new Set(Array.isArray(prefs.hiddenNotifKeys) ? prefs.hiddenNotifKeys.map(String) : []);
+    }
+
+    function hideNotifKeyForCurrentUser(notifKey) {
+      if (!notifKey) return;
+      const prefs = getCurrentUserPrefs();
+      if (!Array.isArray(prefs.hiddenNotifKeys)) prefs.hiddenNotifKeys = [];
+      const k = String(notifKey);
+      if (!prefs.hiddenNotifKeys.includes(k)) {
+        prefs.hiddenNotifKeys.push(k);
+        saveState();
+        if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+      }
+    }
+
+    function buildUserNotificationHistoryEntries(overrideUid = undefined) {
+      const uid = overrideUid !== undefined ? overrideUid : getCurrentUserId();
+      if (!uid) return [];
+      const hiddenSet = getHiddenNotifKeysSet();
+      const entries = [];
+
+      const formatElNameWithScale = (id) => {
+        const el = getElementById(id);
+        if (!el) return `Elemento ${id}`;
+        const name = getFirstAndLastName(el.name);
+        return el.scaleNum ? `[${el.scaleNum}] ${name}` : name;
+      };
+
+      (appState.swapRules || []).forEach((r) => {
+        if (!r || !r.id) return;
+        const ruleId = Number(r.id);
+
+        if (r.category === 'normal') {
+          const el1 = Number(r.el1);
+          const el2 = Number(r.el2 || 0);
+          const reqBy = Number(r.requestedBy || el1);
+          const isSender = (el1 === uid || reqBy === uid);
+          const targetList = Array.isArray(r.targetIds) && r.targetIds.length > 0
+            ? r.targetIds.map(Number).filter((x) => x > 0 && x !== el1)
+            : (el2 && el2 !== el1 ? [el2] : []);
+          const origTargets = Array.isArray(r.originalTargetIds) && r.originalTargetIds.length > 0
+            ? r.originalTargetIds.map(Number).filter((x) => x > 0 && x !== el1)
+            : targetList;
+          const isRecipient = !isSender && (
+            el2 === uid ||
+            targetList.includes(uid) ||
+            origTargets.includes(uid) ||
+            (Array.isArray(r.rejectedBy) && r.rejectedBy.map(Number).includes(uid)) ||
+            (r.approvals && Object.prototype.hasOwnProperty.call(r.approvals, uid)) ||
+            (Array.isArray(r.acceptedBy) && r.acceptedBy.some((a) => Number(a && a.elementId) === uid))
+          );
+
+          if (!isSender && !isRecipient) return;
+
+          const startVisual = toVisualDestrocaDateForT0Minus1(r.startDate, r.shiftCode1 || r.shiftCode || '');
+          const shift1Str = formatShiftSiglaAndLabel(r.shiftCode1 || r.shiftCode || '');
+          const hasEnd = Boolean(r.endDate && r.shiftCode2);
+          const endVisual = hasEnd ? toVisualDestrocaDateForT0Minus1(r.endDate, r.shiftCode2) : '';
+          const shift2Str = hasEnd ? formatShiftSiglaAndLabel(r.shiftCode2) : '';
+
+          if (isSender) {
+            const key = `sent_rule_${ruleId}`;
+            if (hiddenSet.has(key)) return;
+
+            const acceptedArr = Array.isArray(r.acceptedBy) ? r.acceptedBy : [];
+            const isPending = r.status === 'pending';
+            let statusCategory = isPending ? 'pending' : 'answered';
+            let statusBadge = '';
+            let detailLines = [];
+
+            if (r.status === 'approved') {
+              const chosenEl = el2 ? formatElNameWithScale(el2) : 'Colega';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ Respondida / Concluída</span>`;
+              detailLines.push(`A troca pretendida foi efetuada entre <strong>${formatElNameWithScale(el1)}</strong> e <strong>${chosenEl}</strong>.`);
+            } else if (r.status === 'rejected') {
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">✕ Recusada</span>`;
+            } else {
+              if (targetList.length > 1) {
+                const accNames = acceptedArr.map((a) => formatElNameWithScale(a.elementId));
+                const missingIds = targetList.filter((tid) => !acceptedArr.some((a) => Number(a.elementId) === tid));
+                const missingNames = missingIds.map((tid) => formatElNameWithScale(tid));
+                statusBadge = accNames.length > 0
+                  ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ ${accNames.length}/${targetList.length} aceitaram (aguarda sua decisão)</span>`
+                  : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente de resposta (0/${targetList.length})</span>`;
+                if (accNames.length > 0) detailLines.push(`<span class="text-emerald-300">Já aceitaram:</span> ${accNames.join(', ')}`);
+                if (missingNames.length > 0) detailLines.push(`<span class="text-amber-300">Faltam responder:</span> ${missingNames.join(', ')}`);
+              } else {
+                const targetName = targetList[0] ? formatElNameWithScale(targetList[0]) : 'Colega';
+                const targetAccepted = Boolean(
+                  (targetList[0] && r.approvals && r.approvals[targetList[0]] === true) ||
+                  acceptedArr.some((a) => Number(a.elementId) === Number(targetList[0]))
+                );
+                statusBadge = targetAccepted
+                  ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">⏳ Aceite por ${targetName} (aguarda sua confirmação)</span>`
+                  : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente de resposta de ${targetName}</span>`;
+              }
+            }
+
+            entries.push({
+              key,
+              ruleId,
+              direction: 'sent',
+              statusCategory,
+              title: isDoubleShiftSwapSelection(r.shiftCode1 || r.shiftCode || '') ? 'Pedido de Troca Enviado (Os 2 Turnos seguidos)' : 'Pedido de Troca Enviado',
+              statusBadge,
+              trocaInfo: `${formatDatePT(startVisual)} • ${shift1Str}`,
+              destrocaInfo: hasEnd ? `${formatDatePT(endVisual)} • ${shift2Str}` : 'Sem destroca definida',
+              detailHtml: detailLines.join('<br/>'),
+              sortTs: ruleId
+            });
+          }
+
+          if (isRecipient) {
+            const key = `recv_rule_${ruleId}`;
+            if (hiddenSet.has(key)) return;
+
+            const senderName = formatElNameWithScale(el1);
+            const myAcceptedObj = Array.isArray(r.acceptedBy)
+              ? r.acceptedBy.find((a) => Number(a && a.elementId) === uid)
+              : null;
+            const iAnsweredYes = Boolean(myAcceptedObj || (r.approvals && r.approvals[uid] === true));
+            const iRejected = Array.isArray(r.rejectedBy) && r.rejectedBy.map(Number).includes(uid);
+            const isApprovedWithMe = r.status === 'approved' && Number(r.el2) === uid;
+            const isApprovedWithOther = r.status === 'approved' && Number(r.el2) !== uid;
+
+            let statusCategory = 'pending';
+            let statusBadge = '';
+            let detailLines = [`Pedido por: <strong>${senderName}</strong>`];
+
+            if (iRejected) {
+              statusCategory = 'answered';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">✕ Respondida / Concluída (Recusou)</span>`;
+              detailLines.push(`Recusou este pedido de troca.`);
+            } else if (isApprovedWithMe) {
+              statusCategory = 'answered';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ Respondida / Concluída (Oficializada consigo)</span>`;
+              detailLines.push(`<strong>${senderName}</strong> aceitou definitivamente a troca consigo.`);
+            } else if (isApprovedWithOther) {
+              const chosenAcceptorName = el2 ? formatElNameWithScale(el2) : 'outro colega';
+              statusCategory = 'answered';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-700 text-slate-200 border border-slate-500">✓ Respondida / Concluída</span>`;
+              detailLines.push(`A troca pretendida foi efetuada entre <strong>${senderName}</strong> e <strong>${chosenAcceptorName}</strong>.`);
+              if (iAnsweredYes) {
+                detailLines.push(`<span class="text-slate-400">Chegou a enviar disponibilidade, mas o pedido foi concluído com outro colega.</span>`);
+              }
+            } else if (r.status === 'rejected') {
+              statusCategory = 'answered';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">✕ Recusada / Cancelada</span>`;
+            } else if (iAnsweredYes) {
+              statusCategory = 'answered';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">✓ Já respondeu (aguarda confirmação de ${senderName})</span>`;
+              if (myAcceptedObj && myAcceptedObj.endDate) {
+                const myVisDest = toVisualDestrocaDateForT0Minus1(myAcceptedObj.endDate, myAcceptedObj.shiftCode2);
+                const myShift2 = formatShiftSiglaAndLabel(myAcceptedObj.shiftCode2);
+                detailLines.push(`Destroca que propôs: <strong>${formatDatePT(myVisDest)}</strong> (${myShift2})`);
+              }
+            } else {
+              statusCategory = 'pending';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">⏳ Pendente da sua resposta</span>`;
+            }
+
+            const dispEndVisual = (myAcceptedObj && myAcceptedObj.endDate)
+              ? toVisualDestrocaDateForT0Minus1(myAcceptedObj.endDate, myAcceptedObj.shiftCode2)
+              : endVisual;
+            const dispShift2 = (myAcceptedObj && myAcceptedObj.shiftCode2)
+              ? formatShiftSiglaAndLabel(myAcceptedObj.shiftCode2)
+              : shift2Str;
+
+            entries.push({
+              key,
+              ruleId,
+              direction: 'received',
+              statusCategory,
+              title: isDoubleShiftSwapSelection(r.shiftCode1 || r.shiftCode || '') ? 'Pedido de Troca Recebido (Os 2 Turnos seguidos)' : 'Pedido de Troca Recebido',
+              statusBadge,
+              trocaInfo: `${formatDatePT(startVisual)} • ${shift1Str}`,
+              destrocaInfo: dispEndVisual ? `${formatDatePT(dispEndVisual)} • ${dispShift2}` : 'Sem destroca definida',
+              detailHtml: detailLines.join('<br/>'),
+              sortTs: ruleId
+            });
+          }
+        } else if (r.category === 'certas') {
+          const parts = [Number(r.elA), Number(r.elB), Number(r.elC)].filter((n) => n > 0);
+          if (!parts.includes(uid) && Number(r.requestedBy) !== uid) return;
+          const isSender = Number(r.requestedBy) === uid;
+          const key = `${isSender ? 'sent' : 'recv'}_certa_${ruleId}`;
+          if (hiddenSet.has(key)) return;
+
+          const iApproved = Boolean(r.approvals && r.approvals[uid] === true);
+          const isPending = r.status === 'pending';
+          const statusCategory = (r.status === 'approved' || iApproved) ? 'answered' : 'pending';
+          const statusBadge = r.status === 'approved'
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Oficializada</span>`
+            : (iApproved
+              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">✓ Já confirmou (aguarda restantes)</span>`
+              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente de resposta</span>`);
+
+          entries.push({
+            key,
+            ruleId,
+            direction: isSender ? 'sent' : 'received',
+            statusCategory,
+            title: r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`,
+            statusBadge,
+            trocaInfo: `${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`,
+            destrocaInfo: '',
+            detailHtml: `Elementos: <strong>${formatElNameWithScale(r.elA)}</strong>, <strong>${formatElNameWithScale(r.elB)}</strong>, <strong>${formatElNameWithScale(r.elC)}</strong>`,
+            sortTs: ruleId
+          });
+        }
+      });
+
+      entries.sort((a, b) => {
+        if (Number(b.sortTs) !== Number(a.sortTs)) return Number(b.sortTs) - Number(a.sortTs);
+        return String(b.key || '').localeCompare(String(a.key || ''));
+      });
+      return entries;
+    }
+
+    let notifHistSearchQuery = '';
+    let adminSelectedNotifTarget = ''; // '' = todos, 'e:<id>' = elemento nível 2, 'g:<id>' = convidado nível 3
+
+    function populateAdminNotificationsElevator() {
+      const wrap = document.getElementById('adminNotifElementElevatorWrap');
+      const sel = document.getElementById('adminNotifElementSelect');
+      if (!wrap || !sel) return;
+
+      if (!isAdmin()) {
+        wrap.classList.add('hidden');
+        adminSelectedNotifTarget = '';
+        return;
+      }
+
+      wrap.classList.remove('hidden');
+      const level2Els = [...(appState.elements || [])].sort((a, b) => compareScaleNumbers(a, b));
+      const level3Guests = [...(appState.guests || [])];
+
+      let optionsHtml = `<option value="">— Todos os Elementos (Nível 2 e 3) —</option>`;
+      if (level2Els.length > 0) {
+        optionsHtml += `<optgroup label="Elementos (Nível 2)">` + level2Els.map((el) => {
+          const hasMailTag = String(el.email || '').trim() ? '✉️' : '⚠️ sem email';
+          return `<option value="e:${el.id}">${formatElementShortLabel(el)} (${hasMailTag})</option>`;
+        }).join('') + `</optgroup>`;
+      }
+      if (level3Guests.length > 0) {
+        optionsHtml += `<optgroup label="Convidados (Nível 3)">` + level3Guests.map((g) => {
+          const hostEl = g.hostElementId ? getElementById(g.hostElementId) : null;
+          const hostTxt = hostEl ? ` • Anfitrião: ${getFirstAndLastName(hostEl.name)}` : '';
+          return `<option value="g:${g.id}">👤 ${g.name} (${g.email || 'sem email'}${hostTxt})</option>`;
+        }).join('') + `</optgroup>`;
+      }
+
+      sel.innerHTML = optionsHtml;
+      if (adminSelectedNotifTarget && Array.from(sel.options).some((o) => o.value === adminSelectedNotifTarget)) {
+        sel.value = adminSelectedNotifTarget;
+      } else {
+        adminSelectedNotifTarget = '';
+        sel.value = '';
+      }
+    }
+
+    function getAdminInspectedUserContext() {
+      if (!isAdmin() || !adminSelectedNotifTarget) {
+        return { uid: getCurrentUserId(), isAdminInspectingOther: false, label: '' };
+      }
+      const [kind, rawId] = adminSelectedNotifTarget.split(':');
+      const idNum = Number(rawId);
+      if (kind === 'g') {
+        const g = getGuestById(idNum);
+        const hostId = g && g.hostElementId ? Number(g.hostElementId) : null;
+        const hostEl = hostId ? getElementById(hostId) : null;
+        return {
+          uid: hostId,
+          guestObj: g,
+          isAdminInspectingOther: true,
+          label: g ? `${g.name} (Nível 3${hostEl ? ' • Ref.: ' + getFirstAndLastName(hostEl.name) : ''})` : `Convidado ${idNum}`
+        };
+      }
+      const el = getElementById(idNum);
+      return {
+        uid: idNum,
+        elementObj: el,
+        isAdminInspectingOther: true,
+        label: el ? formatElementShortLabel(el) : `Elemento ${idNum}`
+      };
+    }
+
+    function openNotificationsHistoryModal() {
+      const modal = document.getElementById('notificationsHistoryModal');
+      const body = document.getElementById('notificationsHistoryModalBody');
+      if (!modal || !body) return;
+
+      populateAdminNotificationsElevator();
+
+      const searchInp = document.getElementById('notifHistorySearchInput');
+      const clearSearchBtn = document.getElementById('btnClearNotifHistorySearch');
+      if (searchInp && searchInp.value !== notifHistSearchQuery) {
+        searchInp.value = notifHistSearchQuery;
+      }
+      if (clearSearchBtn) {
+        clearSearchBtn.classList.toggle('hidden', !String(notifHistSearchQuery || '').trim());
+      }
+
+      document.querySelectorAll('.notif-hist-tab').forEach((btn) => {
+        const active = btn.dataset.notifTab === notifHistDirectionFilter;
+        btn.className = active
+          ? 'notif-hist-tab px-2.5 py-1 rounded-lg font-bold bg-amber-500 text-slate-950 transition'
+          : 'notif-hist-tab px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition';
+      });
+
+      document.querySelectorAll('.notif-hist-status').forEach((btn) => {
+        const active = btn.dataset.notifStatus === notifHistStatusFilter;
+        btn.className = active
+          ? 'notif-hist-status px-2.5 py-1 rounded-lg font-bold bg-sky-600 text-white transition'
+          : 'notif-hist-status px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition';
+      });
+
+      const qNorm = String(notifHistSearchQuery || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+
+      const stripTagsAndAccents = (str) => String(str || '')
+        .replace(/<[^>]*>/g, ' ')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+
+      const inspCtx = getAdminInspectedUserContext();
+      let allEntries = [];
+      if (isAdmin() && !adminSelectedNotifTarget) {
+        const seenKeys = new Set();
+        const level2Ids = (appState.elements || []).map((e) => Number(e.id)).filter((id) => id > 0);
+        const guestHostIds = (appState.guests || []).map((g) => Number(g.hostElementId)).filter((id) => id > 0);
+        const targetPool = Array.from(new Set([...level2Ids, ...guestHostIds]));
+        targetPool.forEach((tid) => {
+          buildUserNotificationHistoryEntries(tid).forEach((ent) => {
+            const dedupKey = `${ent.ruleId}_${ent.direction}`;
+            if (!seenKeys.has(dedupKey)) {
+              seenKeys.add(dedupKey);
+              allEntries.push(ent);
+            }
+          });
+        });
+        allEntries.sort((a, b) => Number(b.sortTs) - Number(a.sortTs));
+      } else if (inspCtx.isAdminInspectingOther && inspCtx.guestObj && !inspCtx.uid) {
+        allEntries = [];
+      } else {
+        allEntries = buildUserNotificationHistoryEntries(inspCtx.uid);
+      }
+
+      const filtered = allEntries.filter((item) => {
+        if (notifHistDirectionFilter !== 'all' && item.direction !== notifHistDirectionFilter) return false;
+        if (notifHistStatusFilter !== 'all' && item.statusCategory !== notifHistStatusFilter) return false;
+        if (qNorm) {
+          const dirText = item.direction === 'sent' ? 'enviada' : 'recebida';
+          const statusText = item.statusCategory === 'pending' ? 'pendente' : 'respondida concluida';
+          const searchable = stripTagsAndAccents(
+            `${dirText} ${statusText} ${item.title} ${item.statusBadge} ${item.trocaInfo} ${item.destrocaInfo} ${item.detailHtml}`
+          );
+          if (!searchable.includes(qNorm)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        const emptyText = inspCtx.isAdminInspectingOther
+          ? `Não existem notificações para ${inspCtx.label} neste filtro.`
+          : 'Não existem notificações neste filtro.';
+        body.innerHTML = `<p class="text-slate-400 text-center py-8">${emptyText}</p>`;
+      } else {
+        const bannerHtml = inspCtx.isAdminInspectingOther
+          ? `<div class="bg-amber-500/10 border border-amber-400/40 rounded-xl px-3 py-2 text-xs text-amber-200 flex items-center justify-between gap-2">
+               <span>A consultar notificações de: <strong>${inspCtx.label}</strong></span>
+               <span class="text-[10px] font-bold uppercase text-amber-300">Modo Admin</span>
+             </div>`
+          : '';
+
+        body.innerHTML = bannerHtml + filtered.map((item) => {
+          const dirBadge = item.direction === 'sent'
+            ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">📤 Enviada</span>`
+            : `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-teal-500/20 text-teal-300 border border-teal-500/40">📥 Recebida</span>`;
+
+          const ruleObj = (appState.swapRules || []).find((r) => Number(r.id) === Number(item.ruleId));
+          const canAdminMarkDone = Boolean(isAdmin() && ruleObj && ruleObj.status === 'pending');
+          const canAdminDeleteSwap = Boolean(isAdmin() && ruleObj);
+
+          return `
+            <div class="bg-slate-800/85 border border-slate-700 rounded-2xl p-3 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${dirBadge}
+                  <span class="font-extrabold text-white text-xs">${item.title}</span>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${item.statusBadge}
+                  ${canAdminMarkDone ? `
+                    <button type="button" data-rule-id="${item.ruleId}" title="Marcar como concluída e autorizar a troca"
+                      class="btn-admin-complete-swap px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">
+                      ✓ Marcar Concluída
+                    </button>
+                  ` : ''}
+                  ${canAdminDeleteSwap ? `
+                    <button type="button" data-rule-id="${item.ruleId}" title="Eliminar notificação / troca do sistema (Admin)"
+                      class="btn-admin-delete-swap px-2 py-1 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-[11px] transition">
+                      🗑️ Eliminar
+                    </button>
+                  ` : `
+                    <button type="button" data-notif-key="${item.key}" title="Eliminar esta notificação apenas da sua lista"
+                      class="btn-delete-user-notif px-2 py-1 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-[11px] transition">
+                      🗑️ Eliminar
+                    </button>
+                  `}
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 ${item.destrocaInfo ? 'sm:grid-cols-2' : ''} gap-1.5 text-[11px]">
+                <div class="bg-slate-950/75 border border-slate-800 rounded-xl px-2.5 py-1.5">
+                  <span class="text-slate-400">Troca:</span> <strong class="text-white">${item.trocaInfo}</strong>
+                </div>
+                ${item.destrocaInfo ? `
+                  <div class="bg-slate-950/75 border border-slate-800 rounded-xl px-2.5 py-1.5">
+                    <span class="text-slate-400">Destroca:</span> <strong class="text-amber-300">${item.destrocaInfo}</strong>
+                  </div>
+                ` : ''}
+              </div>
+
+              ${item.detailHtml ? `<div class="text-[11px] text-slate-300 leading-relaxed">${item.detailHtml}</div>` : ''}
+
+              ${item.statusCategory === 'pending' && !inspCtx.isAdminInspectingOther ? `
+                <div class="pt-0.5">
+                  <button type="button" class="btn-open-pending-action-modal px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-bold text-[11px] transition">
+                    Abrir nas Notificações Ativas →
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+
+        body.querySelectorAll('.btn-admin-complete-swap').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!isAdmin()) return;
+            const rId = Number(btn.dataset.ruleId);
+            const targetRule = (appState.swapRules || []).find((r) => Number(r.id) === rId);
+            if (!targetRule) return;
+            if (!targetRule.approvals || typeof targetRule.approvals !== 'object') {
+              targetRule.approvals = {};
+            }
+            getSwapParticipants(targetRule).forEach((pid) => {
+              targetRule.approvals[pid] = true;
+            });
+            targetRule.status = 'approved';
+            saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+            updateNotificationsBadge(false);
+            if (typeof renderActiveView === 'function') renderActiveView();
+            openNotificationsHistoryModal();
+            showToast('Notificação marcada como concluída e troca autorizada!');
+          });
+        });
+
+        body.querySelectorAll('.btn-admin-delete-swap').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!isAdmin()) return;
+            const rId = Number(btn.dataset.ruleId);
+            const targetRule = (appState.swapRules || []).find((r) => Number(r.id) === rId);
+            if (!targetRule) return;
+            openConfirmDialog(
+              'Eliminar Notificação / Troca (Admin)',
+              'Deseja eliminar esta notificação e respetiva troca dos elementos envolvidos?',
+              () => {
+                if (typeof window.recordDeletedEntity === 'function') {
+                  window.recordDeletedEntity('swap', rId);
+                }
+                appState.swapRules = (appState.swapRules || []).filter((r) => Number(r.id) !== rId);
+                saveState();
+                if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+                updateNotificationsBadge(false);
+                if (typeof renderActiveView === 'function') renderActiveView();
+                openNotificationsHistoryModal();
+                showToast('Notificação e troca eliminadas.');
+              }
+            );
+          });
+        });
+
+        body.querySelectorAll('.btn-delete-user-notif').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const k = btn.dataset.notifKey;
+            hideNotifKeyForCurrentUser(k);
+            openNotificationsHistoryModal();
+            showToast('Notificação eliminada apenas da sua lista.');
+          });
+        });
+
+        body.querySelectorAll('.btn-open-pending-action-modal').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            closeNotificationsHistoryModal();
+            openNotificationsModal();
+          });
+        });
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeNotificationsHistoryModal() {
+      const modal = document.getElementById('notificationsHistoryModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('adminNotifElementSelect')?.addEventListener('change', (e) => {
+        adminSelectedNotifTarget = e.target.value || '';
+        openNotificationsHistoryModal();
+      });
+      document.getElementById('btnResetAdminNotifElement')?.addEventListener('click', () => {
+        adminSelectedNotifTarget = '';
+        openNotificationsHistoryModal();
+      });
+    });
