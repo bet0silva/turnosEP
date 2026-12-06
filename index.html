@@ -24,9 +24,14 @@
   <!-- ==================== ECRÃ DE LOGIN ==================== -->
   <div id="loginOverlay" class="fixed inset-0 bg-slate-950 z-[90] flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl">
-      <div class="text-center space-y-1">
-        <h1 class="font-extrabold text-xl text-white">Turnos EP</h1>
-        <p id="loginSubtitle" class="text-xs text-slate-400">Introduza o seu email registado pelo Administrador</p>
+      <div class="text-center space-y-2">
+        <div class="mx-auto w-24 h-24 rounded-2xl bg-slate-950/70 border border-slate-700/80 p-2 flex items-center justify-center shadow-inner">
+          <img src="./img/cgp_logo.png" alt="Corpo da Guarda Prisional" class="w-full h-full object-contain drop-shadow" />
+        </div>
+        <div class="space-y-0.5">
+          <h1 class="font-extrabold text-xl text-white">Turnos EP</h1>
+          <p id="loginSubtitle" class="text-xs text-slate-400">Introduza o seu email registado pelo Administrador</p>
+        </div>
       </div>
 
       <form id="loginForm" class="space-y-3" onsubmit="return false;">
