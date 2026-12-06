@@ -481,7 +481,7 @@
         return typeof hasLaunchedScheduleCoveringDate === 'function' && hasLaunchedScheduleCoveringDate(elId, dateISO);
       }
 
-      // Obtém o turno base (T0, T1 ou T3) de um elemento no dia, garantindo ausência de férias/faltas/trocas incompatíveis
+      // Obtém o turno base (T0, T1 ou T3) de um elemento no dia, garantindo ausência de férias/faltas/trocas
       function getPureCertasCandidateShiftOnDate(elId, dateISO, endDateISO = '') {
         const idNum = Number(elId);
         if (!idNum || !dateISO) return null;
@@ -603,6 +603,7 @@
         const startCheck = checkCertasEligibilityForPreferredOnDate(prefId, startISO, startISO);
         if (!startCheck.ok) return false;
 
+        // Identifica os 3 elementos (preferencial + os 2 parceiros do dia inicial, ou os selecionados em A/B/C se válidos)
         const selA = Number(document.getElementById('swapElA')?.value || 0);
         const selB = Number(document.getElementById('swapElB')?.value || 0);
         const selC = Number(document.getElementById('swapElC')?.value || 0);
@@ -635,8 +636,10 @@
         if (totalDays < 2) return false;
 
         if (activeCertasSubType === '1_2') {
+          // Trocas 1/2: blocos de 2 dias (termina no 2.º dia, 4.º dia, 6.º dia, etc.)
           if (totalDays % 2 !== 0) return false;
         } else if (activeCertasSubType === '2_4') {
+          // Trocas 2/4: ciclos de 6 dias (termina sempre no 6.º dia de cada ciclo)
           if (totalDays % 6 !== 0) return false;
         } else {
           return false;
@@ -1048,6 +1051,9 @@
           dayBtn.addEventListener('click', () => {
             const pickedISO = dayBtn.dataset.date;
             startInp.value = pickedISO;
+            if (typeof refreshCertasElementSelectors === 'function') {
+              refreshCertasElementSelectors();
+            }
             startInp.dispatchEvent(new Event('change', { bubbles: true }));
             moveEndDateMonthToStartMonth(pickedISO);
             const endCheck = (endInp && endInp.value && endInp.value > pickedISO) ? endInp.value : pickedISO;
@@ -1179,6 +1185,9 @@
           certasCalYear = d.getFullYear();
           certasCalMonth = d.getMonth();
           if (isCertasPanelActive()) {
+            if (typeof refreshCertasElementSelectors === 'function') {
+              refreshCertasElementSelectors();
+            }
             moveEndDateMonthToStartMonth(pickedISO);
             const prefEl = getPreferredElementForCertas();
             const endInp = document.getElementById('swapEndDate');
@@ -1188,6 +1197,8 @@
               if (check && check.ok) autoAssignTrioToCertasSelectors(prefEl, check);
             }, 0);
           }
+        } else if (isCertasPanelActive() && typeof refreshCertasElementSelectors === 'function') {
+          refreshCertasElementSelectors();
         }
         renderCertasStartMiniCalendar();
         renderCertasEndMiniCalendar();
