@@ -424,18 +424,97 @@
       if (typeof updateScriptSyncUI === 'function') updateScriptSyncUI();
     }
 
+    let isChangePassModeInLogin = false;
+
     function resetLoginFormUI() {
       pendingFirstLoginTarget = null;
+      isChangePassModeInLogin = false;
       const errEl = document.getElementById('loginErrorText');
       if (errEl) errEl.classList.add('hidden');
       const sub = document.getElementById('loginSubtitle');
       if (sub) sub.textContent = 'Introduza o seu email registado pelo Administrador';
+      const pwdWrap = document.getElementById('loginPasswordWrap');
+      if (pwdWrap) pwdWrap.classList.remove('hidden');
       const pwdLbl = document.getElementById('loginPasswordLabel');
       if (pwdLbl) pwdLbl.textContent = 'Palavra-passe';
       const confirmWrap = document.getElementById('loginConfirmPasswordWrap');
       if (confirmWrap) confirmWrap.classList.add('hidden');
+      const changeSec = document.getElementById('loginChangePassSection');
+      if (changeSec) changeSec.classList.add('hidden');
+      ['loginCurrentPassInput', 'loginNewPassInput', 'loginNewPassConfirmInput'].forEach((id) => {
+        const inp = document.getElementById(id);
+        if (inp) inp.value = '';
+      });
       const btn = document.getElementById('btnDoLogin');
       if (btn) btn.textContent = 'Entrar';
+      const toggleBtn = document.getElementById('btnToggleChangePassInLogin');
+      if (toggleBtn) toggleBtn.textContent = '🔑 Alterar palavra-passe';
+    }
+
+    function toggleChangePasswordModeInLogin() {
+      const errEl = document.getElementById('loginErrorText');
+      if (errEl) errEl.classList.add('hidden');
+      isChangePassModeInLogin = !isChangePassModeInLogin;
+      const changeSec = document.getElementById('loginChangePassSection');
+      const pwdWrap = document.getElementById('loginPasswordWrap');
+      const confirmWrap = document.getElementById('loginConfirmPasswordWrap');
+      const doLoginBtn = document.getElementById('btnDoLogin');
+      const toggleBtn = document.getElementById('btnToggleChangePassInLogin');
+      const sub = document.getElementById('loginSubtitle');
+
+      if (isChangePassModeInLogin) {
+        if (changeSec) changeSec.classList.remove('hidden');
+        if (pwdWrap) pwdWrap.classList.add('hidden');
+        if (confirmWrap) confirmWrap.classList.add('hidden');
+        if (doLoginBtn) doLoginBtn.textContent = 'Guardar Nova Palavra-passe';
+        if (toggleBtn) toggleBtn.textContent = '← Voltar ao Login';
+        if (sub) sub.textContent = 'Indique o email, a palavra-passe atual e a nova palavra-passe';
+        document.getElementById('loginCurrentPassInput')?.focus();
+      } else {
+        resetLoginFormUI();
+      }
+    }
+
+    function handleChangePasswordInLogin() {
+      const email = (document.getElementById('loginEmailInput').value || '').trim().toLowerCase();
+      const currentPass = document.getElementById('loginCurrentPassInput').value || '';
+      const newPass = document.getElementById('loginNewPassInput').value || '';
+      const newPassConfirm = document.getElementById('loginNewPassConfirmInput').value || '';
+      const errEl = document.getElementById('loginErrorText');
+      errEl.classList.add('hidden');
+
+      const showErr = (msg) => {
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+      };
+
+      if (!email) return showErr('Introduza o seu email.');
+
+      const el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
+      const guest = !el
+        ? (appState.guests || []).find((g) => String(g.email || '').trim().toLowerCase() === email)
+        : null;
+      const account = el || guest;
+
+      if (!account) return showErr('Email não encontrado.');
+      if (!String(account.password || '').trim()) {
+        return showErr('Esta conta ainda não tem palavra-passe definida. Entre normalmente para definir na 1.ª entrada.');
+      }
+      if (!currentPass) return showErr('Introduza a palavra-passe atual.');
+      if (currentPass !== account.password) return showErr('A palavra-passe atual está incorreta.');
+      if (newPass.length < 4) return showErr('A nova palavra-passe deve ter pelo menos 4 caracteres.');
+      if (newPass !== newPassConfirm) return showErr('A confirmação da nova palavra-passe não coincide.');
+
+      account.password = newPass;
+      saveState(true);
+      if (typeof pushToAppsScript === 'function') {
+        pushToAppsScript('saveAll', true, { allowPasswordOnly: true });
+      }
+      const savedEmail = email;
+      resetLoginFormUI();
+      document.getElementById('loginEmailInput').value = savedEmail;
+      document.getElementById('loginPasswordInput')?.focus();
+      showToast('Palavra-passe alterada com sucesso! Pode agora iniciar sessão.');
     }
 
     function hasSavedAppSecret() {

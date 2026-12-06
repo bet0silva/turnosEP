@@ -56,10 +56,32 @@
 
         <p id="loginErrorText" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-xl px-3 py-2"></p>
 
+        <div id="loginChangePassSection" class="hidden space-y-2.5 pt-2 border-t border-slate-800">
+          <div class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Alterar Palavra-passe Existente</div>
+          <div>
+            <label for="loginCurrentPassInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe Atual</label>
+            <input id="loginCurrentPassInput" type="password" autocomplete="current-password" placeholder="Palavra-passe atual"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="loginNewPassInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Nova Palavra-passe</label>
+            <input id="loginNewPassInput" type="password" autocomplete="new-password" placeholder="Mínimo 4 caracteres"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="loginNewPassConfirmInput" class="block text-[11px] font-semibold text-amber-300 mb-1">Confirmar Nova Palavra-passe</label>
+            <input id="loginNewPassConfirmInput" type="password" autocomplete="new-password" placeholder="Repita a nova palavra-passe"
+              class="w-full bg-slate-950 border border-amber-500/60 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
         <button id="btnDoLogin" type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm shadow transition">
           Entrar
         </button>
 
+        <button id="btnToggleChangePassInLogin" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs border border-slate-700 transition">
+          🔑 Alterar palavra-passe
+        </button>
 
       </form>
     </div>

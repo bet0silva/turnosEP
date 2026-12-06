@@ -4437,7 +4437,16 @@
       // ==================== EVENTOS LOGIN, LOGOUT, NOTIFICAÇÕES E FILTRO TROCAS ====================
       document.getElementById('loginForm')?.addEventListener('submit', (e) => {
         e.preventDefault();
-        handleLoginSubmit();
+        if (typeof isChangePassModeInLogin !== 'undefined' && isChangePassModeInLogin) {
+          handleChangePasswordInLogin();
+        } else {
+          handleLoginSubmit();
+        }
+      });
+      document.getElementById('btnToggleChangePassInLogin')?.addEventListener('click', () => {
+        if (typeof toggleChangePasswordModeInLogin === 'function') {
+          toggleChangePasswordModeInLogin();
+        }
       });
 
       const openSwitchUserScreen = () => {
