@@ -463,18 +463,37 @@
         });
       }
 
-      // Obtém o turno base (T0, T1 ou T3) de um elemento no dia, garantindo ausência de férias/faltas/trocas
+      function hasScheduleOrFolgaForCertasOnDate(elementId, dateISO) {
+        const elId = Number(elementId);
+        if (!elId || !dateISO) return false;
+        if (typeof getManualItemsForElement === 'function') {
+          const manual = getManualItemsForElement(elId, dateISO);
+          if (manual !== null) {
+            const hasAbsence = manual.some((it) => typeof isAbsenceScheduleCode === 'function' && isAbsenceScheduleCode(it.code));
+            if (hasAbsence) return false;
+            const hasFolgaOrWork = manual.some((it) => {
+              const c = String((it && it.code) || '').trim().toUpperCase();
+              return c === 'F' || (typeof WORK_SHIFT_CODES !== 'undefined' && WORK_SHIFT_CODES.includes(c));
+            });
+            if (hasFolgaOrWork || manual.length === 0) return true;
+          }
+        }
+        return typeof hasLaunchedScheduleCoveringDate === 'function' && hasLaunchedScheduleCoveringDate(elId, dateISO);
+      }
+
+      // Obtém o turno base (T0, T1 ou T3) de um elemento no dia, garantindo ausência de férias/faltas/trocas incompatíveis
       function getPureCertasCandidateShiftOnDate(elId, dateISO, endDateISO = '') {
         const idNum = Number(elId);
         if (!idNum || !dateISO) return null;
 
         if (hasCertaSwapInRangeForElement(idNum, dateISO, endDateISO)) return null;
-        if (hasNormalSwapOnDateOrRangeForElement(idNum, dateISO, endDateISO)) return null;
+        const allowedNormalCodes = getCertasCompatibleNormalCodes(activeCertasSubType);
+        if (hasNormalSwapOnDateOrRangeForElement(idNum, dateISO, endDateISO, allowedNormalCodes)) return null;
 
         const abs = getAbsenceScheduleOnDate(idNum, dateISO);
-        if (abs) return null;
+        if (abs && abs.code !== 'F') return null;
 
-        if (!hasLaunchedScheduleCoveringDate(idNum, dateISO)) return null;
+        if (!hasScheduleOrFolgaForCertasOnDate(idNum, dateISO)) return null;
         const rawCode = getLaunchedShiftCodeOnDate(idNum, dateISO);
         if (!rawCode) return null;
 
@@ -484,12 +503,6 @@
         return code;
       }
 
-      // Critério exato para o dia ser elegível (verde):
-      // - Elemento preferencial tem T0, T1 ou T3
-      // - Se pref = T0 -> existem outros 2 elementos no dia, um com T1 e outro com T3
-      // - Se pref = T1 -> existem outros 2 elementos no dia, um com T0 e outro com T3
-      // - Se pref = T3 -> existem outros 2 elementos no dia, um com T0 e outro com T1
-      // - Nenhum destes 3 elementos tem Trocas Certas entre as datas pretendidas nem Trocas Normais nesse dia
       function checkCertasEligibilityForPreferredOnDate(prefElId, dateISO, endDateISO = '') {
         const prefId = Number(prefElId);
         if (!prefId || !dateISO) return { ok: false, prefShift: null, partners: [] };
@@ -587,10 +600,9 @@
       // Verifica se todos os dias no intervalo [startISO, endISO] estão livres de conflitos e com escalas válidas para os 3 elementos
       function isCertasRangeCleanForTrio(prefId, startISO, endISO) {
         if (!prefId || !startISO || !endISO || endISO <= startISO) return false;
-        const startCheck = checkCertasEligibilityForPreferredOnDate(prefId, startISO, endISO);
+        const startCheck = checkCertasEligibilityForPreferredOnDate(prefId, startISO, startISO);
         if (!startCheck.ok) return false;
 
-        // Identifica os 3 elementos (preferencial + os 2 parceiros do dia inicial, ou os selecionados em A/B/C se válidos)
         const selA = Number(document.getElementById('swapElA')?.value || 0);
         const selB = Number(document.getElementById('swapElB')?.value || 0);
         const selC = Number(document.getElementById('swapElC')?.value || 0);
@@ -610,7 +622,7 @@
             if (hasNormalSwapOnDateOrRangeForElement(memberId, curISO, curISO, allowedNormalCodes)) return false;
             const abs = getAbsenceScheduleOnDate(memberId, curISO);
             if (abs && abs.code !== 'F') return false;
-            if (!hasLaunchedScheduleCoveringDate(memberId, curISO)) return false;
+            if (!hasScheduleOrFolgaForCertasOnDate(memberId, curISO)) return false;
           }
         }
         return true;
@@ -623,10 +635,8 @@
         if (totalDays < 2) return false;
 
         if (activeCertasSubType === '1_2') {
-          // Trocas 1/2: blocos de 2 dias (termina no 2.º dia, 4.º dia, 6.º dia, etc.)
           if (totalDays % 2 !== 0) return false;
         } else if (activeCertasSubType === '2_4') {
-          // Trocas 2/4: ciclos de 6 dias (termina sempre no 6.º dia de cada ciclo)
           if (totalDays % 6 !== 0) return false;
         } else {
           return false;
@@ -635,7 +645,6 @@
         const resolvedPrefId = Number(prefId || (getPreferredElementForCertas() && getPreferredElementForCertas().id) || 0);
         if (!resolvedPrefId) return false;
 
-        // Bloqueia dias em que existam Férias, Falta, falta de escala lançada ou sobreposição de trocas para os 3 elementos
         return isCertasRangeCleanForTrio(resolvedPrefId, startISO, candidateEndISO);
       }
       window.isCertasEndDateEligible = isCertasEndDateEligible;
@@ -686,8 +695,6 @@
           const isStartDay = Boolean(startISO && dateISO === startISO);
           const isPosterior = Boolean(startISO && dateISO > startISO);
 
-          // Os dias elegíveis na Data Inicial são "dia sim" (T0, T1, T3).
-          // Os dias elegíveis para a Data Final são os dias "não" da Data Inicial (Folga ou T2 do elemento preferencial, posteriores à Data Inicial, sem conflitos no intervalo).
           const isEligibleEnd = isPosterior ? isCertasEndDateEligible(startISO, dateISO, prefId) : false;
           if (isEligibleEnd) eligibleEndCount++;
 
@@ -857,7 +864,7 @@
         pastCertas.forEach((rule, idx) => {
           const trio = [Number(rule.elA), Number(rule.elB), Number(rule.elC)].filter((n) => n > 0);
           if (!trio.includes(prefId)) return;
-          const weight = idx === 0 ? 100 : 1; // Dá prioridade máxima ao trio mais recente
+          const weight = idx === 0 ? 100 : 1;
           trio.forEach((pid) => {
             if (pid !== prefId) {
               partnerCounts.set(pid, (partnerCounts.get(pid) || 0) + weight);
@@ -878,8 +885,6 @@
         const prefId = Number(prefEl.id);
         const histPartnerIds = getHistoricalCertasPartnerIds(prefId);
 
-        // Se o elemento preferencial ainda NÃO tiver qualquer Troca Certa guardada,
-        // mantém todos os elevadores intactos mas deixa ao elemento preferencial a escolha manual de A, B e C.
         if (histPartnerIds.size === 0) {
           return;
         }
@@ -894,7 +899,6 @@
         const chosenP1 = g1.find((p) => histPartnerIds.has(Number(p.el.id))) || null;
         const chosenP2 = g2.find((p) => histPartnerIds.has(Number(p.el.id))) || null;
 
-        // Só preenche automaticamente se os colegas habituais estiverem disponíveis nesse dia
         if (!chosenP1 && !chosenP2) return;
 
         const byShift = {
@@ -1050,7 +1054,6 @@
             const check = prefId ? checkCertasEligibilityForPreferredOnDate(prefId, pickedISO, endCheck) : null;
             setTimeout(() => {
               if (check && check.ok) autoAssignTrioToCertasSelectors(prefEl, check);
-              // Oculta o calendário da Data Inicial e abre logo o Mini-Calendário da Data Final nos dias posteriores
               container.classList.add('hidden');
               container.dataset.certasMode = '';
               const endContainer = document.getElementById('menuSwapEndMiniCalContainer');
