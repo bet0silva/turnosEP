@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.15)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.16)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1407,7 +1407,7 @@
     /* ==================== AUTENTICAÇÃO, NÍVEIS E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.11.51'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.12.16'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -13470,12 +13470,28 @@
 
       function isCertasEndDateEligible(startISO, candidateEndISO, prefId = null) {
         if (!startISO || !candidateEndISO || candidateEndISO <= startISO) return false;
+
+        const totalDays = diffDays(startISO, candidateEndISO) + 1;
+        if (totalDays < 2) return false;
+
+        if (activeCertasSubType === '1_2') {
+          // Trocas 1/2: blocos de 2 dias (termina no 2.º dia, 4.º dia, 6.º dia, etc.)
+          if (totalDays % 2 !== 0) return false;
+        } else if (activeCertasSubType === '2_4') {
+          // Trocas 2/4: ciclos de 6 dias (termina sempre no 6.º dia de cada ciclo)
+          if (totalDays % 6 !== 0) return false;
+        } else {
+          return false;
+        }
+
         const resolvedPrefId = Number(prefId || (getPreferredElementForCertas() && getPreferredElementForCertas().id) || 0);
         if (!resolvedPrefId) return false;
-        const startCheckOnDay = checkCertasEligibilityForPreferredOnDate(resolvedPrefId, candidateEndISO, candidateEndISO);
-        if (startCheckOnDay.ok) return false;
+
+        // Bloqueia dias em que existam Férias, Falta, falta de escala lançada ou sobreposição de trocas para os 3 elementos
         return isCertasRangeCleanForTrio(resolvedPrefId, startISO, candidateEndISO);
       }
+      window.isCertasEndDateEligible = isCertasEndDateEligible;
+      window.IsCertasEndDataEligible = isCertasEndDateEligible;
 
       function renderCertasEndMiniCalendar() {
         const container = document.getElementById('menuSwapEndMiniCalContainer');
@@ -13547,7 +13563,9 @@
               : (isEligibleEnd
                 ? `Definir Data Final: ${formatDatePT(dateISO)}`
                 : (isPosterior
-                  ? 'Dia de início de ciclo (não elegível para Data Final)'
+                  ? (activeCertasSubType === '1_2'
+                      ? 'Indisponível (Trocas 1/2 terminam a cada 2 dias, sem Férias/Falta/sem escala)'
+                      : 'Indisponível (Trocas 2/4 terminam no 6.º dia de cada ciclo, sem Férias/Falta/sem escala)')
                   : 'Indisponível (tem de ser posterior à Data Inicial)')));
 
           cellsHtml += `<button type="button" data-date="${dateISO}" data-can-end="${isEligibleEnd ? '1' : '0'}" title="${titleAttr.replace(/"/g, '&quot;')}" class="certas-end-mini-day ${cls}">
@@ -13556,11 +13574,18 @@
           </button>`;
         }
 
-        const quickChipsHtml = startISO ? [
-          { label: '+1 Ciclo (6d)', iso: addDaysISO(startISO, 5) },
-          { label: '+2 Ciclos (12d)', iso: addDaysISO(startISO, 11) },
-          { label: '+4 Ciclos (24d)', iso: addDaysISO(startISO, 23) }
-        ].filter((q) => !prefId || isCertasRangeCleanForTrio(prefId, startISO, q.iso)).map((q) => `
+        const rawChips = !startISO ? [] : (activeCertasSubType === '1_2'
+          ? [
+              { label: '2 dias (1 bloco)', iso: addDaysISO(startISO, 1) },
+              { label: '4 dias (2 blocos)', iso: addDaysISO(startISO, 3) },
+              { label: '6 dias (1 ciclo)', iso: addDaysISO(startISO, 5) }
+            ]
+          : [
+              { label: '+1 Ciclo (6d)', iso: addDaysISO(startISO, 5) },
+              { label: '+2 Ciclos (12d)', iso: addDaysISO(startISO, 11) },
+              { label: '+4 Ciclos (24d)', iso: addDaysISO(startISO, 23) }
+            ]);
+        const quickChipsHtml = rawChips.filter((q) => isCertasEndDateEligible(startISO, q.iso, prefId)).map((q) => `
           <button type="button" data-quick-end="${q.iso}"
             class="certas-end-quick-btn px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600/40 border border-slate-600 hover:border-sky-400 text-[9px] font-bold text-sky-200 transition">
             ${q.label} (${formatDatePT(q.iso).slice(0, 5)})
@@ -13995,6 +14020,20 @@
           renderCertasEndMiniCalendar();
           updateSwapButtonsDisabledState();
         }
+      });
+
+      ['btnSubType12', 'btnSubType24'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('click', () => {
+          setTimeout(() => {
+            const startInp = document.getElementById('swapStartDate');
+            const endInp = document.getElementById('swapEndDate');
+            if (startInp && startInp.value && endInp && endInp.value && !isCertasEndDateEligible(startInp.value, endInp.value)) {
+              endInp.value = '';
+              updateSwapButtonsDisabledState();
+            }
+            renderCertasEndMiniCalendar();
+          }, 0);
+        });
       });
 
       ['btnCategoryNormal', 'btnCategoryCertas', 'btnSubType12', 'btnSubType24', 'swapElA', 'btnQuickSwaps'].forEach((id) => {
