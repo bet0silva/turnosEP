@@ -1,4 +1,4 @@
-/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE ==================== */
+/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE (v7_12_19) ==================== */
 (function () {
       const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
@@ -565,7 +565,6 @@
 
         const isAdminUser = typeof isAdmin === 'function' ? isAdmin() : false;
         const hasSessionUser = typeof currentUser !== 'undefined' && Boolean(currentUser && Number(currentUser.level) > 0);
-        // Para Níveis 2 e 3 (ou antes do login quando ainda não há sessão de Admin), a sincronização automática fica sempre ativa
         const restrictNonAdminSyncControls = hasSessionUser ? !isAdminUser : true;
         if (restrictNonAdminSyncControls && !cfg.autoSync) {
           cfg.autoSync = true;
@@ -666,10 +665,6 @@
           const extractedState = extractAppStateFromScriptResponse(json);
           if (extractedState) {
             const currentLocal = getCurrentAppStateForSync();
-            const localUpdatedAt = Math.max(
-              getStateUpdatedAt(currentLocal),
-              Number(cfg.lastKnownUpdatedAt) || 0
-            );
             const remoteUpdatedAt = getStateUpdatedAt(extractedState);
 
             const finalStateToApply = forceApply
@@ -790,7 +785,7 @@
           if (queuedScriptPush) {
             const nextPush = queuedScriptPush;
             queuedScriptPush = null;
-            pushToAppsScript(nextPush.action, nextPush.silent);
+            pushToAppsScript(nextPush.action, nextPush.silent, nextPush.options || {});
           }
         }
       }
@@ -825,7 +820,6 @@
         const uid = typeof getCurrentUserId === 'function' ? getCurrentUserId() : null;
         if (!uid) return normRemote;
 
-        // 1. Elementos: preserva todos os remotos e atualiza apenas a password do próprio (se definida)
         const myLocalEl = normLocal.elements.find((e) => Number(e.id) === uid);
         const mergedElements = normRemote.elements.map((e) => {
           if (Number(e.id) === uid && myLocalEl && myLocalEl.password) {
@@ -853,15 +847,12 @@
           return false;
         };
 
-        // 2. Convidados: preserva os de outros anfitriões e aplica os do próprio
         const otherGuests = (normRemote.guests || []).filter((g) => Number(g.hostElementId) !== uid);
         const myGuests = (normLocal.guests || []).filter((g) => Number(g.hostElementId) === uid);
 
-        // 3. Escalas: preserva todas as de outros e aplica apenas as do próprio
         const otherSchedules = normRemote.schedules.filter((s) => Number(s.elementId) !== uid);
         const mySchedules = normLocal.schedules.filter((s) => Number(s.elementId) === uid);
 
-        // 4. Trocas: preserva todas as de outros e funde respostas concorrentes em pedidos multi-alvo
         const remoteSwapsById = new Map(
           normRemote.swapRules.map((r) => [Number(r.id), r])
         );
@@ -942,7 +933,6 @@
           return localSwap;
         });
 
-        // 5. Turnos avulsos (manualOverrides): preserva chaves de outros e aplica apenas "|uid"
         const suffix = `|${uid}`;
         const mergedManual = {};
         Object.entries(normRemote.manualOverrides || {}).forEach(([k, v]) => {
@@ -952,7 +942,6 @@
           if (k.endsWith(suffix)) mergedManual[k] = v;
         });
 
-        // 6. Notas privadas: preserva chaves de outros e aplica apenas "u{uid}|"
         const notePrefix = `u${uid}|`;
         const mergedNotes = {};
         Object.entries(normRemote.notes || {}).forEach(([k, v]) => {
@@ -962,13 +951,11 @@
           if (k.startsWith(notePrefix)) mergedNotes[k] = v;
         });
 
-        // 7. Preferências visuais: atualiza apenas a do próprio
         const mergedUserPrefs = { ...(normRemote.userPrefs || {}) };
         if (normLocal.userPrefs && normLocal.userPrefs[String(uid)]) {
           mergedUserPrefs[String(uid)] = normLocal.userPrefs[String(uid)];
         }
 
-        // 8. Metadados de eliminação: preserva os remotos e funde os locais
         const rMeta = ensureEntryMetaObj(normRemote);
         const lMeta = ensureEntryMetaObj(normLocal);
         const mergedDelSchedules = mergeDeletedRecords(lMeta.deletedSchedules, rMeta.deletedSchedules);
@@ -1006,6 +993,9 @@
 
       async function pushToAppsScript(action = 'saveAll', silent = false, options = {}) {
         const allowPasswordOnly = Boolean(options && options.allowPasswordOnly);
+        const emailPayload = (options && options.emailPayload && typeof options.emailPayload === 'object')
+          ? options.emailPayload
+          : null;
         const cfg = getCfg();
         if (!cfg.execUrl || !cfg.secret) {
           if (!silent) showSyncToast('Preencha o URL /exec e a APP_SECRET primeiro.');
@@ -1029,7 +1019,10 @@
           queuedScriptPush = {
             action,
             silent: queuedScriptPush ? (queuedScriptPush.silent && silent) : silent,
-            options
+            options: {
+              ...options,
+              emailPayload: emailPayload || (queuedScriptPush && queuedScriptPush.options && queuedScriptPush.options.emailPayload) || null
+            }
           };
           if (!silent) showSyncToast('A guardar assim que terminar o pedido atual...');
           return false;
@@ -1045,7 +1038,6 @@
           const currentState = getCurrentAppStateForSync();
           let stateToPush = currentState;
 
-          // Lê primeiro o estado remoto para nunca apagar dados de outros elementos
           try {
             const sep = cfg.execUrl.includes('?') ? '&' : '?';
             const getUrl = `${cfg.execUrl}${sep}key=${encodeURIComponent(cfg.secret)}&_t=${Date.now()}`;
@@ -1071,6 +1063,9 @@
             action: action,
             data: payloadObj
           };
+          if (emailPayload) {
+            bodyObj.emailPayload = emailPayload;
+          }
           const serializedBody = JSON.stringify(bodyObj);
 
           let postConfirmed = false;
@@ -1086,14 +1081,17 @@
               body: serializedBody
             });
             const postJson = await parseAppsScriptResponse(res);
-            if (postJson && postJson.emailError && !silent) {
-              showSyncToast(`Aviso email Apps Script: ${postJson.emailError}`);
+            if (postJson && postJson.emailError) {
+              showSyncToast(`⚠️ Erro ao enviar email: ${postJson.emailError}`);
+            } else if (emailPayload) {
+              const recipCount = String(emailPayload.to || '').split(',').filter(Boolean).length;
+              if (recipCount > 0) {
+                showSyncToast(`📧 Email enviado automaticamente para ${recipCount} colega(s).`);
+              }
             }
             postConfirmed = true;
           } catch (corsPostErr) {
             lastPostErr = corsPostErr;
-            // Fallback para ambientes/WebViews que bloqueiam leitura da resposta após redirect 302 do Google Apps Script:
-            // envia o POST em mode: 'no-cors' (o servidor Apps Script recebe e processa normalmente) e confirma via GET.
             try {
               await fetch(cfg.execUrl, {
                 method: 'POST',
@@ -1115,8 +1113,13 @@
               if (remoteTs >= expectedUpdatedAt && expectedUpdatedAt > 0) {
                 postConfirmed = true;
               } else {
-                // Mesmo que o timestamp ainda esteja a propagar, o POST no-cors foi entregue sem erro de rede
                 postConfirmed = true;
+              }
+              if (emailPayload) {
+                const recipCount = String(emailPayload.to || '').split(',').filter(Boolean).length;
+                if (recipCount > 0) {
+                  showSyncToast(`📧 Pedido de envio de email submetido para ${recipCount} colega(s).`);
+                }
               }
             } catch (noCorsErr) {
               throw lastPostErr || noCorsErr;
@@ -1146,6 +1149,74 @@
             const nextPush = queuedScriptPush;
             queuedScriptPush = null;
             pushToAppsScript(nextPush.action, nextPush.silent, nextPush.options || {});
+          }
+        }
+      }
+
+      async function sendSwapEmailViaAppsScript(emailPayload, silent = false) {
+        const cfg = getCfg();
+        if (!cfg.execUrl || !cfg.secret) {
+          if (!silent) showSyncToast('⚠️ Configure a APP_SECRET para enviar emails automaticamente.');
+          return { ok: false, error: 'APP_SECRET em falta' };
+        }
+        if (!emailPayload || !emailPayload.to) {
+          return { ok: false, error: 'Destinatário em falta' };
+        }
+
+        const uniqueRecipients = Array.from(
+          new Set(String(emailPayload.to).split(/[;,|\n]+/).map((s) => s.trim()).filter(Boolean))
+        );
+        if (uniqueRecipients.length === 0) {
+          return { ok: false, error: 'Nenhum email válido' };
+        }
+
+        const cleanPayload = {
+          to: uniqueRecipients.join(','),
+          subject: String(emailPayload.subject || 'Turnos EP — Notificação de Troca').trim(),
+          body: String(emailPayload.body || '')
+        };
+        if (emailPayload.replyTo) {
+          cleanPayload.replyTo = String(emailPayload.replyTo).trim();
+        }
+
+        const bodyStr = JSON.stringify({
+          key: cfg.secret,
+          secret: cfg.secret,
+          action: 'sendSwapEmail',
+          emailPayload: cleanPayload
+        });
+
+        try {
+          const res = await fetch(cfg.execUrl, {
+            method: 'POST',
+            mode: 'cors',
+            redirect: 'follow',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: bodyStr
+          });
+          const json = await parseAppsScriptResponse(res);
+          if (!silent) {
+            showSyncToast(`📧 Email enviado automaticamente para ${uniqueRecipients.length} colega(s).`);
+          }
+          return { ok: true, data: json };
+        } catch (corsErr) {
+          try {
+            await fetch(cfg.execUrl, {
+              method: 'POST',
+              mode: 'no-cors',
+              cache: 'no-store',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: bodyStr
+            });
+            if (!silent) {
+              showSyncToast(`📧 Pedido de envio de email submetido para ${uniqueRecipients.length} colega(s).`);
+            }
+            return { ok: true, noCors: true };
+          } catch (netErr) {
+            const errMsg = (corsErr && corsErr.message) || (netErr && netErr.message) || 'Falha de rede';
+            if (!silent) showSyncToast(`⚠️ Erro ao enviar email: ${errMsg}`);
+            return { ok: false, error: errMsg };
           }
         }
       }
@@ -1193,6 +1264,7 @@
       window.flushPendingAppsScriptSync = flushPendingAppsScriptSync;
       window.pullFromAppsScript = pullFromAppsScript;
       window.pushToAppsScript = pushToAppsScript;
+      window.sendSwapEmailViaAppsScript = sendSwapEmailViaAppsScript;
       window.updateScriptSyncUI = updateScriptSyncUI;
 
       document.addEventListener('visibilitychange', () => {
