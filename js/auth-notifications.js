@@ -2748,6 +2748,41 @@
         return el.scaleNum ? `[${el.scaleNum}] ${name}` : name;
       };
 
+      const renderRoutingSummaryHtml = (senderId, recipientIds, answeredItems, missingIds) => {
+        const senderLabel = formatElNameWithScale(senderId);
+        const uniqueRecipients = Array.from(new Set((recipientIds || []).map(Number).filter((x) => x > 0)));
+        const recipientsHtml = uniqueRecipients.length > 0
+          ? uniqueRecipients.map((rid) => `<strong>${formatElNameWithScale(rid)}</strong>`).join(', ')
+          : '—';
+
+        const answeredChips = (answeredItems || []).length > 0
+          ? answeredItems.map((item) => {
+              const label = formatElNameWithScale(item.id);
+              if (item.decision === 'rejected') {
+                return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold">✕ ${label} (Recusou)</span>`;
+              }
+              return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold">✓ ${label}${item.extra ? ` (${item.extra})` : ''}</span>`;
+            }).join(' ')
+          : '<span class="text-slate-400">Ninguém respondeu ainda</span>';
+
+        const missingChips = (missingIds || []).length > 0
+          ? missingIds.map((mid) => `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">⏳ ${formatElNameWithScale(mid)}</span>`).join(' ')
+          : '<span class="text-emerald-300 font-semibold">Todos responderam</span>';
+
+        return `
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2 space-y-1 text-[11px]">
+            <div><span class="text-slate-400">📤 Enviada por:</span> <strong class="text-white">${senderLabel}</strong></div>
+            <div><span class="text-slate-400">📥 Para:</span> ${recipientsHtml}</div>
+            <div class="flex flex-wrap items-center gap-1 pt-0.5">
+              <span class="text-slate-400">✅ Já respondeu:</span> ${answeredChips}
+            </div>
+            <div class="flex flex-wrap items-center gap-1">
+              <span class="text-slate-400">⏳ Falta responder:</span> ${missingChips}
+            </div>
+          </div>
+        `;
+      };
+
       (appState.swapRules || []).forEach((r) => {
         if (!r || !r.id) return;
         const ruleId = Number(r.id);
@@ -2763,16 +2798,53 @@
           const origTargets = Array.isArray(r.originalTargetIds) && r.originalTargetIds.length > 0
             ? r.originalTargetIds.map(Number).filter((x) => x > 0 && x !== el1)
             : targetList;
+          const allRecipients = Array.from(new Set([...origTargets, ...targetList, ...(el2 && el2 !== el1 ? [el2] : [])]));
+
+          const rejectedIds = Array.isArray(r.rejectedBy) ? r.rejectedBy.map(Number).filter((x) => x > 0) : [];
+          const acceptedArr = Array.isArray(r.acceptedBy) ? r.acceptedBy : [];
+
           const isRecipient = !isSender && (
             el2 === uid ||
             targetList.includes(uid) ||
             origTargets.includes(uid) ||
-            (Array.isArray(r.rejectedBy) && r.rejectedBy.map(Number).includes(uid)) ||
+            rejectedIds.includes(uid) ||
             (r.approvals && Object.prototype.hasOwnProperty.call(r.approvals, uid)) ||
-            (Array.isArray(r.acceptedBy) && r.acceptedBy.some((a) => Number(a && a.elementId) === uid))
+            acceptedArr.some((a) => Number(a && a.elementId) === uid)
           );
 
           if (!isSender && !isRecipient) return;
+
+          // Apurar quem já respondeu e quem falta responder nesta Troca Normal
+          const answeredMap = new Map();
+          acceptedArr.forEach((a) => {
+            const aid = Number(a && a.elementId);
+            if (aid > 0 && aid !== el1) {
+              answeredMap.set(aid, { id: aid, decision: 'accepted', extra: 'Aceitou' });
+            }
+          });
+          if (r.approvals && typeof r.approvals === 'object') {
+            Object.entries(r.approvals).forEach(([k, v]) => {
+              const aid = Number(k);
+              if (aid > 0 && aid !== el1 && v === true && !answeredMap.has(aid)) {
+                answeredMap.set(aid, { id: aid, decision: 'accepted', extra: 'Aceitou' });
+              }
+            });
+          }
+          if (r.status === 'approved' && el2 > 0 && el2 !== el1 && !answeredMap.has(el2)) {
+            answeredMap.set(el2, { id: el2, decision: 'accepted', extra: 'Aceitou' });
+          }
+          rejectedIds.forEach((rid) => {
+            if (rid > 0 && rid !== el1) {
+              answeredMap.set(rid, { id: rid, decision: 'rejected', extra: 'Recusou' });
+            }
+          });
+
+          const answeredItems = Array.from(answeredMap.values());
+          const missingIds = r.status === 'pending'
+            ? allRecipients.filter((rid) => !answeredMap.has(rid))
+            : [];
+
+          const routingHtml = renderRoutingSummaryHtml(reqBy || el1, allRecipients, answeredItems, missingIds);
 
           const startVisual = toVisualDestrocaDateForT0Minus1(r.startDate, r.shiftCode1 || r.shiftCode || '');
           const shift1Str = formatShiftSiglaAndLabel(r.shiftCode1 || r.shiftCode || '');
@@ -2784,34 +2856,25 @@
             const key = `sent_rule_${ruleId}`;
             if (hiddenSet.has(key)) return;
 
-            const acceptedArr = Array.isArray(r.acceptedBy) ? r.acceptedBy : [];
             const isPending = r.status === 'pending';
             let statusCategory = isPending ? 'pending' : 'answered';
             let statusBadge = '';
-            let detailLines = [];
+            let extraNoteLines = [];
 
             if (r.status === 'approved') {
               const chosenEl = el2 ? formatElNameWithScale(el2) : 'Colega';
               statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ Respondida / Concluída</span>`;
-              detailLines.push(`A troca pretendida foi efetuada entre <strong>${formatElNameWithScale(el1)}</strong> e <strong>${chosenEl}</strong>.`);
+              extraNoteLines.push(`Troca oficializada entre <strong>${formatElNameWithScale(el1)}</strong> e <strong>${chosenEl}</strong>.`);
             } else if (r.status === 'rejected') {
               statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">✕ Recusada</span>`;
             } else {
-              if (targetList.length > 1) {
-                const accNames = acceptedArr.map((a) => formatElNameWithScale(a.elementId));
-                const missingIds = targetList.filter((tid) => !acceptedArr.some((a) => Number(a.elementId) === tid));
-                const missingNames = missingIds.map((tid) => formatElNameWithScale(tid));
-                statusBadge = accNames.length > 0
-                  ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ ${accNames.length}/${targetList.length} aceitaram (aguarda sua decisão)</span>`
-                  : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente de resposta (0/${targetList.length})</span>`;
-                if (accNames.length > 0) detailLines.push(`<span class="text-emerald-300">Já aceitaram:</span> ${accNames.join(', ')}`);
-                if (missingNames.length > 0) detailLines.push(`<span class="text-amber-300">Faltam responder:</span> ${missingNames.join(', ')}`);
+              if (allRecipients.length > 1) {
+                statusBadge = answeredItems.length > 0
+                  ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ ${answeredItems.length}/${allRecipients.length} responderam</span>`
+                  : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente (0/${allRecipients.length})</span>`;
               } else {
-                const targetName = targetList[0] ? formatElNameWithScale(targetList[0]) : 'Colega';
-                const targetAccepted = Boolean(
-                  (targetList[0] && r.approvals && r.approvals[targetList[0]] === true) ||
-                  acceptedArr.some((a) => Number(a.elementId) === Number(targetList[0]))
-                );
+                const targetName = allRecipients[0] ? formatElNameWithScale(allRecipients[0]) : 'Colega';
+                const targetAccepted = answeredItems.some((x) => x.decision === 'accepted');
                 statusBadge = targetAccepted
                   ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">⏳ Aceite por ${targetName} (aguarda sua confirmação)</span>`
                   : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente de resposta de ${targetName}</span>`;
@@ -2827,7 +2890,7 @@
               statusBadge,
               trocaInfo: `${formatDatePT(startVisual)} • ${shift1Str}`,
               destrocaInfo: hasEnd ? `${formatDatePT(endVisual)} • ${shift2Str}` : 'Sem destroca definida',
-              detailHtml: detailLines.join('<br/>'),
+              detailHtml: routingHtml + (extraNoteLines.length ? `<div class="mt-1.5">${extraNoteLines.join('<br/>')}</div>` : ''),
               sortTs: ruleId
             });
           }
@@ -2836,35 +2899,28 @@
             const key = `recv_rule_${ruleId}`;
             if (hiddenSet.has(key)) return;
 
-            const senderName = formatElNameWithScale(el1);
-            const myAcceptedObj = Array.isArray(r.acceptedBy)
-              ? r.acceptedBy.find((a) => Number(a && a.elementId) === uid)
-              : null;
+            const senderName = formatElNameWithScale(reqBy || el1);
+            const myAcceptedObj = acceptedArr.find((a) => Number(a && a.elementId) === uid) || null;
             const iAnsweredYes = Boolean(myAcceptedObj || (r.approvals && r.approvals[uid] === true));
-            const iRejected = Array.isArray(r.rejectedBy) && r.rejectedBy.map(Number).includes(uid);
+            const iRejected = rejectedIds.includes(uid);
             const isApprovedWithMe = r.status === 'approved' && Number(r.el2) === uid;
             const isApprovedWithOther = r.status === 'approved' && Number(r.el2) !== uid;
 
             let statusCategory = 'pending';
             let statusBadge = '';
-            let detailLines = [`Pedido por: <strong>${senderName}</strong>`];
+            let extraNoteLines = [];
 
             if (iRejected) {
               statusCategory = 'answered';
               statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">✕ Respondida / Concluída (Recusou)</span>`;
-              detailLines.push(`Recusou este pedido de troca.`);
             } else if (isApprovedWithMe) {
               statusCategory = 'answered';
               statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ Respondida / Concluída (Oficializada consigo)</span>`;
-              detailLines.push(`<strong>${senderName}</strong> aceitou definitivamente a troca consigo.`);
             } else if (isApprovedWithOther) {
               const chosenAcceptorName = el2 ? formatElNameWithScale(el2) : 'outro colega';
               statusCategory = 'answered';
               statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-700 text-slate-200 border border-slate-500">✓ Respondida / Concluída</span>`;
-              detailLines.push(`A troca pretendida foi efetuada entre <strong>${senderName}</strong> e <strong>${chosenAcceptorName}</strong>.`);
-              if (iAnsweredYes) {
-                detailLines.push(`<span class="text-slate-400">Chegou a enviar disponibilidade, mas o pedido foi concluído com outro colega.</span>`);
-              }
+              extraNoteLines.push(`A troca pretendida foi concluída entre <strong>${senderName}</strong> e <strong>${chosenAcceptorName}</strong>.`);
             } else if (r.status === 'rejected') {
               statusCategory = 'answered';
               statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">✕ Recusada / Cancelada</span>`;
@@ -2874,7 +2930,7 @@
               if (myAcceptedObj && myAcceptedObj.endDate) {
                 const myVisDest = toVisualDestrocaDateForT0Minus1(myAcceptedObj.endDate, myAcceptedObj.shiftCode2);
                 const myShift2 = formatShiftSiglaAndLabel(myAcceptedObj.shiftCode2);
-                detailLines.push(`Destroca que propôs: <strong>${formatDatePT(myVisDest)}</strong> (${myShift2})`);
+                extraNoteLines.push(`Destroca que propôs: <strong>${formatDatePT(myVisDest)}</strong> (${myShift2})`);
               }
             } else {
               statusCategory = 'pending';
@@ -2897,22 +2953,35 @@
               statusBadge,
               trocaInfo: `${formatDatePT(startVisual)} • ${shift1Str}`,
               destrocaInfo: dispEndVisual ? `${formatDatePT(dispEndVisual)} • ${dispShift2}` : 'Sem destroca definida',
-              detailHtml: detailLines.join('<br/>'),
+              detailHtml: routingHtml + (extraNoteLines.length ? `<div class="mt-1.5">${extraNoteLines.join('<br/>')}</div>` : ''),
               sortTs: ruleId
             });
           }
         } else if (r.category === 'certas') {
           const parts = [Number(r.elA), Number(r.elB), Number(r.elC)].filter((n) => n > 0);
-          if (!parts.includes(uid) && Number(r.requestedBy) !== uid) return;
-          const isSender = Number(r.requestedBy) === uid;
+          const reqBy = Number(r.requestedBy || r.elA || 0);
+          if (!parts.includes(uid) && reqBy !== uid) return;
+          const isSender = reqBy === uid;
           const key = `${isSender ? 'sent' : 'recv'}_certa_${ruleId}`;
           if (hiddenSet.has(key)) return;
 
+          const recipientParts = parts.filter((pid) => pid !== reqBy);
+          const answeredCertas = parts
+            .filter((pid) => r.status === 'approved' || (r.approvals && r.approvals[pid] === true))
+            .map((pid) => ({
+              id: pid,
+              decision: 'accepted',
+              extra: pid === reqBy ? 'Iniciou' : 'Aceitou'
+            }));
+          const missingCertasIds = r.status === 'approved'
+            ? []
+            : parts.filter((pid) => !(r.approvals && r.approvals[pid] === true));
+
+          const routingHtml = renderRoutingSummaryHtml(reqBy, recipientParts, answeredCertas, missingCertasIds);
+
           const iApproved = Boolean(r.approvals && r.approvals[uid] === true);
           const statusCategory = r.status === 'approved' ? 'answered' : 'pending';
-          const missingCertasNames = parts
-            .filter((pid) => !(r.approvals && r.approvals[pid] === true))
-            .map((pid) => formatElNameWithScale(pid));
+          const missingCertasNames = missingCertasIds.map((pid) => formatElNameWithScale(pid));
           const statusBadge = r.status === 'approved'
             ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Oficializada</span>`
             : (iApproved
@@ -2928,7 +2997,7 @@
             statusBadge,
             trocaInfo: `${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`,
             destrocaInfo: '',
-            detailHtml: `Elementos: <strong>${formatElNameWithScale(r.elA)}</strong>, <strong>${formatElNameWithScale(r.elB)}</strong>, <strong>${formatElNameWithScale(r.elC)}</strong>`,
+            detailHtml: routingHtml,
             sortTs: ruleId
           });
         }
@@ -2943,6 +3012,21 @@
 
     let notifHistSearchQuery = '';
     let adminSelectedNotifTarget = ''; // '' = todos, 'e:<id>' = elemento nível 2, 'g:<id>' = convidado nível 3
+    let adminExplicitlyChoseAllElements = false;
+
+    function getActiveElementForAdminElevator() {
+      const candidateIds = [
+        appState && appState.selectedElement ? Number(appState.selectedElement) : 0,
+        appState && appState.preferredElementId ? Number(appState.preferredElementId) : 0,
+        typeof getCurrentUserId === 'function' && getCurrentUserId() ? Number(getCurrentUserId()) : 0
+      ].filter((id) => id > 0);
+
+      for (const id of candidateIds) {
+        const found = (appState.elements || []).find((el) => Number(el.id) === id);
+        if (found) return found;
+      }
+      return null;
+    }
 
     function populateAdminNotificationsElevator() {
       const wrap = document.getElementById('adminNotifElementElevatorWrap');
@@ -2952,30 +3036,53 @@
       if (!isAdmin()) {
         wrap.classList.add('hidden');
         adminSelectedNotifTarget = '';
+        adminExplicitlyChoseAllElements = false;
         return;
       }
 
       wrap.classList.remove('hidden');
-      const level2Els = [...(appState.elements || [])].sort((a, b) => compareScaleNumbers(a, b));
+
+      const activeEl = getActiveElementForAdminElevator();
+      const activeElId = activeEl ? Number(activeEl.id) : 0;
+
+      const sortedByScale = [...(appState.elements || [])].sort((a, b) => compareScaleNumbers(a, b));
       const level3Guests = [...(appState.guests || [])];
 
-      let optionsHtml = `<option value="">— Todos os Elementos (Nível 2 e 3) —</option>`;
-      if (level2Els.length > 0) {
-        optionsHtml += `<optgroup label="Elementos (Nível 2)">` + level2Els.map((el) => {
+      let optionsHtml = '';
+
+      // 1. Elemento ativo primeiro
+      if (activeEl) {
+        const hasMailTag = String(activeEl.email || '').trim() ? '✉️' : '⚠️ sem email';
+        optionsHtml += `<option value="e:${activeEl.id}">⭐ Ativo: ${formatElementShortLabel(activeEl)} (${hasMailTag})</option>`;
+      }
+
+      // 2. Todos os elementos (Nível 2 e 3)
+      optionsHtml += `<option value="">Todos os elementos (Nível 2 e 3)</option>`;
+
+      // 3. Elementos por ordem de número de escala
+      if (sortedByScale.length > 0) {
+        optionsHtml += `<optgroup label="Elementos por Nr. de Escala">` + sortedByScale.map((el) => {
           const hasMailTag = String(el.email || '').trim() ? '✉️' : '⚠️ sem email';
-          return `<option value="e:${el.id}">${formatElementShortLabel(el)} (${hasMailTag})</option>`;
+          const activeMark = Number(el.id) === activeElId ? ' • Ativo' : '';
+          return `<option value="e:${el.id}">${formatElementShortLabel(el)}${activeMark} (${hasMailTag})</option>`;
         }).join('') + `</optgroup>`;
       }
+
       if (level3Guests.length > 0) {
         optionsHtml += `<optgroup label="Convidados (Nível 3)">` + level3Guests.map((g) => {
           const hostEl = g.hostElementId ? getElementById(g.hostElementId) : null;
-          const hostTxt = hostEl ? ` • Anfitrião: ${getFirstAndLastName(hostEl.name)}` : '';
+          const hostTxt = hostEl ? ` • Ref.: ${getFirstAndLastName(hostEl.name)}` : '';
           return `<option value="g:${g.id}">👤 ${g.name} (${g.email || 'sem email'}${hostTxt})</option>`;
         }).join('') + `</optgroup>`;
       }
 
       sel.innerHTML = optionsHtml;
-      if (adminSelectedNotifTarget && Array.from(sel.options).some((o) => o.value === adminSelectedNotifTarget)) {
+
+      const validValues = new Set(Array.from(sel.options).map((o) => o.value));
+      if (adminSelectedNotifTarget && validValues.has(adminSelectedNotifTarget)) {
+        sel.value = adminSelectedNotifTarget;
+      } else if (!adminExplicitlyChoseAllElements && activeEl && validValues.has(`e:${activeEl.id}`)) {
+        adminSelectedNotifTarget = `e:${activeEl.id}`;
         sel.value = adminSelectedNotifTarget;
       } else {
         adminSelectedNotifTarget = '';
@@ -3009,10 +3116,16 @@
       };
     }
 
-    function openNotificationsHistoryModal() {
+    function openNotificationsHistoryModal(resetToActiveElement = false) {
       const modal = document.getElementById('notificationsHistoryModal');
       const body = document.getElementById('notificationsHistoryModalBody');
       if (!modal || !body) return;
+
+      if (resetToActiveElement && isAdmin()) {
+        adminExplicitlyChoseAllElements = false;
+        const activeEl = getActiveElementForAdminElevator();
+        adminSelectedNotifTarget = activeEl ? `e:${activeEl.id}` : '';
+      }
 
       populateAdminNotificationsElevator();
 
@@ -3180,7 +3293,7 @@
             if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
             updateNotificationsBadge(false);
             if (typeof renderActiveView === 'function') renderActiveView();
-            openNotificationsHistoryModal();
+            openNotificationsHistoryModal(false);
             showToast('Notificação marcada como concluída e troca autorizada!');
           });
         });
@@ -3203,7 +3316,7 @@
                 if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
                 updateNotificationsBadge(false);
                 if (typeof renderActiveView === 'function') renderActiveView();
-                openNotificationsHistoryModal();
+                openNotificationsHistoryModal(false);
                 showToast('Notificação e troca eliminadas.');
               }
             );
@@ -3214,7 +3327,7 @@
           btn.addEventListener('click', () => {
             const k = btn.dataset.notifKey;
             hideNotifKeyForCurrentUser(k);
-            openNotificationsHistoryModal();
+            openNotificationsHistoryModal(false);
             showToast('Notificação eliminada apenas da sua lista.');
           });
         });
@@ -3238,10 +3351,12 @@
     document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('adminNotifElementSelect')?.addEventListener('change', (e) => {
         adminSelectedNotifTarget = e.target.value || '';
-        openNotificationsHistoryModal();
+        adminExplicitlyChoseAllElements = adminSelectedNotifTarget === '';
+        openNotificationsHistoryModal(false);
       });
       document.getElementById('btnResetAdminNotifElement')?.addEventListener('click', () => {
         adminSelectedNotifTarget = '';
-        openNotificationsHistoryModal();
+        adminExplicitlyChoseAllElements = true;
+        openNotificationsHistoryModal(false);
       });
     });
