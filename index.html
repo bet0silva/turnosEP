@@ -1299,6 +1299,20 @@
         }
       }
 
+      var loginUnblockFallbackTimer = setTimeout(function () {
+        if (!window.__turnosEpDriveReady && typeof window.__onTurnosEpInitialDriveSyncDone === 'function') {
+          window.__onTurnosEpInitialDriveSyncDone(false, null);
+        }
+      }, 8000);
+
+      var origDoneCb = window.__onTurnosEpInitialDriveSyncDone;
+      window.__onTurnosEpInitialDriveSyncDone = function (success, pulledData) {
+        clearTimeout(loginUnblockFallbackTimer);
+        if (typeof origDoneCb === 'function') {
+          origDoneCb(success, pulledData);
+        }
+      };
+
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () {
           attachLoginReleaseHandlers();
