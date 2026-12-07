@@ -180,6 +180,100 @@
       return false;
     }
 
+    function getAllSwapParticipantsWithEmail(rule, excludeUid = 0) {
+      if (!rule) return [];
+      const rawIds = rule.category === 'certas'
+        ? [Number(rule.elA), Number(rule.elB), Number(rule.elC)]
+        : [
+            Number(rule.el1),
+            Number(rule.el2),
+            ...(Array.isArray(rule.targetIds) ? rule.targetIds.map(Number) : []),
+            ...(Array.isArray(rule.acceptedBy) ? rule.acceptedBy.map((a) => Number(a && a.elementId)) : [])
+          ];
+      const unique = Array.from(new Set(rawIds.filter((id) => !Number.isNaN(id) && id > 0 && id !== Number(excludeUid))));
+      return unique.filter((id) => elementHasEmail(id));
+    }
+
+    function executeAdminSwapDeletionWithPrompt(rule, onAfterComplete = null) {
+      if (!rule || !isAdmin()) return;
+      const ruleId = Number(rule.id);
+      const adminUid = Number(getCurrentUserId() || 0);
+      const targetsWithEmail = getAllSwapParticipantsWithEmail(rule, adminUid);
+
+      const performSilentOfficialDelete = () => {
+        if (typeof window.recordDeletedEntity === 'function') {
+          window.recordDeletedEntity('swap', ruleId);
+        }
+        appState.swapRules = (appState.swapRules || []).filter((r) => Number(r.id) !== ruleId);
+        saveState();
+        if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+        updateNotificationsBadge(false);
+        if (typeof renderActiveView === 'function') renderActiveView();
+        if (typeof onAfterComplete === 'function') onAfterComplete('deleted');
+        showToast('Troca apagada oficialmente para todos e escala revertida (sem aviso).');
+      };
+
+      if (targetsWithEmail.length === 0) {
+        openConfirmDialog(
+          'Apagar Troca e Reverter Escala (Admin)',
+          'Nenhum dos elementos envolvidos tem email registado. A troca será apagada oficialmente para todos e a escala revertida. Continuar?',
+          performSilentOfficialDelete
+        );
+        return;
+      }
+
+      const namesList = targetsWithEmail
+        .map((pid) => {
+          const el = getElementById(pid);
+          return el ? formatElementShortLabel(el) : `Elemento ${pid}`;
+        })
+        .join(', ');
+
+      openChoiceDialog({
+        title: 'Apagar Troca (Administrador Nível 1)',
+        text: `Pretende avisar o(s) elemento(s) envolvido(s) (${namesList}) sobre a anulação desta troca?\n\n• Não avisar: apaga oficialmente de imediato para todos e reverte a escala.\n• Sim, avisar: envia notificação e a troca só será apagada e a escala revertida após a aceitação de todos os envolvidos.`,
+        buttons: [
+          {
+            label: 'Cancelar',
+            className: 'flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs'
+          },
+          {
+            label: 'Não avisar (Apagar já)',
+            className: 'flex-1 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs',
+            onClick: () => {
+              performSilentOfficialDelete();
+              return true;
+            }
+          },
+          {
+            label: 'Sim, avisar envolvidos',
+            className: 'flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs',
+            onClick: () => {
+              delete rule.lastCancellationDeclined;
+              rule.cancellationRequest = {
+                requestedById: adminUid,
+                requestedByAdmin: true,
+                agreedByIds: adminUid > 0 ? [adminUid] : [],
+                pendingForIds: [...targetsWithEmail],
+                createdAt: new Date().toISOString()
+              };
+              saveState();
+              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+              if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+                dispatchImmediateSwapEmailNotification(rule, 'cancellation_request', targetsWithEmail);
+              }
+              updateNotificationsBadge(false);
+              if (typeof renderActiveView === 'function') renderActiveView();
+              if (typeof onAfterComplete === 'function') onAfterComplete('notified');
+              showToast('Aviso enviado! A troca só será apagada após a aceitação de todos os envolvidos.');
+              return true;
+            }
+          }
+        ]
+      });
+    }
+    window.executeAdminSwapDeletionWithPrompt = executeAdminSwapDeletionWithPrompt;
+
     function getCancellationPendingTargets(rule, requesterId) {
       const reqId = Number(requesterId);
       if (!rule || !reqId) return [];
@@ -580,8 +674,9 @@
       let lines = [];
 
       if (isCancellationReq) {
-        const reqEl = getElementById(rule.cancellationRequest && rule.cancellationRequest.requestedById);
-        const reqName = reqEl ? formatElementShortLabel(reqEl) : 'Um elemento';
+        const crObj = rule.cancellationRequest || {};
+        const reqEl = crObj.requestedById ? getElementById(crObj.requestedById) : null;
+        const reqName = reqEl ? formatElementShortLabel(reqEl) : (crObj.requestedByAdmin ? 'Administrador' : 'Um elemento');
         subject = `Turnos EP — Pedido de anulação de ${info.tipoLabel} (${info.datesLabel})`;
         lines = [
           'Olá,',
@@ -1653,8 +1748,8 @@
           cancelReqsForMe.forEach((r) => {
             const info = describeRule(r);
             const cr = r.cancellationRequest || {};
-            const reqEl = getElementById(cr.requestedById);
-            const reqName = reqEl ? formatElementShortLabel(reqEl) : 'Um elemento';
+            const reqEl = cr.requestedById ? getElementById(cr.requestedById) : null;
+            const reqName = reqEl ? formatElementShortLabel(reqEl) : (cr.requestedByAdmin ? 'Administrador' : 'Um elemento');
             html += `
               <div class="bg-rose-950/45 border-2 border-rose-500/70 rounded-2xl p-3 space-y-2 shadow-lg">
                 <div class="flex items-center justify-between gap-2">
@@ -2703,8 +2798,15 @@
             return;
           }
 
+          if (isAdmin()) {
+            executeAdminSwapDeletionWithPrompt(rule, () => {
+              openNotificationsModal();
+            });
+            return;
+          }
+
           const info = describeRule(rule);
-          const needsConsent = !canDeleteSwapDirectlyWithoutConsent(rule, uid) && !isAdmin();
+          const needsConsent = !canDeleteSwapDirectlyWithoutConsent(rule, uid);
 
           if (needsConsent) {
             const reqEl = getElementById(uid);
@@ -2945,7 +3047,11 @@
             let statusBadge = '';
             let extraNoteLines = [];
 
-            if (r.status === 'approved') {
+            if (r.cancellationRequest && Array.isArray(r.cancellationRequest.pendingForIds) && r.cancellationRequest.pendingForIds.length > 0) {
+              statusCategory = 'pending';
+              const waitNames = r.cancellationRequest.pendingForIds.map((pid) => formatElNameWithScale(pid)).join(', ');
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Anulação pendente (falta: ${waitNames})</span>`;
+            } else if (r.status === 'approved') {
               const chosenEl = el2 ? formatElNameWithScale(el2) : 'Colega';
               statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ Respondida / Concluída</span>`;
               extraNoteLines.push(`Troca oficializada entre <strong>${formatElNameWithScale(el1)}</strong> e <strong>${chosenEl}</strong>.`);
@@ -3063,14 +3169,18 @@
 
           const routingHtml = renderRoutingSummaryHtml(reqBy, recipientParts, answeredCertas, missingCertasIds);
 
+          const hasCancelPending = Boolean(r.cancellationRequest && Array.isArray(r.cancellationRequest.pendingForIds) && r.cancellationRequest.pendingForIds.length > 0);
           const iApproved = Boolean(r.approvals && r.approvals[uid] === true);
-          const statusCategory = r.status === 'approved' ? 'answered' : 'pending';
+          const statusCategory = hasCancelPending ? 'pending' : (r.status === 'approved' ? 'answered' : 'pending');
           const missingCertasNames = missingCertasIds.map((pid) => formatElNameWithScale(pid));
-          const statusBadge = r.status === 'approved'
-            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Oficializada</span>`
-            : (iApproved
-              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">⏳ Já confirmou (falta: ${missingCertasNames.join(', ') || 'restante'})</span>`
-              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente da sua resposta</span>`);
+          const cancelWaitNames = hasCancelPending ? r.cancellationRequest.pendingForIds.map((pid) => formatElNameWithScale(pid)).join(', ') : '';
+          const statusBadge = hasCancelPending
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Anulação pendente (falta: ${cancelWaitNames})</span>`
+            : (r.status === 'approved'
+              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Oficializada</span>`
+              : (iApproved
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">⏳ Já confirmou (falta: ${missingCertasNames.join(', ') || 'restante'})</span>`
+                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente da sua resposta</span>`));
 
           entries.push({
             key,
@@ -3389,22 +3499,9 @@
             const rId = Number(btn.dataset.ruleId);
             const targetRule = (appState.swapRules || []).find((r) => Number(r.id) === rId);
             if (!targetRule) return;
-            openConfirmDialog(
-              'Apagar Troca e Reverter Escala (Admin)',
-              'ATENÇÃO: Esta ação vai apagar a TROCA em si e REVERTER a escala de todos os elementos envolvidos (não apenas ocultar o aviso). Deseja continuar?',
-              () => {
-                if (typeof window.recordDeletedEntity === 'function') {
-                  window.recordDeletedEntity('swap', rId);
-                }
-                appState.swapRules = (appState.swapRules || []).filter((r) => Number(r.id) !== rId);
-                saveState();
-                if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
-                updateNotificationsBadge(false);
-                if (typeof renderActiveView === 'function') renderActiveView();
-                openNotificationsHistoryModal(false);
-                showToast('Troca apagada e escala revertida.');
-              }
-            );
+            executeAdminSwapDeletionWithPrompt(targetRule, () => {
+              openNotificationsHistoryModal(false);
+            });
           });
         });
 

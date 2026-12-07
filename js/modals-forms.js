@@ -3063,12 +3063,20 @@
             `${datasTexto}\n` +
             `• Elementos: ${elementosTexto}`;
 
+          if (isAdmin() && typeof executeAdminSwapDeletionWithPrompt === 'function') {
+            executeAdminSwapDeletionWithPrompt(rule, () => {
+              renderActiveSwapsList();
+              if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();
+            });
+            return;
+          }
+
           const actingUid = getCurrentUserId();
           const directDelAllowed = typeof canDeleteSwapDirectlyWithoutConsent === 'function'
             ? canDeleteSwapDirectlyWithoutConsent(rule, actingUid)
             : !hasAnyAcceptedResponseInSwap(rule);
 
-          if (!directDelAllowed && !isAdmin()) {
+          if (!directDelAllowed) {
             const reqEl = getElementById(actingUid);
             const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'O elemento';
             const cancelConfirmMsg =
