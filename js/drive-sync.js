@@ -266,8 +266,20 @@
           const innerTs = Number(inner._updatedAt || 0) || 0;
           const innerMeta = (inner.entryMeta && typeof inner.entryMeta === 'object') ? inner.entryMeta : {};
           const extraMeta = (data.extra.entryMeta && typeof data.extra.entryMeta === 'object') ? data.extra.entryMeta : {};
+          const resolvedElements = (Array.isArray(inner.elements) && inner.elements.length > 0)
+            ? inner.elements
+            : (Array.isArray(data.team) ? data.team : (Array.isArray(data.elements) ? data.elements : []));
+          const resolvedSchedules = (Array.isArray(inner.schedules) && inner.schedules.length > 0)
+            ? inner.schedules
+            : (Array.isArray(data.schedules) ? data.schedules : []);
+          const resolvedSwaps = (Array.isArray(inner.swapRules) && inner.swapRules.length > 0)
+            ? inner.swapRules
+            : (Array.isArray(data.swaps) ? data.swaps : []);
           return {
             ...inner,
+            elements: resolvedElements,
+            schedules: resolvedSchedules,
+            swapRules: resolvedSwaps,
             entryMeta: {
               ...extraMeta,
               ...innerMeta,
@@ -619,8 +631,19 @@
         }
 
         if (isScriptSyncing) {
-          if (!silent) showSyncToast('Aguarde: sincronização já em curso.');
-          return null;
+          if (forceApply) {
+            await new Promise((resolve) => {
+              const waitPoll = setInterval(() => {
+                if (!isScriptSyncing) {
+                  clearInterval(waitPoll);
+                  resolve();
+                }
+              }, 80);
+            });
+          } else {
+            if (!silent) showSyncToast('Aguarde: sincronização já em curso.');
+            return null;
+          }
         }
 
         isScriptSyncing = true;
@@ -697,11 +720,13 @@
                 localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(appState));
               }
 
+              if (typeof checkLoginOnStartup === 'function' && !currentUser) {
+                checkLoginOnStartup(true);
+              }
+
               if (prevDataSig !== nextDataSig || forceApply) {
                 const scrollContainer = document.getElementById('calendarScrollContainer');
                 const savedScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
-
-                if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup(true);
                 if (typeof applyRoleRestrictionsUI === 'function' && currentUser) applyRoleRestrictionsUI();
                 if (typeof updateNotificationsBadge === 'function') updateNotificationsBadge(true);
                 if (typeof maybeAutoOpenNotificationsOnStartup === 'function') maybeAutoOpenNotificationsOnStartup();

@@ -573,11 +573,23 @@
         return;
       }
 
+      const hasSchedulesData = Array.isArray(appState.schedules) && appState.schedules.length > 0;
+      if (!isPostSyncCheck && !hasSchedulesData && typeof pullFromAppsScript === 'function') {
+        currentUser = null;
+        resetLoginFormUI();
+        const sub = document.getElementById('loginSubtitle');
+        if (sub) sub.textContent = 'A sincronizar escalas do Drive...';
+        if (overlay) overlay.classList.remove('hidden');
+        return;
+      }
+
       const saved = forceReauthForLinkUpdate ? null : loadSession();
       if (saved) {
         currentUser = saved;
         if (overlay) overlay.classList.add('hidden');
         applyRoleRestrictionsUI(true);
+        if (typeof syncControlsUI === 'function') syncControlsUI();
+        if (typeof renderActiveView === 'function') renderActiveView();
       } else {
         currentUser = null;
         resetLoginFormUI();
@@ -599,20 +611,28 @@
 
       if (!email) return showErr('Introduza o seu email.');
 
+      const needsDriveRefresh = Boolean(
+        typeof pullFromAppsScript === 'function' &&
+        hasSavedAppSecret() &&
+        (
+          !Array.isArray(appState.elements) ||
+          appState.elements.length === 0 ||
+          !Array.isArray(appState.schedules) ||
+          appState.schedules.length === 0 ||
+          !appState.elements.some((e) => String(e.email || '').trim().toLowerCase() === email)
+        )
+      );
+
+      if (needsDriveRefresh) {
+        showErr('A atualizar dados do Drive...');
+        await pullFromAppsScript(true, { forceApply: true });
+        errEl.classList.add('hidden');
+      }
+
       let el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
       let guest = !el
         ? (appState.guests || []).find((g) => String(g.email || '').trim().toLowerCase() === email)
         : null;
-
-      if (!el && !guest && typeof pullFromAppsScript === 'function' && hasSavedAppSecret()) {
-        showErr('A atualizar dados do Drive...');
-        await pullFromAppsScript(true, { forceApply: true });
-        errEl.classList.add('hidden');
-        el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
-        guest = !el
-          ? (appState.guests || []).find((g) => String(g.email || '').trim().toLowerCase() === email)
-          : null;
-      }
 
       const account = el || guest;
       const accountType = el ? 'element' : (guest ? 'guest' : null);

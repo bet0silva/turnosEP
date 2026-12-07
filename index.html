@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.18)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.19)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -86,6 +86,12 @@
 
         <button id="btnToggleChangePassInLogin" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs border border-slate-700 transition">
           🔑 Alterar palavra-passe
+        </button>
+
+        <button id="btnLoginSyncDrive" type="button"
+          onclick="(function(){if(typeof openScriptSyncModal==='function'){openScriptSyncModal();}else{var m=document.getElementById('scriptSyncModal');if(m){m.classList.remove('hidden');m.classList.add('flex');}}})()"
+          class="w-full py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 font-semibold text-[11px] border border-slate-800 transition flex items-center justify-center gap-1.5">
+          <span>⚙️</span><span>Chave de Sincronização (APP_SECRET)</span>
         </button>
 
       </form>
@@ -1109,13 +1115,13 @@
   <div id="syncToast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[70] hidden bg-slate-800 border border-slate-600 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs font-semibold max-w-[92vw] text-center"></div>
 
   <!-- ==================== LÓGICA DA APLICAÇÃO ==================== -->
-  <script src="./js/state.js"></script>
-  <script src="./js/shifts-engine.js"></script>
-  <script src="./js/auth-notifications.js"></script>
-  <script src="./js/drive-sync.js"></script>
-  <script src="./js/pdf-exports.js"></script>
-  <script src="./js/calendar-views.js"></script>
-  <script src="./js/modals-forms.js"></script>
-  <script src="./js/mini-calendars.js"></script>
+  <script src="./js/state.js?v=6.12.19"></script>
+  <script src="./js/shifts-engine.js?v=6.12.19"></script>
+  <script src="./js/auth-notifications.js?v=6.12.19"></script>
+  <script src="./js/drive-sync.js?v=6.12.19"></script>
+  <script src="./js/pdf-exports.js?v=6.12.19"></script>
+  <script src="./js/calendar-views.js?v=6.12.19"></script>
+  <script src="./js/modals-forms.js?v=6.12.19"></script>
+  <script src="./js/mini-calendars.js?v=6.12.19"></script>
 </body>
 </html>
