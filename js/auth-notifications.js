@@ -656,8 +656,7 @@
       const emailPayload = {
         to: info.recipientsEmails.join(','),
         subject,
-        body: lines.join('
-')
+        body: lines.join('\n')
       };
 
       if (typeof window.sendSwapEmailViaAppsScript === 'function') {
@@ -2700,9 +2699,7 @@
             const reqEl = getElementById(uid);
             const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'O elemento';
             const confirmMsg =
-              `Esta troca já tem aceitação.
-
-` +
+              `Esta troca já tem aceitação.\n\n` +
               `Será enviada uma notificação a informar que ${reqName} pretende anular a troca (${info.tipo} • ${info.datas}) e a perguntar se aceita. A troca só será apagada após a concordância.`;
             openConfirmDialog('Solicitar Anulação de Troca', confirmMsg, () => {
               const res = initiateOrAgreeSwapCancellation(rule, uid);
@@ -2718,11 +2715,8 @@
           }
 
           const confirmMsg =
-            `Tem a certeza que pretende recusar/eliminar esta Troca (${info.tipo})?
-
-` +
-            `• ${info.datas}
-` +
+            `Tem a certeza que pretende recusar/eliminar esta Troca (${info.tipo})?\n\n` +
+            `• ${info.datas}\n` +
             `• Elementos: ${info.resumo}`;
           openConfirmDialog('Recusar / Eliminar Troca', confirmMsg, () => {
             const ruleSnapshot = JSON.parse(JSON.stringify(rule));
@@ -3228,13 +3222,13 @@
         .trim()
         .toLowerCase()
         .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '');
+        .replace(/[\u0300-\u036f]/g, '');
 
       const stripTagsAndAccents = (str) => String(str || '')
         .replace(/<[^>]*>/g, ' ')
         .toLowerCase()
         .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '');
+        .replace(/[\u0300-\u036f]/g, '');
 
       const inspCtx = getAdminInspectedUserContext();
       let allEntries = [];
