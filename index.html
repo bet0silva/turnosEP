@@ -11,27 +11,253 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.21)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.11.43)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/app.css" />
+  <style>
+    * {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overscroll-behavior-y: contain;
+    }
+
+    header {
+      padding-top: max(0.375rem, env(safe-area-inset-top));
+    }
+
+    #calendarScrollContainer::-webkit-scrollbar {
+      width: 6px;
+    }
+    #calendarScrollContainer::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    #calendarScrollContainer::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+
+    .swap-circle-badge {
+      box-shadow: 0 0 0 3.5px #facc15, 0 0 12px rgba(250, 204, 21, 0.85);
+      border-radius: 9999px !important;
+      position: relative;
+      z-index: 2;
+    }
+
+    .swap-circle-badge::after {
+      content: '↻';
+      position: absolute;
+      top: -7px;
+      right: -7px;
+      width: 18px;
+      height: 18px;
+      background: #facc15;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 900;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    }
+
+    .swap-folga-badge {
+      box-shadow: 0 0 0 4px #facc15, 0 0 13px rgba(250, 204, 21, 0.95);
+      border-radius: 9999px !important;
+      position: relative;
+      z-index: 2;
+    }
+
+    .swap-folga-badge::after {
+      content: '↻';
+      position: absolute;
+      top: -7px;
+      right: -7px;
+      width: 18px;
+      height: 18px;
+      background: #facc15;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 900;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    }
+
+    .swap-pending-badge {
+      box-shadow: 0 0 0 3px #fb923c, 0 0 11px rgba(251, 146, 60, 0.8);
+      border: 1.5px dashed #fed7aa !important;
+      border-radius: 9999px !important;
+      position: relative;
+      z-index: 2;
+    }
+
+    .swap-pending-badge::after {
+      content: '⏳';
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      width: 18px;
+      height: 18px;
+      background: #fb923c;
+      color: #0f172a;
+      font-size: 11px;
+      font-weight: 900;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    }
+
+    .today-ring {
+      box-shadow: inset 0 0 0 2px #38bdf8;
+    }
+
+    @keyframes bellShake {
+      0%, 100% { transform: rotate(0deg); }
+      10% { transform: rotate(16deg); }
+      20% { transform: rotate(-14deg); }
+      30% { transform: rotate(12deg); }
+      40% { transform: rotate(-10deg); }
+      50% { transform: rotate(6deg); }
+      60% { transform: rotate(-4deg); }
+      70% { transform: rotate(0deg); }
+    }
+
+    .bell-shake-anim {
+      display: inline-block;
+      transform-origin: top center;
+      animation: bellShake 1.35s ease-in-out infinite;
+    }
+
+    :root {
+      --app-bg: #ffffff;
+    }
+
+    body,
+    #calendarScrollContainer,
+    #monthContinuousView .grid.bg-slate-950 {
+      background-color: var(--app-bg) !important;
+    }
+
+    body.light-theme {
+      color: #0f172a;
+    }
+    body.light-theme header,
+    body.light-theme .month-block > div:first-child,
+    body.light-theme .week-block > div:first-child {
+      background-color: rgba(241, 245, 249, 0.94) !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    body.light-theme .month-block > div:nth-child(2) {
+      background-color: rgba(226, 232, 240, 0.9) !important;
+      border-color: #cbd5e1 !important;
+      color: #334155 !important;
+    }
+    body.light-theme .month-block > div:nth-child(2) .text-amber-400\/90 {
+      color: #b45309 !important;
+    }
+    body.light-theme .month-block h2,
+    body.light-theme .week-block span.text-white,
+    body.light-theme .day-block span.text-white,
+    body.light-theme .day-block .text-white {
+      color: #0f172a !important;
+    }
+    body.light-theme .month-block span.text-slate-400,
+    body.light-theme .week-block span.text-slate-400,
+    body.light-theme .day-block span.text-slate-400,
+    body.light-theme .day-block .text-slate-400 {
+      color: #475569 !important;
+    }
+    body.light-theme .month-block .grid > div,
+    body.light-theme .month-block .grid > button {
+      border-color: #cbd5e1 !important;
+    }
+    body.light-theme .month-block .grid > div.bg-slate-900\/20 {
+      background-color: rgba(15, 23, 42, 0.05) !important;
+    }
+    body.light-theme .month-block .grid > button:hover {
+      background-color: rgba(15, 23, 42, 0.06) !important;
+    }
+    body.light-theme .month-block .grid > button > div:first-child.bg-slate-800\/95 {
+      background-color: #e2e8f0 !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    body.light-theme .month-block .grid > button > div:first-child.bg-rose-900\/65 {
+      background-color: #fecdd3 !important;
+      color: #881337 !important;
+      border-color: #fda4af !important;
+    }
+    body.light-theme .month-block .grid > button > div:first-child.bg-rose-900\/65 .text-rose-300 {
+      color: #9f1239 !important;
+    }
+    body.light-theme .week-day-card > div:first-child.bg-slate-800\/95,
+    body.light-theme .day-block > div:first-child.bg-slate-800\/95 {
+      background-color: #e2e8f0 !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    body.light-theme .week-day-card > div:first-child.bg-rose-900\/65,
+    body.light-theme .day-block > div:first-child.bg-rose-900\/65 {
+      background-color: #fecdd3 !important;
+      color: #881337 !important;
+      border-color: #fda4af !important;
+    }
+    body.light-theme .week-day-card > div:first-child.bg-rose-900\/65 .text-rose-300,
+    body.light-theme .day-block > div:first-child.bg-rose-900\/65 .text-rose-300 {
+      color: #9f1239 !important;
+    }
+    body.light-theme .month-block .text-slate-600,
+    body.light-theme .week-day-card .text-slate-500,
+    body.light-theme .day-block .text-slate-500 {
+      color: #64748b !important;
+    }
+    body.light-theme .week-day-card,
+    body.light-theme .day-block {
+      background-color: rgba(255, 255, 255, 0.88) !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    body.light-theme .week-day-card .bg-slate-800\/90,
+    body.light-theme .day-block .bg-slate-800\/70 {
+      background-color: #f1f5f9 !important;
+      border-color: #cbd5e1 !important;
+    }
+    body.light-theme .week-day-card .text-slate-300 {
+      color: #1e293b !important;
+    }
+    body.light-theme .day-block input.bg-slate-900 {
+      background-color: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+  </style>
 </head>
 <body class="bg-slate-950 text-slate-100 flex flex-col h-[100dvh] overflow-hidden select-none">
 
-  <!-- ==================== ECRÃ DE LOGIN ==================== -->
   <div id="loginOverlay" class="fixed inset-0 bg-slate-950 z-[90] flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl">
-      <div class="text-center space-y-2">
-        <div class="mx-auto w-24 h-24 rounded-2xl bg-slate-950/70 border border-slate-700/80 p-2 flex items-center justify-center shadow-inner">
-          <img src="./img/cgp_logo.png" alt="Corpo da Guarda Prisional" class="w-full h-full object-contain drop-shadow" />
-        </div>
-        <div class="space-y-0.5">
-          <h1 class="font-extrabold text-xl text-white">Turnos EP</h1>
-          <p id="loginSubtitle" class="text-xs text-slate-400">Introduza o seu email registado pelo Administrador</p>
-        </div>
+      <div class="text-center space-y-1">
+        <h1 class="font-extrabold text-xl text-white">Turnos EP</h1>
+        <p id="loginSubtitle" class="text-xs text-slate-400">Introduza o seu email registado pelo Administrador</p>
       </div>
 
       <form id="loginForm" class="space-y-3" onsubmit="return false;">
@@ -61,111 +287,30 @@
 
         <p id="loginErrorText" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-xl px-3 py-2"></p>
 
-        <div id="loginChangePassSection" class="hidden space-y-2.5 pt-2 border-t border-slate-800">
-          <div class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Alterar Palavra-passe Existente</div>
-          <div>
-            <label for="loginCurrentPassInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe Atual</label>
-            <input id="loginCurrentPassInput" type="password" autocomplete="current-password" placeholder="Palavra-passe atual"
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
-          </div>
-          <div>
-            <label for="loginNewPassInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Nova Palavra-passe</label>
-            <input id="loginNewPassInput" type="password" autocomplete="new-password" placeholder="Mínimo 4 caracteres"
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
-          </div>
-          <div>
-            <label for="loginNewPassConfirmInput" class="block text-[11px] font-semibold text-amber-300 mb-1">Confirmar Nova Palavra-passe</label>
-            <input id="loginNewPassConfirmInput" type="password" autocomplete="new-password" placeholder="Repita a nova palavra-passe"
-              class="w-full bg-slate-950 border border-amber-500/60 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
-          </div>
-        </div>
-
         <button id="btnDoLogin" type="submit" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm shadow transition">
           Entrar
         </button>
 
-        <button id="btnToggleChangePassInLogin" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold text-xs border border-slate-700 transition">
-          🔑 Alterar palavra-passe
+        <button id="btnLoginOpenSync" type="button" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold text-xs border border-slate-700 transition">
+          ☁️ Configurar / Ler Dados do Drive
         </button>
-
-        <button id="btnLoginSyncDrive" type="button"
-          onclick="(function(){if(typeof openScriptSyncModal==='function'){openScriptSyncModal();}else{var m=document.getElementById('scriptSyncModal');if(m){m.classList.remove('hidden');m.classList.add('flex');}}})()"
-          class="w-full py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 font-semibold text-[11px] border border-slate-800 transition flex items-center justify-center gap-1.5">
-          <span>⚙️</span><span>Chave de Sincronização (APP_SECRET)</span>
-        </button>
-
       </form>
     </div>
   </div>
 
-  <!-- ==================== MODAL NOTIFICAÇÕES DE TROCAS ==================== -->
-  <div id="notificationsModal" class="fixed inset-0 bg-black/75 z-[65] hidden flex items-start sm:items-center justify-center p-2 sm:p-4 pt-2 sm:pt-4">
-    <div class="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-2xl sm:rounded-3xl max-h-[94dvh] flex flex-col overflow-hidden shadow-2xl">
-      <div class="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between shrink-0">
+  <div id="notificationsModal" class="fixed inset-0 bg-black/75 z-[65] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
         <div>
-          <h3 class="font-extrabold text-sm sm:text-base text-white">Notificações de Trocas</h3>
-          <p class="text-[11px] text-slate-400">Confirme ou recuse os pedidos em que está envolvido</p>
+          <h3 class="font-extrabold text-base text-white">Notificações de Trocas</h3>
+          <p class="text-xs text-slate-400">Confirme ou recuse os pedidos em que está envolvido</p>
         </div>
-        <button id="btnCloseNotificationsModal" type="button" class="p-1.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
+        <button id="btnCloseNotificationsModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
       </div>
-      <div id="notificationsModalBody" class="p-3 overflow-y-auto space-y-2.5 text-xs sm:text-sm"></div>
+      <div id="notificationsModalBody" class="p-4 overflow-y-auto space-y-3 text-xs sm:text-sm"></div>
     </div>
   </div>
 
-  <!-- ==================== MODAL HISTÓRICO DE NOTIFICAÇÕES (MENU LATERAL) ==================== -->
-  <div id="notificationsHistoryModal" class="fixed inset-0 bg-black/75 z-[66] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-slate-900 border border-slate-700 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl">
-      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
-        <div>
-          <h3 class="font-extrabold text-base text-white">Histórico de Notificações</h3>
-          <p class="text-xs text-slate-400">Recebidas, enviadas, pendentes e respondidas (eliminação individual por elemento)</p>
-        </div>
-        <button id="btnCloseNotificationsHistoryModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
-      </div>
-      <div class="px-4 py-2.5 bg-slate-950/60 border-b border-slate-800 space-y-2 shrink-0">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700 text-xs">
-            <button type="button" data-notif-tab="all" class="notif-hist-tab px-2.5 py-1 rounded-lg font-bold bg-amber-500 text-slate-950 transition">Todas</button>
-            <button type="button" data-notif-tab="received" class="notif-hist-tab px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Recebidas</button>
-            <button type="button" data-notif-tab="sent" class="notif-hist-tab px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Enviadas</button>
-          </div>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <div class="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700 text-xs">
-              <button type="button" data-notif-status="all" class="notif-hist-status px-2.5 py-1 rounded-lg font-bold bg-sky-600 text-white transition">Todas</button>
-              <button type="button" data-notif-status="pending" class="notif-hist-status px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Pendentes</button>
-              <button type="button" data-notif-status="answered" class="notif-hist-status px-2.5 py-1 rounded-lg font-semibold text-slate-300 hover:text-white transition">Respondidas</button>
-            </div>
-            <button id="btnClearAnsweredNotifHistory" type="button" title="Limpar todas as notificações já respondidas/concluídas da sua lista"
-              class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-950/90 border border-slate-700 hover:border-rose-700/60 text-slate-300 hover:text-rose-200 font-bold text-[11px] transition">
-              🧹 Limpar Respondidas
-            </button>
-          </div>
-        </div>
-        <div id="adminNotifElementElevatorWrap" class="hidden bg-slate-800/80 border border-amber-500/40 rounded-xl p-2 space-y-1">
-          <div class="flex items-center justify-between gap-2">
-            <label for="adminNotifElementSelect" class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-              Elevador de Elementos (Nível 2 e 3)
-            </label>
-            <button id="btnResetAdminNotifElement" type="button" class="text-[10px] font-bold text-sky-300 hover:text-sky-200 underline">
-              Ver todos
-            </button>
-          </div>
-          <select id="adminNotifElementSelect" aria-label="Elevador de Elementos nas Notificações"
-            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-100 focus:outline-none focus:border-amber-400">
-          </select>
-        </div>
-        <div class="relative">
-          <input id="notifHistorySearchInput" type="text" placeholder="🔎 Pesquisar por nome, nr. escala, data, turno, horário ou estado..."
-            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 pr-8 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-400" />
-          <button id="btnClearNotifHistorySearch" type="button" title="Limpar pesquisa"
-            class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold px-1">✕</button>
-        </div>
-      </div>
-      <div id="notificationsHistoryModalBody" class="p-4 overflow-y-auto space-y-2.5 text-xs sm:text-sm"></div>
-    </div>
-  </div>
-
-  <!-- ==================== PARTE SUPERIOR FIXA REDUZIDA ==================== -->
   <header class="bg-slate-900 border-b border-slate-800 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1.5 shrink-0 z-30 shadow-md">
     <div class="flex items-center gap-1.5 min-w-0">
       <button id="btnOpenDrawer" type="button" aria-label="Abrir menu" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 transition text-slate-100 shrink-0">
@@ -224,19 +369,12 @@
     </div>
   </header>
 
-  <!-- ==================== ÁREA PRINCIPAL DO CALENDÁRIO ==================== -->
   <main id="calendarScrollContainer" class="flex-1 overflow-y-auto relative bg-slate-950">
-    <!-- Vista Mês (Rolo Vertical Contínuo) -->
     <div id="monthContinuousView" class="max-w-3xl mx-auto pb-16"></div>
-
-    <!-- Vista Semana (Rolo Vertical Contínuo) -->
     <div id="weekViewContainer" class="hidden max-w-4xl mx-auto p-3 pb-16"></div>
-
-    <!-- Vista Dia (Rolo Vertical Contínuo) -->
     <div id="dayViewContainer" class="hidden max-w-3xl mx-auto p-3 pb-16"></div>
   </main>
 
-  <!-- ==================== DRAWER LATERAL (MENU) ==================== -->
   <div id="drawerBackdrop" class="fixed inset-0 bg-black/60 z-40 hidden backdrop-blur-xs"></div>
   <aside id="sideDrawer" class="fixed top-0 left-0 bottom-0 w-72 max-w-[85vw] bg-slate-900 border-r border-slate-800 z-50 transform -translate-x-full transition-transform duration-200 flex flex-col">
     <div class="p-4 border-b border-slate-800 flex items-center justify-between">
@@ -247,7 +385,6 @@
       <button id="btnCloseDrawer" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
     </div>
 
-    <!-- Botões no topo do menu lateral esquerdo -->
     <div class="p-3 border-b border-slate-800 grid grid-cols-2 gap-1.5">
       <button id="btnToday" type="button" class="px-2.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-95 text-xs font-bold text-white shadow transition">
         Hoje
@@ -264,10 +401,6 @@
     </div>
 
     <nav class="p-3 space-y-1.5 flex-1 overflow-y-auto text-sm">
-      <button data-nav="notifications-history" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-amber-200">
-        <span class="flex items-center gap-3"><span>🔔</span><span>Notificações</span></span>
-        <span id="drawerNotifBadge" class="hidden text-[10px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">0</span>
-      </button>
       <button data-nav="guests" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-purple-200 hidden">
         <span>👤</span><span>Convidados (Nível 3)</span>
       </button>
@@ -280,7 +413,7 @@
       </button>
       <button id="btnOpenScriptSync" data-nav="script-sync" type="button" onclick="if(typeof openScriptSyncModal==='function')openScriptSyncModal();" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-emerald-200">
         <span class="flex items-center gap-3"><span>☁️</span><span>Sync Drive (Script)</span></span>
-        <span id="appsScriptBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Por configurar</span>
+        <span id="appsScriptBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Configurado</span>
       </button>
     </nav>
 
@@ -305,7 +438,6 @@
   <input id="importJsonInput" type="file" accept=".json,.txt,application/json,text/plain" class="hidden" />
   <input id="importElementsJsonInput" type="file" accept=".json,application/json" class="hidden" />
 
-  <!-- ==================== MODAL BACKUP ==================== -->
   <div id="backupModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
@@ -316,7 +448,6 @@
         <button id="btnCloseBackupModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-200 hover:text-white">✕</button>
       </div>
       <div class="p-4 overflow-y-auto space-y-3 text-sm">
-        <!-- Secção Backup para Google Drive Pessoal (Partilha Nativa) -->
         <div class="bg-slate-800/80 border border-sky-500/40 rounded-2xl p-3.5 space-y-2">
           <div class="flex items-center gap-2">
             <span class="text-base">☁️</span>
@@ -330,7 +461,6 @@
           </button>
         </div>
 
-        <!-- Secção Backup Local (.json) -->
         <div class="space-y-2">
           <h4 class="font-bold text-slate-400 text-[11px] uppercase tracking-wider px-1">Ficheiros Locais (.json)</h4>
           <button id="btnBackupExportFull" type="button" class="w-full text-left px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center gap-3 font-semibold text-sky-200 transition">
@@ -355,7 +485,6 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL PARTILHA ALTERNATIVA DE BACKUP ==================== -->
   <div id="shareBackupFallbackModal" class="fixed inset-0 bg-black/75 z-[65] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
@@ -395,7 +524,6 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL 1: MENU ELEMENTOS ==================== -->
   <div id="elementsModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
@@ -407,7 +535,6 @@
       </div>
 
       <div id="elementsModalScrollBody" class="p-4 overflow-y-auto space-y-4 text-xs sm:text-sm">
-        <!-- Secção Exclusiva Nível 1: Procura em cima + Elevador de Elementos -->
         <div id="adminElementsTopSearchSection" class="bg-slate-800/80 border border-sky-500/40 rounded-2xl p-3 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <label for="elSearchInput" class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Procurar e Selecionar Elemento</label>
@@ -423,7 +550,6 @@
           </div>
         </div>
 
-        <!-- Backup / Importação rápida apenas dos Elementos (Nível 1) -->
         <div id="adminElementsBackupBar" class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/50 border border-slate-700/80 rounded-2xl px-3 py-2">
           <span class="text-[11px] font-semibold text-slate-300">Backup de Elementos:</span>
           <div class="flex items-center gap-2">
@@ -436,7 +562,6 @@
           </div>
         </div>
 
-        <!-- Formulário de Adição / Edição de Elemento (Nível 1) -->
         <div id="adminElementFormSection" class="bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5 space-y-3">
           <div class="flex items-center justify-between">
             <h4 id="elementFormTitle" class="font-bold text-emerald-300 text-xs uppercase tracking-wider">Novo Elemento</h4>
@@ -495,7 +620,6 @@
           </button>
         </div>
 
-        <!-- Lista de Elementos Registados -->
         <div class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h4 class="font-bold text-slate-300 text-xs uppercase tracking-wider">Elementos Registados (<span id="elementsCountLabel">0</span>)</h4>
@@ -524,7 +648,6 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL 2: MENU ESCALA ==================== -->
   <div id="scheduleModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 space-y-2.5">
@@ -535,19 +658,11 @@
           </div>
           <button id="btnCloseScheduleModal" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
         </div>
-        <div class="space-y-1.5 bg-slate-800/70 border border-slate-700 rounded-xl p-1.5">
-          <div class="relative">
-            <input id="scheduleElementSearchInput" type="text" placeholder="🔎 Procurar elemento por nome, nr. escala ou categoria..."
-              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 pr-7 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-400" />
-            <button id="btnClearScheduleElementSearch" type="button" title="Limpar pesquisa"
-              class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold">✕</button>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <select id="scheduleFilterElementSelect" aria-label="Filtrar Elemento na Escala" class="flex-1 min-w-[130px] bg-slate-900 border border-slate-700 text-slate-100 text-xs font-semibold rounded-lg px-2 py-1 focus:outline-none focus:border-indigo-500"></select>
-            <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-700 shrink-0">
-              <button id="btnScheduleFilterIndividual" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition">Individual</button>
-              <button id="btnScheduleFilterAll" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition">Todos</button>
-            </div>
+        <div class="flex flex-wrap items-center gap-1.5 bg-slate-800/70 border border-slate-700 rounded-xl p-1.5">
+          <select id="scheduleFilterElementSelect" aria-label="Filtrar Elemento na Escala" class="flex-1 min-w-[130px] bg-slate-900 border border-slate-700 text-slate-100 text-xs font-semibold rounded-lg px-2 py-1 focus:outline-none focus:border-indigo-500"></select>
+          <div class="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-700 shrink-0">
+            <button id="btnScheduleFilterIndividual" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition">Individual</button>
+            <button id="btnScheduleFilterAll" type="button" class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition">Todos</button>
           </div>
         </div>
       </div>
@@ -566,36 +681,21 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <div class="flex items-center justify-between gap-1 mb-1">
-                <label class="block text-[11px] font-semibold text-slate-300">2. Data Inicial</label>
-                <button id="btnToggleScheduleStartMiniCal" type="button" title="Escolher Data Inicial num Mini-Calendário"
-                  class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-emerald-300 transition">
-                  📅 Mini-Calendário
-                </button>
-              </div>
+              <label class="block text-[11px] font-semibold text-slate-300 mb-1">2. Data Inicial</label>
               <input id="scheduleStartDate" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
             <div>
               <div class="flex items-center justify-between gap-1 mb-1">
-                <label class="block text-[11px] font-semibold text-slate-300">3. Data Final <span class="text-slate-400 font-normal">(opcional / 3 anos)</span></label>
-                <div class="flex items-center gap-1">
-                  <button id="btnToggleScheduleEndMiniCal" type="button" title="Escolher Data Final opcional num Mini-Calendário"
-                    class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-sky-300 transition">
-                    📅 Mini-Calendário
-                  </button>
-                  <button id="btnClearScheduleEndDate" type="button" title="Retirar Data Final para escala contínua até 3 anos à frente"
-                    class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-indigo-300 transition">
-                    ✕ Limpar
-                  </button>
-                </div>
+                <label class="block text-[11px] font-semibold text-slate-300">3. Data Final <span class="text-slate-400 font-normal">(vazio = 3 anos)</span></label>
+                <button id="btnClearScheduleEndDate" type="button" title="Retirar Data Final para escala contínua até 3 anos à frente"
+                  class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-indigo-300 transition">
+                  ✕ Retirar Data (3 anos)
+                </button>
               </div>
               <input id="scheduleEndDate" type="date" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100" />
             </div>
           </div>
-          <div id="scheduleStartMiniCalContainer" class="hidden"></div>
-          <div id="scheduleEndMiniCalContainer" class="hidden"></div>
 
-          <!-- Elevador de Turnos para a Data Inicial -->
           <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3 space-y-2">
             <div class="flex items-center justify-between">
               <label class="text-[11px] font-bold text-indigo-300 uppercase tracking-wider">4. Elevador — Turno na Data Inicial</label>
@@ -627,7 +727,6 @@
           </button>
         </div>
 
-        <!-- Lista de Escalas Atribuídas (Ordem Decrescente) -->
         <div class="space-y-2">
           <h4 class="font-bold text-slate-300 text-xs uppercase tracking-wider">Escalas Atribuídas (Mais Recentes Primeiro)</h4>
           <div id="assignedSchedulesList" class="space-y-2"></div>
@@ -636,7 +735,6 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL 3: MENU TROCAS ==================== -->
   <div id="swapsModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 space-y-2.5">
@@ -657,7 +755,6 @@
       </div>
 
       <div class="p-4 overflow-y-auto space-y-4 text-xs sm:text-sm">
-        <!-- Escolha Principal: Trocas Normais vs Trocas Certas -->
         <div class="grid grid-cols-2 gap-2">
           <button id="btnCategoryNormal" type="button" class="p-3 rounded-2xl border-2 border-amber-400 bg-amber-500/15 text-left transition">
             <div class="font-extrabold text-amber-300 text-sm">Trocas Normais</div>
@@ -669,35 +766,6 @@
           </button>
         </div>
 
-        <!-- Opções de Trocas Certas (antes das Datas) -->
-        <div id="certasTopOptionsPanel" class="hidden space-y-3 bg-slate-800/80 border border-slate-700 p-3.5 rounded-2xl">
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-300 mb-1.5">Tipo de Troca Certa</label>
-            <div class="grid grid-cols-2 gap-2">
-              <button id="btnSubType12" type="button" class="p-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/15 text-left transition">
-                <div class="font-extrabold text-amber-300 text-xs">Trocas 1/2 (Ciclo 6d)</div>
-                <div class="text-[10px] text-slate-300 mt-0.5">Troca T3 (16-00) e T2 (08-19) entre A, B, C</div>
-              </button>
-              <button id="btnSubType24" type="button" class="p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-left transition">
-                <div class="font-extrabold text-slate-200 text-xs">Trocas 2/4 (Ciclo 6d)</div>
-                <div class="text-[10px] text-slate-400 mt-0.5">Rotação 2/4 com escolha do turno elevador</div>
-              </button>
-            </div>
-          </div>
-
-          <!-- Elevador exclusivo para Trocas 2/4 -->
-          <div id="elevador24Wrapper" class="hidden">
-            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elevador de Turnos (Trocas 2/4)</label>
-            <select id="swap24Elevador" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-semibold">
-              <option value="16-00">A inicia no Turno 3 (16-00) — Troca T3 e T0</option>
-              <option value="08-16">A inicia no Turno 1 (08-16) — Troca T1 e T2</option>
-              <option value="00-08">Modo 00-08 (Paralelo e Espelhado 16-00 / 00-08)</option>
-              <option value="08-19">Modo 08-19 (Sequencial Manhãs 08-19 / 08-16)</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Datas Comuns -->
         <div class="bg-slate-800/60 p-3 rounded-2xl border border-slate-700 space-y-2.5">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -723,10 +791,8 @@
           </div>
           <div id="menuSwapStartMiniCalContainer" class="hidden"></div>
           <div id="menuSwapEndMiniCalContainer" class="hidden"></div>
-          <div id="certasStartMiniCalContainer" class="hidden"></div>
         </div>
 
-        <!-- PAINEL A: TROCAS NORMAIS -->
         <div id="normalSwapsPanel" class="space-y-3 bg-slate-800/80 border border-slate-700 p-3.5 rounded-2xl">
           <h4 class="font-bold text-amber-300 text-xs uppercase tracking-wider">Configurar Troca Normal</h4>
 
@@ -745,7 +811,6 @@
             ⏳ Este elemento já tem um pedido de troca pendente neste dia a aguardar aceitação. Não é possível voltar a pedir troca para o mesmo dia.
           </div>
 
-          <!-- Modo 1: Com Data da Destroca preenchida (1 para 1) -->
           <div id="normalWithDestrocaFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento 2 (Assume o turno do El. 1)</label>
@@ -757,7 +822,6 @@
             </div>
           </div>
 
-          <!-- Modo 2: Sem Data da Destroca (Notificar Todos ou Vários Elementos Elegíveis) -->
           <div id="normalNoDestrocaBroadcastFields" class="hidden space-y-2 bg-slate-900/80 border border-sky-500/40 rounded-2xl p-3">
             <div class="flex items-center justify-between gap-2">
               <label class="text-[11px] font-bold text-sky-300 uppercase tracking-wider">Enviar Notificação a Elementos Elegíveis</label>
@@ -765,7 +829,7 @@
                 ✓ Selecionar Todos
               </button>
             </div>
-            <input id="normalTargetSearchInput" type="text" placeholder="🔎 Procurar elemento por nome ou nr. escala..."
+            <input id="normalTargetSearchInput" type="text" placeholder="🔍 Procurar elemento por nome ou nr. escala..."
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-400" />
             <div id="normalTargetChecklist" class="max-h-44 overflow-y-auto space-y-1 pr-1"></div>
           </div>
@@ -775,10 +839,31 @@
           </button>
         </div>
 
-        <!-- PAINEL B: TROCAS CERTAS (1/2 e 2/4) -->
         <div id="certasSwapsPanel" class="hidden space-y-3 bg-slate-800/80 border border-slate-700 p-3.5 rounded-2xl">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1.5">Tipo de Troca Certa</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnSubType12" type="button" class="p-2.5 rounded-xl border-2 border-amber-400 bg-amber-500/15 text-left transition">
+                <div class="font-extrabold text-amber-300 text-xs">Trocas 1/2 (Ciclo 6d)</div>
+                <div class="text-[10px] text-slate-300 mt-0.5">Troca T3 (16-00) e T2 (08-19) entre A, B, C</div>
+              </button>
+              <button id="btnSubType24" type="button" class="p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-left transition">
+                <div class="font-extrabold text-slate-200 text-xs">Trocas 2/4 (Ciclo 6d)</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">Rotação 2/4 com escolha do turno elevador</div>
+              </button>
+            </div>
+          </div>
 
-          <!-- 3 Elementos (A, B, C) -->
+          <div id="elevador24Wrapper" class="hidden">
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elevador de Turnos (Trocas 2/4)</label>
+            <select id="swap24Elevador" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-semibold">
+              <option value="16-00">A inicia no Turno 3 (16-00) — Troca T3 e T0</option>
+              <option value="08-16">A inicia no Turno 1 (08-16) — Troca T1 e T2</option>
+              <option value="00-08">Modo 00-08 (Paralelo e Espelhado 16-00 / 00-08)</option>
+              <option value="08-19">Modo 08-19 (Sequencial Manhãs 08-19 / 08-16)</option>
+            </select>
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label class="block text-[11px] font-semibold text-slate-300 mb-1">Elemento A</label>
@@ -801,7 +886,6 @@
           </button>
         </div>
 
-        <!-- Lista de Regras de Trocas Ativas (Ordem Decrescente) -->
         <div class="space-y-2">
           <div class="flex items-center justify-between">
             <h4 class="font-bold text-slate-300 text-xs uppercase tracking-wider">Trocas Aplicadas (Mais Recentes Primeiro)</h4>
@@ -813,7 +897,6 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL 4: DETALHE DO DIA & NOTAS ==================== -->
   <div id="dayModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
@@ -828,7 +911,6 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL 5: CORES E SIGLAS ==================== -->
   <div id="customizeModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
@@ -848,7 +930,6 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL 6: EDICAO PROLONGADA DE TURNOS NO DIA ==================== -->
   <div id="quickShiftEditModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
@@ -863,7 +944,6 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL 7: FOLHAS DE TROCAS (PDF / TRANSFERIR / PARTILHAR) ==================== -->
   <div id="swapPdfModal" class="fixed inset-0 bg-black/80 z-[65] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-4xl rounded-t-3xl sm:rounded-3xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
@@ -875,10 +955,8 @@
       </div>
 
       <div class="p-4 overflow-y-auto space-y-3 text-xs sm:text-sm">
-        <!-- Separadores por Elemento (Elemento 1, Elemento 2, Elemento 3) -->
         <div id="swapPdfElementTabs" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
 
-        <!-- Botões de Ação: Transferir PDF e Partilhar (Gmail, WhatsApp, Files, etc.) -->
         <div class="flex flex-wrap items-center gap-2 bg-slate-800/80 border border-slate-700 rounded-2xl p-2.5">
           <button id="btnDownloadCurrentSwapPdf" type="button" class="flex-1 min-w-[140px] py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs shadow transition flex items-center justify-center gap-1.5">
             <span>⬇️</span><span>Transferir PDF (Elemento)</span>
@@ -891,7 +969,6 @@
           </button>
         </div>
 
-        <!-- Pré-visualização da Folha Oficial (Formato Excel Anexo Circular 1-GDG-2026) -->
         <div class="bg-slate-950 border border-slate-700 rounded-2xl p-2 overflow-x-auto">
           <div id="swapPdfSheetPreview" class="bg-white text-black mx-auto shadow-lg" style="min-width: 780px;"></div>
         </div>
@@ -899,7 +976,6 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: PRÉ-VISUALIZAÇÃO PDF LISTAGEM DE ELEMENTOS ==================== -->
   <div id="elementsPdfModal" class="fixed inset-0 bg-black/80 z-[65] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-4xl rounded-t-3xl sm:rounded-3xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
@@ -927,7 +1003,6 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: CRIAR / EDITAR CONVIDADO (NÍVEL 3) ==================== -->
   <div id="guestFormModal" class="fixed inset-0 bg-black/75 z-[60] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
@@ -960,7 +1035,6 @@
             class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 resize-y"></textarea>
         </div>
 
-        <!-- Campos exclusivos do Administrador (Nível 1) -->
         <div id="guestAdminFieldsWrap" class="hidden space-y-3 pt-1 border-t border-slate-800">
           <div>
             <label for="guestInputPassword" class="block text-[11px] font-semibold text-slate-300 mb-1">Palavra-passe (opcional)</label>
@@ -985,7 +1059,6 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: MENU CONVIDADOS (NÍVEL 3) — APENAS NÍVEL 1 ==================== -->
   <div id="guestsModal" class="fixed inset-0 bg-black/75 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
@@ -1010,8 +1083,7 @@
     </div>
   </div>
 
-  <!-- ==================== CAIXA DE MENSAGEM / CONFIRMAÇÃO ==================== -->
-  <div id="toastMessage" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[80] hidden bg-slate-800 border border-slate-600 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold max-w-[92vw] text-center"></div>
+  <div id="toastMessage" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] hidden bg-slate-800 border border-slate-600 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold max-w-[92vw] text-center"></div>
 
   <div id="confirmDialog" class="fixed inset-0 bg-black/75 z-[70] hidden flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
@@ -1024,7 +1096,6 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL INTERATIVO PARA CONFLITOS (NÚMERO / ESCALA) ==================== -->
   <div id="choiceDialog" class="fixed inset-0 bg-black/80 z-[75] hidden flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl">
       <h4 id="choiceTitle" class="font-extrabold text-base text-white">Atenção</h4>
@@ -1037,7 +1108,6 @@
     </div>
   </div>
 
-<!-- Modal de Configuração e Sincronização com Google Apps Script -->
   <div id="scriptSyncModal" class="fixed inset-0 bg-black/75 z-[95] hidden items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-800 flex items-center justify-between">
@@ -1056,21 +1126,22 @@
           <input
             id="scriptExecUrlInput"
             type="url"
-            value="https://script.google.com/macros/s/AKfycbwZ56sOSsQzvQPU-WvPEbeGEr625QXOTqi94FqzslH4UxM7Wm-at6sNma3zeXhvHLCokw/exec"
-            placeholder="https://script.google.com/macros/s/AKfycbwZ56sOSsQzvQPU-WvPEbeGEr625QXOTqi94FqzslH4UxM7Wm-at6sNma3zeXhvHLCokw/exec"
+            value="https://script.google.com/macros/s/AKfycbwCYUp2el1f_M3Q06PoHsYaIPvGGXBTcCgC3Xezqm8Soj2ZZHQBASrrEDMvB9m1FkgGdA/exec"
+            placeholder="https://script.google.com/macros/s/AKfycbwCYUp2el1f_M3Q06PoHsYaIPvGGXBTcCgC3Xezqm8Soj2ZZHQBASrrEDMvB9m1FkgGdA/exec"
             class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
           />
         </div>
 
         <div>
           <label for="scriptSecretInput" class="block text-[11px] font-semibold text-slate-300 mb-1">
-            Chave Secreta (APP_SECRET) *
+            Chave Secreta (API_SECRET) *
           </label>
           <div class="flex gap-1.5">
             <input
               id="scriptSecretInput"
               type="password"
-              placeholder="Introduza a APP_SECRET definida nas Script Properties"
+              value="k9mP2vL8xQ4nR7zT1wY6jH3"
+              placeholder="Introduza a API_SECRET definida nas Script Properties"
               class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
             />
             <button
@@ -1086,7 +1157,7 @@
           💾 Guardar URL e Chave
         </button>
 
-        <div id="scriptManualActionsWrap" class="grid grid-cols-2 gap-2 pt-1">
+        <div class="grid grid-cols-2 gap-2 pt-1">
           <button id="btnScriptUpload" type="button" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs transition">
             ⬆️ Guardar no Drive
           </button>
@@ -1095,16 +1166,16 @@
           </button>
         </div>
 
-        <label id="scriptAutoSyncWrap" class="flex items-center gap-2.5 bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 cursor-pointer select-none">
+        <label class="flex items-center gap-2.5 bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 cursor-pointer select-none">
           <input id="chkScriptAutoSync" type="checkbox" class="w-4 h-4 rounded accent-sky-400 cursor-pointer" />
           <div>
             <div class="text-xs font-bold text-sky-200">Sincronização automática ao gravar</div>
-            <div class="text-[10px] text-slate-400">Envia alterações por POST para o Apps Script (mesmo que o armazenamento local falhe).</div>
+            <div class="text-[10px] text-slate-400">Envia alterações e emails por POST para o Apps Script sem abrir janela externa.</div>
           </div>
         </label>
 
         <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 space-y-1">
-          <div id="appsScriptStatusText" class="text-[11px] text-slate-300">Configure o URL /exec e a APP_SECRET.</div>
+          <div id="appsScriptStatusText" class="text-[11px] text-emerald-300">URL /exec e API_SECRET configurados.</div>
           <div id="appsScriptLastSync" class="text-[10px] text-slate-400"></div>
           <div id="localStorageDiagText" class="text-[10px] text-amber-300 hidden"></div>
         </div>
@@ -1114,14 +1185,98 @@
 
   <div id="syncToast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[70] hidden bg-slate-800 border border-slate-600 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs font-semibold max-w-[92vw] text-center"></div>
 
-  <!-- ==================== LÓGICA DA APLICAÇÃO ==================== -->
-  <script src="./js/state.js?v=6.12.20"></script>
-  <script src="./js/shifts-engine.js?v=6.12.20"></script>
-  <script src="./js/auth-notifications.js?v=6.12.20"></script>
-  <script src="./js/drive-sync.js?v=6.12.20"></script>
-  <script src="./js/pdf-exports.js?v=6.12.20"></script>
-  <script src="./js/calendar-views.js?v=6.12.20"></script>
-  <script src="./js/modals-forms.js?v=6.12.20"></script>
-  <script src="./js/mini-calendars.js?v=6.12.20"></script>
+  <script>
+    (function () {
+      const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwCYUp2el1f_M3Q06PoHsYaIPvGGXBTcCgC3Xezqm8Soj2ZZHQBASrrEDMvB9m1FkgGdA/exec';
+      const DEFAULT_API_SECRET = 'k9mP2vL8xQ4nR7zT1wY6jH3';
+      const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
+
+      function getAppsScriptConfig() {
+        let parsed = {};
+        try {
+          const raw = localStorage.getItem(SCRIPT_SYNC_CFG_KEY);
+          if (raw) parsed = JSON.parse(raw) || {};
+        } catch (e) {}
+
+        const urlInp = document.getElementById('scriptExecUrlInput');
+        const secInp = document.getElementById('scriptSecretInput');
+
+        const execUrl = (urlInp && urlInp.value.trim()) || parsed.execUrl || DEFAULT_APPS_SCRIPT_URL;
+        const secret = (secInp && secInp.value.trim()) || parsed.secret || DEFAULT_API_SECRET;
+
+        return { execUrl: execUrl, secret: secret };
+      }
+
+      function persistAppsScriptConfig(cfg) {
+        try {
+          const raw = localStorage.getItem(SCRIPT_SYNC_CFG_KEY);
+          const parsed = raw ? JSON.parse(raw) : {};
+          const nextCfg = Object.assign({}, (parsed && typeof parsed === 'object') ? parsed : {}, cfg);
+          localStorage.setItem(SCRIPT_SYNC_CFG_KEY, JSON.stringify(nextCfg));
+        } catch (e) {}
+        window.scriptSyncCfg = Object.assign({}, window.scriptSyncCfg || {}, cfg);
+      }
+
+      const initialCfg = getAppsScriptConfig();
+      persistAppsScriptConfig(initialCfg);
+
+      const urlInp = document.getElementById('scriptExecUrlInput');
+      if (urlInp) urlInp.value = initialCfg.execUrl;
+      const secInp = document.getElementById('scriptSecretInput');
+      if (secInp) secInp.value = initialCfg.secret;
+
+      async function postToAppsScript(payloadObj) {
+        const cfg = getAppsScriptConfig();
+        const bodyPayload = Object.assign({}, payloadObj, {
+          secret: cfg.secret,
+          appSecret: cfg.secret
+        });
+
+        const response = await fetch(cfg.execUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: JSON.stringify(bodyPayload)
+        });
+
+        if (!response.ok) {
+          throw new Error('Falha HTTP ' + response.status + ' ao contactar Google Apps Script.');
+        }
+
+        const text = await response.text();
+        let result;
+        try {
+          result = JSON.parse(text);
+        } catch (e) {
+          throw new Error('Resposta inesperada do servidor: ' + text.slice(0, 120));
+        }
+
+        if (!result || result.ok === false) {
+          throw new Error((result && result.error) || 'O servidor recusou o pedido.');
+        }
+
+        return result;
+      }
+
+      window.sendSwapEmailAuto = async function (emailPayload) {
+        const payload = Object.assign({ action: 'send_swap_email' }, emailPayload || {});
+        return await postToAppsScript(payload);
+      };
+
+      window.saveAndNotifySwapAuto = async function (fullData, emailPayload) {
+        const payload = Object.assign(
+          { action: 'save_and_notify', data: fullData },
+          emailPayload || {}
+        );
+        return await postToAppsScript(payload);
+      };
+
+      window.openMailtoFallback = function () {
+        console.warn('Bloqueado fallback mailto: o envio de email é executado automaticamente via Google Apps Script POST.');
+        return false;
+      };
+    })();
+  </script>
 </body>
 </html>
