@@ -574,7 +574,7 @@
       }
     }
 
-    function handleLoginSubmit() {
+    async function handleLoginSubmit() {
       const email = (document.getElementById('loginEmailInput').value || '').trim().toLowerCase();
       const pass = document.getElementById('loginPasswordInput').value || '';
       const confirmPass = document.getElementById('loginConfirmPasswordInput').value || '';
@@ -588,10 +588,20 @@
 
       if (!email) return showErr('Introduza o seu email.');
 
-      const el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
-      const guest = !el
+      let el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
+      let guest = !el
         ? (appState.guests || []).find((g) => String(g.email || '').trim().toLowerCase() === email)
         : null;
+
+      if (!el && !guest && typeof pullFromAppsScript === 'function' && hasSavedAppSecret()) {
+        showErr('A atualizar dados do Drive...');
+        await pullFromAppsScript(true, { forceApply: true });
+        errEl.classList.add('hidden');
+        el = appState.elements.find((e) => String(e.email || '').trim().toLowerCase() === email);
+        guest = !el
+          ? (appState.guests || []).find((g) => String(g.email || '').trim().toLowerCase() === email)
+          : null;
+      }
 
       const account = el || guest;
       const accountType = el ? 'element' : (guest ? 'guest' : null);
