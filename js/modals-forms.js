@@ -60,13 +60,50 @@
           `;
         }).join('');
 
-        const canShowNormalSwap = isDayEligibleForQuickNormalSwap(elId, dateISO);
-        const alreadyHasPendingToday = hasPendingSwapRequestOnDate(elId, dateISO);
-        const requesterWorkShifts = getWorkShiftsForElementOnDate(elId, dateISO);
+        const t0Minus1Active = getUserT1Minus1();
+        const nextDayISO = addDaysISO(dateISO, 1);
+        const hasShiftedT0FromNextDay = Boolean(
+          t0Minus1Active &&
+          currentItems.some((it) => String(it.code || '').toUpperCase() === 'T0' && it.isShiftedT1)
+        );
+        const canShowOwnNormalSwap = isDayEligibleForQuickNormalSwap(elId, dateISO);
+        const canShowShiftedT0Swap = hasShiftedT0FromNextDay && isDayEligibleForQuickNormalSwap(elId, nextDayISO);
+        const canShowNormalSwap = canShowOwnNormalSwap || canShowShiftedT0Swap;
 
-        const reqShiftOpts = buildRequesterShiftOptionsList(requesterWorkShifts);
+        const ownWorkShifts = canShowOwnNormalSwap
+          ? getWorkShiftsForElementOnDate(elId, dateISO).filter((w) => !(t0Minus1Active && String(w.code || '').toUpperCase() === 'T0'))
+          : [];
+        const shiftedT0Shifts = canShowShiftedT0Swap
+          ? getWorkShiftsForElementOnDate(elId, nextDayISO).filter((w) => String(w.code || '').toUpperCase() === 'T0')
+          : [];
+
+        const reqShiftOpts = [];
+        if (shiftedT0Shifts.length > 0) {
+          const cfgT0 = getShiftConfig('T0');
+          reqShiftOpts.push({
+            value: `T0@${nextDayISO}`,
+            realDateISO: nextDayISO,
+            shiftCode: 'T0',
+            label: `${cfgT0.code}${cfgT0.hours ? ` — ${cfgT0.hours}` : ''} (ref. ${formatDatePT(nextDayISO)} • T0-1)`
+          });
+        }
+        if (ownWorkShifts.length > 0) {
+          buildRequesterShiftOptionsList(ownWorkShifts).forEach((opt) => {
+            reqShiftOpts.push({
+              value: `${opt.value}@${dateISO}`,
+              realDateISO: dateISO,
+              shiftCode: opt.value,
+              label: opt.label
+            });
+          });
+        }
+
+        const defaultRealSwapDate = reqShiftOpts.length > 0 ? reqShiftOpts[0].realDateISO : dateISO;
+        const alreadyHasPendingToday = (canShowOwnNormalSwap && hasPendingSwapRequestOnDate(elId, dateISO)) ||
+          (canShowShiftedT0Swap && hasPendingSwapRequestOnDate(elId, nextDayISO));
+
         const reqShiftOptionsHtml = reqShiftOpts.map((opt, idx) =>
-          `<option value="${opt.value}" ${idx === 0 ? 'selected' : ''}>${opt.label}</option>`
+          `<option value="${opt.value}" data-real-date="${opt.realDateISO}" data-shift-code="${opt.shiftCode}" ${idx === 0 ? 'selected' : ''}>${opt.label}</option>`
         ).join('');
 
         const requesterElOptions = getAllOrderedElements().map((el) =>
@@ -87,8 +124,8 @@
             ` : `
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label for="qeSwapDateTroca" class="block text-[11px] font-semibold text-slate-300 mb-1">Data de Troca</label>
-                  <input id="qeSwapDateTroca" type="date" value="${dateISO}" readonly
+                  <label for="qeSwapDateTroca" class="block text-[11px] font-semibold text-slate-300 mb-1">Data de Troca <span class="text-slate-400 font-normal">(data real)</span></label>
+                  <input id="qeSwapDateTroca" type="date" value="${defaultRealSwapDate}" readonly
                     class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 font-semibold cursor-not-allowed" />
                 </div>
                 <div>
@@ -277,11 +314,21 @@
 
           let qeSelectedTargetIds = new Set();
 
+          const parseQeShift1Selection = () => {
+            const raw = String(qeShift1Sel.value || '');
+            if (raw.includes('@')) {
+              const [sc, rd] = raw.split('@');
+              return { shiftCode: sc, realDateISO: rd || qeDateTrocaInp.value };
+            }
+            return { shiftCode: raw, realDateISO: qeDateTrocaInp.value };
+          };
+
           const getQeEligibleBroadcastList = () => {
+            const parsedS1 = parseQeShift1Selection();
             const list = getEligibleNormalSwapCoveringElements(
               Number(qeEl1Sel.value),
-              qeShift1Sel.value,
-              qeDateTrocaInp.value,
+              parsedS1.shiftCode,
+              parsedS1.realDateISO,
               ''
             );
             list.forEach((el) => { el._previewDateISO = qeDateTrocaInp.value; });
@@ -337,7 +384,9 @@
           };
 
           const updateQeShift2Options = (preferredVal = '') => {
-            const dTroca = qeDateTrocaInp.value;
+            const parsedS1 = parseQeShift1Selection();
+            const dTroca = parsedS1.realDateISO;
+            if (qeDateTrocaInp.value !== dTroca) qeDateTrocaInp.value = dTroca;
             const dDestroca = qeDateDestrocaInp.value;
             const reqId = Number(qeEl1Sel.value);
             const covId = Number(qeEl2Sel.value);
@@ -348,7 +397,7 @@
               return;
             }
 
-            const reqShiftCode = qeShift1Sel.value;
+            const reqShiftCode = parsedS1.shiftCode;
             if (!covId) {
               const eligibleCovIds = Array.from(qeEl2Sel.options)
                 .map((o) => Number(o.value))
@@ -419,10 +468,12 @@
           };
 
           const updateQeEl2Options = () => {
-            const dTroca = qeDateTrocaInp.value;
+            const parsedS1 = parseQeShift1Selection();
+            const dTroca = parsedS1.realDateISO;
+            if (qeDateTrocaInp.value !== dTroca) qeDateTrocaInp.value = dTroca;
             const dDestroca = qeDateDestrocaInp.value;
             const reqId = Number(qeEl1Sel.value);
-            const reqShift = qeShift1Sel.value;
+            const reqShift = parsedS1.shiftCode;
 
             if (!dDestroca) {
               qeWithDestrocaWrap.classList.add('hidden');
@@ -457,15 +508,42 @@
 
           qeEl1Sel.addEventListener('change', () => {
             const newReqId = Number(qeEl1Sel.value);
-            if (hasPendingSwapRequestOnDate(newReqId, dateISO)) {
+            if (hasPendingSwapRequestOnDate(newReqId, dateISO) || (t0Minus1Active && hasPendingSwapRequestOnDate(newReqId, nextDayISO))) {
               renderForm(newReqId);
               return;
             }
-            const shifts = getWorkShiftsForElementOnDate(newReqId, dateISO);
-            const newOpts = buildRequesterShiftOptionsList(shifts);
-            qeShift1Sel.innerHTML = newOpts.map((opt, idx) =>
-              `<option value="${opt.value}" ${idx === 0 ? 'selected' : ''}>${opt.label}</option>`
+            const newOwnShifts = isDayEligibleForQuickNormalSwap(newReqId, dateISO)
+              ? getWorkShiftsForElementOnDate(newReqId, dateISO).filter((w) => !(t0Minus1Active && String(w.code || '').toUpperCase() === 'T0'))
+              : [];
+            const newNextShifts = t0Minus1Active
+              ? getWorkShiftsForElementOnDate(newReqId, nextDayISO).filter((w) => String(w.code || '').toUpperCase() === 'T0')
+              : [];
+            const combinedOpts = [];
+            if (newNextShifts.length > 0) {
+              const cfgT0 = getShiftConfig('T0');
+              combinedOpts.push({
+                value: `T0@${nextDayISO}`,
+                realDateISO: nextDayISO,
+                shiftCode: 'T0',
+                label: `${cfgT0.code}${cfgT0.hours ? ` — ${cfgT0.hours}` : ''} (ref. ${formatDatePT(nextDayISO)} • T0-1)`
+              });
+            }
+            if (newOwnShifts.length > 0) {
+              buildRequesterShiftOptionsList(newOwnShifts).forEach((opt) => {
+                combinedOpts.push({
+                  value: `${opt.value}@${dateISO}`,
+                  realDateISO: dateISO,
+                  shiftCode: opt.value,
+                  label: opt.label
+                });
+              });
+            }
+            qeShift1Sel.innerHTML = combinedOpts.map((opt, idx) =>
+              `<option value="${opt.value}" data-real-date="${opt.realDateISO}" data-shift-code="${opt.shiftCode}" ${idx === 0 ? 'selected' : ''}>${opt.label}</option>`
             ).join('');
+            if (combinedOpts.length > 0) {
+              qeDateTrocaInp.value = combinedOpts[0].realDateISO;
+            }
             qeSelectedTargetIds = new Set();
             updateQeEl2Options();
           });
@@ -498,10 +576,11 @@
           });
 
           qeApplyBtn.addEventListener('click', () => {
-            const startDate = qeDateTrocaInp.value;
+            const parsedS1 = parseQeShift1Selection();
+            const startDate = parsedS1.realDateISO;
             const endDate = qeDateDestrocaInp.value;
             const el1 = Number(qeEl1Sel.value);
-            const shiftCode1 = qeShift1Sel.value;
+            const shiftCode1 = parsedS1.shiftCode;
 
             if (hasPendingSwapRequestOnDate(el1, startDate)) {
               showToast('Já existe um pedido de troca pendente para este dia.');
