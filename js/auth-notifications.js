@@ -531,11 +531,11 @@
       }
     }
 
-    function checkLoginOnStartup() {
+    function checkLoginOnStartup(isPostSyncCheck = false) {
       const overlay = document.getElementById('loginOverlay');
       if (!hasSavedAppSecret()) {
         currentUser = null;
-        if (overlay) overlay.classList.add('hidden');
+        if (overlay) overlay.classList.remove('hidden');
         if (typeof openScriptSyncModal === 'function') {
           openScriptSyncModal();
         }
@@ -555,7 +555,18 @@
       const hasAnyEmailConfigured =
         appState.elements.some((el) => String(el.email || '').trim() !== '') ||
         (appState.guests || []).some((g) => String(g.email || '').trim() !== '');
+
+      // Se ainda não existem emails localmente e ainda não sincronizou com o Drive nesta abertura,
+      // mantém o ecrã de login visível enquanto o Drive é lido automaticamente (nunca salta para calendário vazio)
       if (!hasAnyEmailConfigured) {
+        if (!isPostSyncCheck && typeof pullFromAppsScript === 'function') {
+          currentUser = null;
+          resetLoginFormUI();
+          const sub = document.getElementById('loginSubtitle');
+          if (sub) sub.textContent = 'A carregar dados sincronizados do Drive...';
+          if (overlay) overlay.classList.remove('hidden');
+          return;
+        }
         currentUser = { id: 0, email: 'admin@local', level: 1, isGuest: false };
         if (overlay) overlay.classList.add('hidden');
         applyRoleRestrictionsUI(true);

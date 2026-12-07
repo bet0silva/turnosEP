@@ -701,7 +701,7 @@
                 const scrollContainer = document.getElementById('calendarScrollContainer');
                 const savedScrollTop = scrollContainer ? scrollContainer.scrollTop : 0;
 
-                if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup();
+                if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup(true);
                 if (typeof applyRoleRestrictionsUI === 'function' && currentUser) applyRoleRestrictionsUI();
                 if (typeof updateNotificationsBadge === 'function') updateNotificationsBadge(true);
                 if (typeof maybeAutoOpenNotificationsOnStartup === 'function') maybeAutoOpenNotificationsOnStartup();
@@ -1149,17 +1149,19 @@
           if (current.execUrl && current.secret) {
             showSyncToast('Chave guardada! A ler dados do Drive...');
             if (wasPreLoginWithoutSession) {
-              await pullFromAppsScript(true, { forceApply: true });
-              closeScriptSyncModal();
+              const pulled = await pullFromAppsScript(false, { forceApply: true });
+              if (pulled) {
+                closeScriptSyncModal();
+              }
               if (typeof checkLoginOnStartup === 'function') {
-                checkLoginOnStartup();
+                checkLoginOnStartup(true);
               } else {
                 document.getElementById('loginOverlay')?.classList.remove('hidden');
               }
             } else if (current.pendingPush && typeof canUserAutoSyncToDrive === 'function' && canUserAutoSyncToDrive()) {
               pushToAppsScript('saveAll', false);
             } else {
-              pullFromAppsScript(false);
+              pullFromAppsScript(false, { forceApply: true });
             }
           } else {
             showSyncToast('Preencha a APP_SECRET.');
@@ -1199,12 +1201,17 @@
         });
 
         if (cfg.execUrl && cfg.secret) {
+          const hasLocalData = typeof appState === 'object' && appState !== null && Array.isArray(appState.elements) && appState.elements.length > 0;
           if (cfg.pendingPush && cfg.autoSync && typeof canUserAutoSyncToDrive === 'function' && canUserAutoSyncToDrive()) {
             pushToAppsScript('saveAll', true).then(() => {
-              pullFromAppsScript(true);
+              pullFromAppsScript(true).then(() => {
+                if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup(true);
+              });
             });
           } else {
-            pullFromAppsScript(false);
+            pullFromAppsScript(false, { forceApply: !hasLocalData }).then(() => {
+              if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup(true);
+            });
           }
         } else {
           showSyncToast('Sync Drive: configure a APP_SECRET no menu lateral quando pretender sincronizar.');
