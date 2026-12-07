@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.21)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.22)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -57,6 +57,11 @@
           <label for="loginConfirmPasswordInput" class="block text-[11px] font-semibold text-amber-300 mb-1">Confirmar Nova Palavra-passe (1.ª Entrada)</label>
           <input id="loginConfirmPasswordInput" type="password" autocomplete="new-password" placeholder="Repita a palavra-passe"
             class="w-full bg-slate-950 border border-amber-500/60 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400" />
+        </div>
+
+        <div id="loginDriveSyncBanner" class="text-xs text-sky-200 bg-sky-950/60 border border-sky-700/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+          <span id="loginDriveSyncStatus">⏳ A ler dados atualizados do Drive...</span>
+          <button id="btnRetryLoginDriveSync" type="button" class="hidden text-[11px] font-bold underline text-amber-300 shrink-0">Tentar novamente</button>
         </div>
 
         <p id="loginErrorText" class="hidden text-xs text-rose-400 bg-rose-950/50 border border-rose-800/60 rounded-xl px-3 py-2"></p>
@@ -1121,6 +1126,8 @@
       var NEW_URL = 'https://script.google.com/macros/s/AKfycbwCYUp2el1f_M3Q06PoHsYaIPvGGXBTcCgC3Xezqm8Soj2ZZHQBASrrEDMvB9m1FkgGdA/exec';
       var NEW_SECRET = 'k9mP2vL8xQ4nR7zT1wY6jH3';
       var CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
+
+      // 1. Gravar imediatamente o novo URL e API_SECRET antes de carregar os módulos JS
       try {
         var raw = localStorage.getItem(CFG_KEY);
         var cfg = raw ? JSON.parse(raw) : {};
@@ -1129,15 +1136,199 @@
         cfg.secret = NEW_SECRET;
         localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
       } catch (e) {}
+
+      // 2. Bloquear fecho automático do login enquanto os dados do Drive não forem lidos
+      window.__turnosEpDriveReady = false;
+      window.__turnosEpLockLogin = true;
+
+      function forceKeepLoginOpen() {
+        if (!window.__turnosEpLockLogin) return;
+        var overlay = document.getElementById('loginOverlay');
+        if (overlay && overlay.classList.contains('hidden')) {
+          overlay.classList.remove('hidden');
+        }
+      }
+
+      var overlayEl = document.getElementById('loginOverlay');
+      if (overlayEl && typeof MutationObserver !== 'undefined') {
+        var obs = new MutationObserver(function () {
+          if (window.__turnosEpLockLogin && overlayEl.classList.contains('hidden')) {
+            overlayEl.classList.remove('hidden');
+          }
+        });
+        obs.observe(overlayEl, { attributes: true, attributeFilter: ['class', 'style'] });
+        window.__turnosEpLoginObserver = obs;
+      }
+
+      // 3. Helper global para envio automático de emails via POST (sem mailto:)
+      window.sendSwapEmailAuto = async function (emailPayload) {
+        var payload = Object.assign({
+          action: 'send_swap_email',
+          secret: NEW_SECRET,
+          appSecret: NEW_SECRET
+        }, emailPayload || {});
+
+        var res = await fetch(NEW_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('Erro HTTP ' + res.status);
+        var json = await res.json();
+        if (!json || json.ok === false) {
+          throw new Error((json && json.error) || 'Falha no envio automático de email.');
+        }
+        return json;
+      };
     })();
   </script>
-  <script src="./js/state.js?v=6.12.20"></script>
-  <script src="./js/shifts-engine.js?v=6.12.20"></script>
-  <script src="./js/auth-notifications.js?v=6.12.20"></script>
-  <script src="./js/drive-sync.js?v=6.12.20"></script>
-  <script src="./js/pdf-exports.js?v=6.12.20"></script>
-  <script src="./js/calendar-views.js?v=6.12.20"></script>
-  <script src="./js/modals-forms.js?v=6.12.20"></script>
-  <script src="./js/mini-calendars.js?v=6.12.20"></script>
+  <script src="./js/state.js?v=6.12.22"></script>
+  <script src="./js/shifts-engine.js?v=6.12.22"></script>
+  <script src="./js/auth-notifications.js?v=6.12.22"></script>
+  <script src="./js/drive-sync.js?v=6.12.22"></script>
+  <script src="./js/pdf-exports.js?v=6.12.22"></script>
+  <script src="./js/calendar-views.js?v=6.12.22"></script>
+  <script src="./js/modals-forms.js?v=6.12.22"></script>
+  <script src="./js/mini-calendars.js?v=6.12.22"></script>
+  <script>
+    (function () {
+      var NEW_URL = 'https://script.google.com/macros/s/AKfycbwCYUp2el1f_M3Q06PoHsYaIPvGGXBTcCgC3Xezqm8Soj2ZZHQBASrrEDMvB9m1FkgGdA/exec';
+      var NEW_SECRET = 'k9mP2vL8xQ4nR7zT1wY6jH3';
+
+      function setLoginSyncUI(state, text) {
+        var banner = document.getElementById('loginDriveSyncBanner');
+        var statusEl = document.getElementById('loginDriveSyncStatus');
+        var retryBtn = document.getElementById('btnRetryLoginDriveSync');
+        var loginBtn = document.getElementById('btnDoLogin');
+
+        if (statusEl) statusEl.textContent = text;
+
+        if (state === 'loading') {
+          if (banner) banner.className = 'text-xs text-sky-200 bg-sky-950/60 border border-sky-700/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2';
+          if (retryBtn) retryBtn.classList.add('hidden');
+          if (loginBtn) {
+            loginBtn.disabled = true;
+            loginBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            loginBtn.textContent = 'A sincronizar dados...';
+          }
+        } else if (state === 'ready') {
+          if (banner) banner.className = 'text-xs text-emerald-200 bg-emerald-950/60 border border-emerald-700/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2';
+          if (retryBtn) retryBtn.classList.add('hidden');
+          if (loginBtn) {
+            loginBtn.disabled = false;
+            loginBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            loginBtn.textContent = 'Entrar';
+          }
+        } else if (state === 'error') {
+          if (banner) banner.className = 'text-xs text-amber-200 bg-amber-950/60 border border-amber-700/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2';
+          if (retryBtn) retryBtn.classList.remove('hidden');
+          if (loginBtn) {
+            loginBtn.disabled = false;
+            loginBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            loginBtn.textContent = 'Entrar (modo local)';
+          }
+        }
+      }
+
+      async function syncDriveBeforeLogin() {
+        window.__turnosEpLockLogin = true;
+        window.__turnosEpDriveReady = false;
+        setLoginSyncUI('loading', '⏳ A ler dados atualizados do Drive...');
+
+        try {
+          // 1. Se o módulo drive-sync.js expuser função de download, invoca-a; caso contrário faz fetch POST direto
+          var remoteData = null;
+          if (typeof window.pullFromAppsScript === 'function') {
+            await window.pullFromAppsScript(true);
+          } else {
+            var resp = await fetch(NEW_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action: 'load_data',
+                secret: NEW_SECRET,
+                appSecret: NEW_SECRET
+              })
+            });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            var json = await resp.json();
+            if (!json || json.ok === false) {
+              throw new Error((json && json.error) || 'Erro ao ler dados do Drive.');
+            }
+            remoteData = json.data;
+            if (remoteData && typeof window.applyImportedState === 'function') {
+              window.applyImportedState(remoteData);
+            } else if (remoteData && typeof localStorage !== 'undefined') {
+              // Atualiza chaves conhecidas no localStorage se existirem no payload
+              if (remoteData.storageKey && remoteData.payload) {
+                localStorage.setItem(remoteData.storageKey, JSON.stringify(remoteData.payload));
+              } else {
+                var possibleKeys = ['turnos_ep_state_v6', 'turnos_ep_data_v1', 'escalas_drive_data'];
+                for (var i = 0; i < possibleKeys.length; i++) {
+                  if (localStorage.getItem(possibleKeys[i]) !== null) {
+                    localStorage.setItem(possibleKeys[i], JSON.stringify(remoteData));
+                    break;
+                  }
+                }
+              }
+              if (typeof window.loadState === 'function') window.loadState();
+              if (typeof window.renderAll === 'function') window.renderAll();
+            }
+          }
+
+          window.__turnosEpDriveReady = true;
+          setLoginSyncUI('ready', '✅ Dados atualizados do Drive. Pode iniciar sessão.');
+        } catch (err) {
+          window.__turnosEpDriveReady = true;
+          setLoginSyncUI('error', '⚠️ Não foi possível sincronizar agora (' + (err && err.message ? err.message : 'sem ligação') + ').');
+        }
+      }
+
+      // Liberta o bloqueio do ecrã de login apenas quando o utilizador clicar em Entrar após a leitura terminar
+      function attachLoginReleaseHandlers() {
+        var loginForm = document.getElementById('loginForm');
+        var loginBtn = document.getElementById('btnDoLogin');
+        var retryBtn = document.getElementById('btnRetryLoginDriveSync');
+
+        function releaseLockOnUserAction(e) {
+          if (!window.__turnosEpDriveReady) {
+            if (e) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+            }
+            setLoginSyncUI('loading', '⏳ Aguarde o fim da leitura do Drive antes de entrar...');
+            return false;
+          }
+          window.__turnosEpLockLogin = false;
+          if (window.__turnosEpLoginObserver) {
+            try { window.__turnosEpLoginObserver.disconnect(); } catch (err) {}
+          }
+          return true;
+        }
+
+        if (loginBtn) {
+          loginBtn.addEventListener('click', releaseLockOnUserAction, true);
+        }
+        if (loginForm) {
+          loginForm.addEventListener('submit', releaseLockOnUserAction, true);
+        }
+        if (retryBtn) {
+          retryBtn.addEventListener('click', function () {
+            syncDriveBeforeLogin();
+          });
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () {
+          attachLoginReleaseHandlers();
+          syncDriveBeforeLogin();
+        });
+      } else {
+        attachLoginReleaseHandlers();
+        syncDriveBeforeLogin();
+      }
+    })();
+  </script>
 </body>
 </html>
