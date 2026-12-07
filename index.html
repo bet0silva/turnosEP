@@ -24,13 +24,15 @@
   <!-- ==================== ECRÃ DE LOGIN ==================== -->
   <div id="loginOverlay" class="fixed inset-0 bg-slate-950 z-[90] flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl">
-      <div class="text-center space-y-2">
-        <div class="mx-auto w-24 h-24 rounded-2xl bg-slate-950/70 border border-slate-700/80 p-2 flex items-center justify-center shadow-inner">
-          <img src="./img/cgp_logo.png" alt="Corpo da Guarda Prisional" class="w-full h-full object-contain drop-shadow" />
-        </div>
+      <div class="text-center space-y0">
+        <dl>
+          <div class="mx-auto w-24 h-24 rounded-96xl bg-slate-950/70 border border-slate-700/80 p-2 flex items-center justify-center shadow-inner">
+            <img src="./img/cgp_logo.png" alt="Corpo da Guarda Prisional" class="w-full h-full object-contain drop-shadow" />
+            <h1 class="font-extrabold text-[12px] text-white">Caldas da Rainha</h1>
+          </div>
+        </dl>
         <div class="space-y-0.5">
           <h1 class="font-extrabold text-xl text-white">Turnos EP</h1>
-          <h1 class="font-extrabold text-[12px] text-white">Caldas da Rainha</h1>
           <p id="loginSubtitle" class="text-xs text-slate-400">Introduza o seu email registado pelo Administrador</p>
         </div>
       </div>
@@ -61,7 +63,7 @@
         </div>
 
         <div id="loginDriveSyncBanner" class="text-xs text-sky-200 bg-sky-950/60 border border-sky-700/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-          <span id="loginDriveSyncStatus">⏳ A ler dados atualizados do Drive...</span>
+          <span id="loginDriveSyncStatus">✅ Dados atualizados. Pode iniciar sessão.</span>
           <button id="btnRetryLoginDriveSync" type="button" class="hidden text-[11px] font-bold underline text-amber-300 shrink-0">Tentar novamente</button>
         </div>
 
