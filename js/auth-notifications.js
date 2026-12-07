@@ -1,7 +1,7 @@
 /* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.12.21'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.12.25'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -1024,6 +1024,16 @@
         if (typeof openScriptSyncModal === 'function') {
           openScriptSyncModal();
         }
+        return;
+      }
+
+      // Aguardar sempre a leitura inicial do Drive antes de permitir fechar o ecrã de login
+      if (!isPostSyncCheck && window.__turnosEpDriveReady === false) {
+        currentUser = null;
+        resetLoginFormUI();
+        const sub = document.getElementById('loginSubtitle');
+        if (sub) sub.textContent = 'A ler dados atualizados do Drive...';
+        if (overlay) overlay.classList.remove('hidden');
         return;
       }
 

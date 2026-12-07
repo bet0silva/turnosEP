@@ -2,8 +2,10 @@
 (function () {
       const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
-      const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwZ56sOSsQzvQPU-WvPEbeGEr625QXOTqi94FqzslH4UxM7Wm-at6sNma3zeXhvHLCokw/exec';
+      const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwCYUp2el1f_M3Q06PoHsYaIPvGGXBTcCgC3Xezqm8Soj2ZZHQBASrrEDMvB9m1FkgGdA/exec';
       const POLL_INTERVAL_MS = 3000;
+
+      const DEFAULT_API_SECRET = 'k9mP2vL8xQ4nR7zT1wY6jH3';
 
       function loadScriptSyncCfg() {
         try {
@@ -11,7 +13,7 @@
           if (!raw) {
             return {
               execUrl: DEFAULT_APPS_SCRIPT_URL,
-              secret: '',
+              secret: DEFAULT_API_SECRET,
               autoSync: true,
               lastSyncAt: '',
               pendingPush: false,
@@ -19,9 +21,17 @@
             };
           }
           const p = JSON.parse(raw);
+          const rawUrl = String(p.execUrl || '').trim();
+          const resolvedUrl = (!rawUrl || rawUrl.includes('/macros/library/') || rawUrl.includes('AKfycbwZ56sOSsQzvQPU-WvPEbeGEr625QXOTqi94FqzslH4UxM7Wm-at6sNma3zeXhvHLCokw'))
+            ? DEFAULT_APPS_SCRIPT_URL
+            : rawUrl;
+          const rawSecret = String(p.secret || '').trim();
+          const resolvedSecret = (!rawSecret || rawSecret === 'k9mP2$vL8xQ4@nR7zT1wY6jH3')
+            ? DEFAULT_API_SECRET
+            : rawSecret;
           return {
-            execUrl: (String(p.execUrl || '').includes('/macros/library/') ? DEFAULT_APPS_SCRIPT_URL : String(p.execUrl || DEFAULT_APPS_SCRIPT_URL)).trim(),
-            secret: String(p.secret || '').trim(),
+            execUrl: resolvedUrl,
+            secret: resolvedSecret,
             autoSync: p.autoSync !== undefined ? Boolean(p.autoSync) : true,
             lastSyncAt: String(p.lastSyncAt || ''),
             pendingPush: Boolean(p.pendingPush),
@@ -30,7 +40,7 @@
         } catch (e) {
           return {
             execUrl: DEFAULT_APPS_SCRIPT_URL,
-            secret: '',
+            secret: DEFAULT_API_SECRET,
             autoSync: true,
             lastSyncAt: '',
             pendingPush: false,
@@ -1272,19 +1282,26 @@
         });
 
         if (cfg.execUrl && cfg.secret) {
-          const hasLocalData = typeof appState === 'object' && appState !== null && Array.isArray(appState.elements) && appState.elements.length > 0;
+          const finishInitialSync = (pulledData) => {
+            if (typeof window.__onTurnosEpInitialDriveSyncDone === 'function') {
+              window.__onTurnosEpInitialDriveSyncDone(true, pulledData);
+            }
+            if (typeof checkLoginOnStartup === 'function' && !currentUser) {
+              checkLoginOnStartup(true);
+            }
+          };
+
           if (cfg.pendingPush && cfg.autoSync && typeof canUserAutoSyncToDrive === 'function' && canUserAutoSyncToDrive()) {
             pushToAppsScript('saveAll', true).then(() => {
-              pullFromAppsScript(true).then(() => {
-                if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup(true);
-              });
+              pullFromAppsScript(true, { forceApply: true }).then(finishInitialSync);
             });
           } else {
-            pullFromAppsScript(false, { forceApply: !hasLocalData }).then(() => {
-              if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup(true);
-            });
+            pullFromAppsScript(true, { forceApply: true }).then(finishInitialSync);
           }
         } else {
+          if (typeof window.__onTurnosEpInitialDriveSyncDone === 'function') {
+            window.__onTurnosEpInitialDriveSyncDone(false, null);
+          }
           showSyncToast('Sync Drive: configure a APP_SECRET no menu lateral quando pretender sincronizar.');
         }
       }
