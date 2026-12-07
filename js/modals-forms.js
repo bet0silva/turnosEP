@@ -2980,12 +2980,45 @@
             `${datasTexto}\n` +
             `• Elementos: ${elementosTexto}`;
 
+          const actingUid = getCurrentUserId();
+          const directDelAllowed = !hasAnyAcceptedResponseInSwap(rule) || (
+            rule.status === 'pending' &&
+            Number(actingUid) === Number(rule.requestedBy || (rule.category === 'normal' ? rule.el1 : 0) || 0) &&
+            !(Array.isArray(rule.acceptedBy) && rule.acceptedBy.length > 0) &&
+            !(Array.isArray(rule.certasAcceptances) && rule.certasAcceptances.length > 0)
+          );
+
+          if (!directDelAllowed && !isAdmin()) {
+            const reqEl = getElementById(actingUid);
+            const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'O elemento';
+            const cancelConfirmMsg =
+              `Esta troca já tem aceitação.\n\n` +
+              `Será enviada uma notificação a informar que ${reqName} pretende anular a troca (${tipoLabel}) e a perguntar se aceita. A troca só será apagada e a escala revertida após a concordância.`;
+            openConfirmDialog('Solicitar Anulação de Troca', cancelConfirmMsg, () => {
+              const res = initiateOrAgreeSwapCancellation(rule, actingUid);
+              saveState();
+              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+              if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+                dispatchImmediateSwapEmailNotification(rule, 'cancellation_request', res.pendingForIds || []);
+              }
+              renderActiveSwapsList();
+              renderActiveView();
+              showToast('Pedido de anulação enviado. Aguarda concordância para apagar.');
+            });
+            return;
+          }
+
           openConfirmDialog('Eliminar Troca', confirmMsg, () => {
+            const ruleSnapshot = JSON.parse(JSON.stringify(rule));
             if (typeof window.recordDeletedEntity === 'function') {
               window.recordDeletedEntity('swap', id);
             }
             appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
             saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+            if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+              dispatchImmediateSwapEmailNotification(ruleSnapshot, 'cancelled');
+            }
             renderActiveSwapsList();
             renderActiveView();
             if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();
@@ -4358,6 +4391,7 @@
             });
             appState.swapRules = appState.swapRules.filter((r) => r.category !== activeSwapCategory);
             saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
             renderActiveSwapsList();
             renderActiveView();
             if (activeSwapCategory === 'normal') refreshNormalSwapSelectors();

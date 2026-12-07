@@ -1,7 +1,7 @@
 /* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.12.18'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.12.21'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -17,7 +17,6 @@
     }
 
     function canCreateCustomShifts() {
-      // Níveis 1 e 2 podem criar turnos personalizados; Nível 3 não pode
       return !isGuest();
     }
 
@@ -75,7 +74,6 @@
       if (!prefs.shifts || typeof prefs.shifts !== 'object') {
         prefs.shifts = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
       }
-      // Garante que os turnos base existem sempre com Nome e Horário originais bloqueados
       CORE_SHIFT_KEYS.forEach((k) => {
         const def = DEFAULT_SHIFTS[k];
         const cur = prefs.shifts[k] || {};
@@ -135,6 +133,104 @@
         });
       }
       return Array.from(ids);
+    }
+
+    /* ==================== REGRAS DE ELIMINAÇÃO / ANULAÇÃO DE TROCAS ==================== */
+
+    function hasAnyAcceptedResponseInSwap(rule) {
+      if (!rule) return false;
+      if (rule.status === 'approved') return true;
+      if (rule.category === 'certas') {
+        const hasAccList = Array.isArray(rule.certasAcceptances) && rule.certasAcceptances.length > 0;
+        const requesterId = Number(rule.requestedBy || 0);
+        const otherApproved = rule.approvals && typeof rule.approvals === 'object'
+          ? Object.keys(rule.approvals).some((k) => Number(k) !== requesterId && rule.approvals[k] === true)
+          : false;
+        return hasAccList || otherApproved;
+      }
+      const hasAcceptedArr = Array.isArray(rule.acceptedBy) && rule.acceptedBy.length > 0;
+      const requesterId = Number(rule.requestedBy || rule.el1 || 0);
+      const otherApproved = rule.approvals && typeof rule.approvals === 'object'
+        ? Object.keys(rule.approvals).some((k) => Number(k) !== requesterId && rule.approvals[k] === true)
+        : false;
+      return hasAcceptedArr || otherApproved;
+    }
+
+    function canDeleteSwapDirectlyWithoutConsent(rule, actingUid) {
+      if (!rule) return true;
+      if (!hasAnyAcceptedResponseInSwap(rule)) {
+        return true;
+      }
+      // Se ainda está pendente e ninguém aceitou, quem pediu pode apagar diretamente mesmo que o destinatário tenha email
+      const requesterId = Number(rule.requestedBy || (rule.category === 'normal' ? rule.el1 : 0) || 0);
+      if (rule.status === 'pending' && Number(actingUid) === requesterId) {
+        const hasAnyAcc = Array.isArray(rule.acceptedBy) && rule.acceptedBy.length > 0;
+        const hasCertasAcc = Array.isArray(rule.certasAcceptances) && rule.certasAcceptances.length > 0;
+        const otherApprovals = rule.approvals && typeof rule.approvals === 'object'
+          ? Object.entries(rule.approvals).some(([k, v]) => Number(k) !== requesterId && v === true)
+          : false;
+        if (!hasAnyAcc && !hasCertasAcc && !otherApprovals) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function getCancellationPendingTargets(rule, requesterId) {
+      const reqId = Number(requesterId);
+      const parts = getSwapParticipants(rule).filter((pid) => pid > 0 && pid !== reqId);
+      if (rule.category === 'normal' && Number(rule.el1) > 0 && Number(rule.el1) !== reqId && !parts.includes(Number(rule.el1))) {
+        parts.unshift(Number(rule.el1));
+      }
+      if (rule.category === 'normal' && Number(rule.el2) > 0 && Number(rule.el2) !== reqId && !parts.includes(Number(rule.el2))) {
+        parts.push(Number(rule.el2));
+      }
+      return Array.from(new Set(parts));
+    }
+
+    function initiateOrAgreeSwapCancellation(rule, actingUid) {
+      const uid = Number(actingUid);
+      if (!rule || !uid) return { action: 'none' };
+
+      if (!rule.cancellationRequest || typeof rule.cancellationRequest !== 'object') {
+        const targets = getCancellationPendingTargets(rule, uid);
+        if (targets.length === 0) {
+          return { action: 'delete_now' };
+        }
+        rule.cancellationRequest = {
+          requestedById: uid,
+          agreedByIds: [uid],
+          pendingForIds: targets,
+          createdAt: new Date().toISOString()
+        };
+        return { action: 'requested', pendingForIds: targets };
+      }
+
+      const cr = rule.cancellationRequest;
+      cr.agreedByIds = Array.isArray(cr.agreedByIds) ? cr.agreedByIds.map(Number) : [];
+      if (!cr.agreedByIds.includes(uid)) {
+        cr.agreedByIds.push(uid);
+      }
+      cr.pendingForIds = (Array.isArray(cr.pendingForIds) ? cr.pendingForIds : [])
+        .map(Number)
+        .filter((pid) => pid !== uid && !cr.agreedByIds.includes(pid));
+
+      if (cr.pendingForIds.length === 0) {
+        return { action: 'delete_now' };
+      }
+      return { action: 'still_waiting', pendingForIds: cr.pendingForIds };
+    }
+
+    function getPendingCancellationNotificationsForMe() {
+      const uid = getCurrentUserId();
+      if (!uid) return [];
+      return (appState.swapRules || []).filter((r) => {
+        if (!r || !r.cancellationRequest || typeof r.cancellationRequest !== 'object') return false;
+        const cr = r.cancellationRequest;
+        if (Number(cr.requestedById) === uid) return false;
+        const pendingFor = Array.isArray(cr.pendingForIds) ? cr.pendingForIds.map(Number) : [];
+        return pendingFor.includes(uid);
+      });
     }
 
     function loadSession() {
@@ -205,7 +301,6 @@
           }
         });
       }
-      // Compatibilidade com pedidos onde approvals[cid] === true antes de existir acceptedBy
       if (rule.approvals && typeof rule.approvals === 'object') {
         Object.keys(rule.approvals).forEach((k) => {
           const cid = Number(k);
@@ -228,9 +323,7 @@
       if (!uid) return [];
       return appState.swapRules.filter((r) => {
         if (r.status !== 'pending') return false;
-        // Caso 1: Pedido dirigido a este elemento e ainda não aceitou
         if (r.approvals && r.approvals[uid] === false) return true;
-        // Caso 2: Este elemento pediu troca para vários e já há pelo menos 1 aceitação para escolher/autorizar
         const responses = getAcceptedBroadcastResponsesForRequester(r, uid);
         if (responses.length > 0) return true;
         return false;
@@ -368,7 +461,7 @@
       ];
     }
 
-    function buildSwapEmailInfoPayload(rule) {
+    function buildSwapEmailInfoPayload(rule, customTargetIds = null) {
       if (!rule) return { tipoLabel: '', datesLabel: '', shiftsLabel: '', participantsLabel: '', recipientsEmails: [] };
       const isCertas = rule.category === 'certas';
       const tipoLabel = isCertas
@@ -407,8 +500,11 @@
         .join(', ');
 
       const requesterId = Number(rule.requestedBy || rule.el1 || 0);
-      const recipientsEmails = participantIds
-        .filter((pid) => !(rule.status === 'pending' && Number(pid) === requesterId))
+      const emailTargetIds = Array.isArray(customTargetIds) && customTargetIds.length > 0
+        ? customTargetIds.map(Number)
+        : participantIds.filter((pid) => !(rule.status === 'pending' && Number(pid) === requesterId));
+
+      const recipientsEmails = emailTargetIds
         .map((pid) => {
           const el = getElementById(pid);
           return el && el.email ? String(el.email).trim() : '';
@@ -418,54 +514,117 @@
       return { tipoLabel, datesLabel, shiftsLabel, participantsLabel, recipientsEmails };
     }
 
-    function openMailtoFallbackForSwap(rule, reasonLabel = '') {
-      const info = buildSwapEmailInfoPayload(rule);
-      if (!info.recipientsEmails || info.recipientsEmails.length === 0) return false;
-      const appUrl = 'https://bet0silva.github.io/turnosEP/';
-      const subject = encodeURIComponent(
-        rule.status === 'approved'
-          ? `Turnos EP — ${info.tipoLabel} oficializada (${info.datesLabel})`
-          : `Turnos EP — Pedido de ${info.tipoLabel} (${info.datesLabel})`
-      );
-      const lines = [
-        'Olá,',
-        '',
-        rule.status === 'approved'
-          ? 'A troca ficou oficializada/autorizada no Turnos EP:'
-          : 'Foi registado um pedido de troca que envolve a sua escala no Turnos EP:',
-        `• Tipo: ${info.tipoLabel}`,
-        `• Data(s): ${info.datesLabel}`
-      ];
-      if (info.shiftsLabel) lines.push(`• Turno(s): ${info.shiftsLabel}`);
-      lines.push(
-        `• Elementos: ${info.participantsLabel}`,
-        '',
-        `Abra a app "Turnos EP" ou aceda a: ${appUrl}`
-      );
-      const body = encodeURIComponent(lines.join('\n'));
-      const bcc = info.recipientsEmails.join(',');
-      if (reasonLabel) {
-        showToast(reasonLabel);
-      }
-      try {
-        window.location.href = `mailto:?bcc=${encodeURIComponent(bcc)}&subject=${subject}&body=${body}`;
-        return true;
-      } catch (e) {
-        return false;
-      }
-    }
-
-    async function dispatchImmediateSwapEmailNotification(rule) {
+    async function dispatchImmediateSwapEmailNotification(rule, eventType = 'created', customTargetIds = null) {
       if (!rule) return;
-      const info = buildSwapEmailInfoPayload(rule);
+      const info = buildSwapEmailInfoPayload(rule, customTargetIds);
       if (!info.recipientsEmails || info.recipientsEmails.length === 0) return;
 
+      const cfg = window.scriptSyncCfg;
+      if (!cfg || !cfg.execUrl || !cfg.secret) {
+        showToast('⚠️ Configure a APP_SECRET para enviar emails automaticamente.');
+        return;
+      }
+
       if (typeof pushToAppsScript === 'function') {
-        const synced = await pushToAppsScript('saveAll', true);
-        if (synced) {
-          showToast(`📧 Aviso enviado automaticamente por email para ${info.recipientsEmails.length} colega(s).`);
+        await pushToAppsScript('saveAll', true);
+      }
+
+      const appUrl = 'https://bet0silva.github.io/turnosEP/';
+      const isApproved = rule.status === 'approved' || eventType === 'approved';
+      const isCancellationReq = eventType === 'cancellation_request';
+      const isCancelled = eventType === 'cancelled';
+
+      let subject = '';
+      let lines = [];
+
+      if (isCancellationReq) {
+        const reqEl = getElementById(rule.cancellationRequest && rule.cancellationRequest.requestedById);
+        const reqName = reqEl ? formatElementShortLabel(reqEl) : 'Um elemento';
+        subject = `Turnos EP — Pedido de anulação de ${info.tipoLabel} (${info.datesLabel})`;
+        lines = [
+          'Olá,',
+          '',
+          `O elemento ${reqName} pretende anular a ${info.tipoLabel} e pergunta se aceita/concorda com a anulação:`,
+          `• Tipo: ${info.tipoLabel}`,
+          `• Data(s): ${info.datesLabel}`
+        ];
+        if (info.shiftsLabel) lines.push(`• Turno(s): ${info.shiftsLabel}`);
+        lines.push(
+          `• Elementos: ${info.participantsLabel}`,
+          '',
+          `Abra a app "Turnos EP" para aceitar ou recusar a anulação: ${appUrl}`
+        );
+      } else if (isCancelled) {
+        subject = `Turnos EP — ${info.tipoLabel} anulada (${info.datesLabel})`;
+        lines = [
+          'Olá,',
+          '',
+          `A ${info.tipoLabel} foi anulada e a escala foi revertida para o estado normal:`,
+          `• Tipo: ${info.tipoLabel}`,
+          `• Data(s): ${info.datesLabel}`,
+          `• Elementos: ${info.participantsLabel}`,
+          '',
+          `Consulte o calendário atualizado em: ${appUrl}`
+        ];
+      } else {
+        subject = isApproved
+          ? `Turnos EP — ${info.tipoLabel} oficializada (${info.datesLabel})`
+          : `Turnos EP — Pedido de ${info.tipoLabel} (${info.datesLabel})`;
+        lines = [
+          'Olá,',
+          '',
+          isApproved
+            ? 'A troca ficou oficializada/autorizada no Turnos EP:'
+            : 'Foi registado um pedido de troca que envolve a sua escala no Turnos EP:',
+          `• Tipo: ${info.tipoLabel}`,
+          `• Data(s): ${info.datesLabel}`
+        ];
+        if (info.shiftsLabel) lines.push(`• Turno(s): ${info.shiftsLabel}`);
+        lines.push(
+          `• Elementos: ${info.participantsLabel}`,
+          '',
+          `Aceda à aplicação Turnos EP para consultar ou responder: ${appUrl}`
+        );
+      }
+
+      const payloadBody = JSON.stringify({
+        key: cfg.secret,
+        secret: cfg.secret,
+        action: 'sendSwapEmail',
+        emailPayload: {
+          to: info.recipientsEmails.join(','),
+          subject,
+          body: lines.join('\n')
+        }
+      });
+
+      try {
+        const res = await fetch(cfg.execUrl, {
+          method: 'POST',
+          mode: 'cors',
+          redirect: 'follow',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: payloadBody
+        });
+        const json = await res.json().catch(() => null);
+        if (json && json.ok) {
+          showToast(`📧 Email enviado automaticamente para ${info.recipientsEmails.length} colega(s).`);
         } else {
-          showToast('⚠️ Não foi possível enviar o email automaticamente. Verifique a chave APP_SECRET e a ligação.');
+          showToast(`⚠️ Erro ao enviar email: ${(json && json.error) || 'verifique o script.'}`);
+        }
+      } catch (err) {
+        try {
+          await fetch(cfg.execUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: payloadBody
+          });
+          showToast(`📧 Pedido de envio de email submetido para ${info.recipientsEmails.length} colega(s).`);
+        } catch (e2) {
+          showToast('⚠️ Falha de rede ao tentar enviar o email.');
         }
       }
     }
@@ -504,10 +663,24 @@
       });
     }
 
-    function evaluateAndTriggerBrowserPopups(uid, awaitingMe, certasAcceptances, finalizedForMe) {
+    function evaluateAndTriggerBrowserPopups(uid, awaitingMe, certasAcceptances, finalizedForMe, cancelReqsForMe = []) {
       if (!uid) return;
       const seen = getSeenBrowserNotifKeysSet();
       const newlySeen = [];
+
+      cancelReqsForMe.forEach((r) => {
+        const key = `cancel_req_${uid}_${r.id}`;
+        if (!seen.has(key)) {
+          newlySeen.push(key);
+          const reqEl = getElementById(r.cancellationRequest && r.cancellationRequest.requestedById);
+          const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'Um elemento';
+          triggerBrowserSwapPopup(
+            'Turnos EP — Pedido de Anulação de Troca',
+            `${reqName} pretende anular a troca (${formatDatePT(r.startDate)}). Clique para aceitar ou recusar.`,
+            key
+          );
+        }
+      });
 
       awaitingMe.forEach((r) => {
         const key = `awaiting_${uid}_${r.id}`;
@@ -582,10 +755,11 @@
     }
 
     function updateNotificationsBadge(notifyIfIncreased = false) {
+      const cancelReqsForMe = getPendingCancellationNotificationsForMe();
       const awaitingMe = getPendingSwapsAwaitingMe();
       const certasAcceptances = getCertasAcceptanceNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
-      const count = awaitingMe.length + certasAcceptances.length + finalizedForMe.length;
+      const count = cancelReqsForMe.length + awaitingMe.length + certasAcceptances.length + finalizedForMe.length;
       const badge = document.getElementById('notifBadgeCount');
       const bellIcon = document.getElementById('notifBellIcon');
       const bellBtn = document.getElementById('btnOpenNotifications');
@@ -625,16 +799,18 @@
         count === lastNotifCount
       );
       if (notifyIfIncreased) {
-        evaluateAndTriggerBrowserPopups(uidNow, awaitingMe, certasAcceptances, finalizedForMe);
+        evaluateAndTriggerBrowserPopups(uidNow, awaitingMe, certasAcceptances, finalizedForMe, cancelReqsForMe);
       }
       if (notifyIfIncreased && (count > lastNotifCount || hasNewAcceptance)) {
-        showToast(hasNewAcceptance
-          ? '🔔 Um elemento aceitou o seu pedido de troca!'
-          : (certasAcceptances.length > 0 && awaitingMe.length === 0
-            ? '🔔 Um elemento aceitou uma Troca Certa!'
-            : (finalizedForMe.length > 0 && awaitingMe.length === 0
-              ? '✅ Uma troca sua foi oficializada no Calendário!'
-              : `🔔 Tem ${count} notificação(ões) de troca!`)));
+        showToast(cancelReqsForMe.length > 0
+          ? '⚠️ Existe um pedido de anulação de troca a aguardar a sua resposta!'
+          : (hasNewAcceptance
+            ? '🔔 Um elemento aceitou o seu pedido de troca!'
+            : (certasAcceptances.length > 0 && awaitingMe.length === 0
+              ? '🔔 Um elemento aceitou uma Troca Certa!'
+              : (finalizedForMe.length > 0 && awaitingMe.length === 0
+                ? '✅ Uma troca sua foi oficializada no Calendário!'
+                : `🔔 Tem ${count} notificação(ões) de troca!`))));
       }
       lastNotifCount = count;
       lastAcceptedResponsesSignature = acceptedSig;
@@ -645,10 +821,11 @@
       const uid = getCurrentUserId();
       if (!uid) return;
       if (autoOpenedNotifModalForUser === uid) return;
+      const cancelReqsForMe = getPendingCancellationNotificationsForMe();
       const awaitingMe = getPendingSwapsAwaitingMe();
       const certasAcceptances = getCertasAcceptanceNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
-      if (awaitingMe.length > 0 || certasAcceptances.length > 0 || finalizedForMe.length > 0) {
+      if (cancelReqsForMe.length > 0 || awaitingMe.length > 0 || certasAcceptances.length > 0 || finalizedForMe.length > 0) {
         autoOpenedNotifModalForUser = uid;
         openNotificationsModal();
       }
@@ -677,17 +854,14 @@
       }
       const el = !guest && currentUser && currentUser.id ? getElementById(currentUser.id) : null;
 
-      // Exclusivos do Administrador (Nível 1): Backup e Convidados (Nível 3)
       document.querySelectorAll('[data-nav="backup"], [data-nav="guests"]').forEach((btn) => {
         btn.classList.toggle('hidden', !admin);
       });
 
-      // Nível 3 (Convidado) NÃO vê os botões rápidos de Elementos, Escala e Trocas
       document.querySelectorAll('#btnQuickElements, #btnQuickSchedule, #btnQuickSwaps').forEach((btn) => {
         btn.classList.toggle('hidden', guest);
       });
 
-      // Notificações e filtro de trocas pendentes ocultos para Nível 3
       const notifBtn = document.getElementById('btnOpenNotifications');
       if (notifBtn) notifBtn.classList.toggle('hidden', guest);
       document.querySelectorAll('[data-nav="notifications-history"]').forEach((btn) => {
@@ -697,7 +871,6 @@
       if (swapFilterWrap) swapFilterWrap.classList.toggle('hidden', guest);
       if (guest) swapVisibilityMode = 'approved';
 
-      // Controlo de acesso a outros elementos no cabeçalho para Nível 3
       const guestPrefId = guest && currentUser.preferredElementId ? Number(currentUser.preferredElementId) : null;
       const restrictGuestToHost = Boolean(guest && guestPrefId);
 
@@ -868,8 +1041,6 @@
         appState.elements.some((el) => String(el.email || '').trim() !== '') ||
         (appState.guests || []).some((g) => String(g.email || '').trim() !== '');
 
-      // Se ainda não existem emails localmente e ainda não sincronizou com o Drive nesta abertura,
-      // mantém o ecrã de login visível enquanto o Drive é lido automaticamente (nunca salta para calendário vazio)
       if (!hasAnyEmailConfigured) {
         if (!isPostSyncCheck && typeof pullFromAppsScript === 'function') {
           currentUser = null;
@@ -1091,14 +1262,11 @@
         return results;
       }
 
-      // Com T0-1 ativo:
-      // - Turnos não-T0 de visualDateISO pertencem ao próprio dia visualDateISO
-      // - O turno T0 visível em visualDateISO pertence na realidade ao dia seguinte (addDaysISO(visualDateISO, 1))
       const todayRealStatus = getElementDayStatusForNormalSwap(covId, visualDateISO);
       if ((!dataTroca || visualDateISO > dataTroca) && todayRealStatus.valid && !todayRealStatus.isFolga && todayRealStatus.workShifts) {
         todayRealStatus.workShifts.forEach((it) => {
           const code = String(it.code || '').toUpperCase();
-          if (code === 'T0') return; // T0 deste dia real foi antecipado para visualDateISO - 1
+          if (code === 'T0') return;
           if (canElementCoverShiftOnDate(reqId, code, visualDateISO)) {
             results.push({ realDateISO: visualDateISO, code });
           }
@@ -1312,6 +1480,7 @@
     function openNotificationsModal() {
       const body = document.getElementById('notificationsModalBody');
       const uid = getCurrentUserId();
+      const cancelReqsForMe = getPendingCancellationNotificationsForMe();
       const awaitingMe = getPendingSwapsAwaitingMe();
       const allPendingMine = getPendingSwapsRequestedByOrInvolvingMe().filter(
         (r) => !awaitingMe.some((a) => Number(a.id) === Number(r.id))
@@ -1381,9 +1550,41 @@
         `;
       }
 
-      if (finalizedForMe.length === 0 && certasAcceptancesForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0) {
+      if (cancelReqsForMe.length === 0 && finalizedForMe.length === 0 && certasAcceptancesForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0) {
         html += `<p class="text-slate-400 text-center py-6">Não existem pedidos de troca pendentes.</p>`;
       } else {
+        if (cancelReqsForMe.length > 0) {
+          html += `<div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">Pedidos de Anulação de Troca (${cancelReqsForMe.length})</h4>`;
+          cancelReqsForMe.forEach((r) => {
+            const info = describeRule(r);
+            const cr = r.cancellationRequest || {};
+            const reqEl = getElementById(cr.requestedById);
+            const reqName = reqEl ? formatElementShortLabel(reqEl) : 'Um elemento';
+            html += `
+              <div class="bg-rose-950/45 border-2 border-rose-500/70 rounded-2xl p-3 space-y-2 shadow-lg">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-extrabold text-rose-300 text-xs">⚠️ Pedido de Anulação • ${info.tipo}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/40">A aguardar resposta</span>
+                </div>
+                <p class="text-xs text-slate-100 leading-relaxed">
+                  O elemento <strong>${reqName}</strong> pretende anular a <strong>${info.tipo}</strong> (${info.datas}) e pergunta se <strong>aceita/concorda</strong> com a anulação.
+                </p>
+                <div class="text-[11px] text-slate-300">${info.resumo}</div>
+                <div class="flex gap-2 pt-1">
+                  <button type="button" data-id="${r.id}" class="btn-agree-cancel-swap flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
+                    ✓ Aceitar Anulação
+                  </button>
+                  <button type="button" data-id="${r.id}" class="btn-decline-cancel-swap flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs transition">
+                    ✕ Manter Troca
+                  </button>
+                </div>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+
         if (certasAcceptancesForMe.length > 0) {
           html += `<div class="space-y-2">
             <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">Aceitações em Trocas Certas (${certasAcceptancesForMe.length})</h4>`;
@@ -1743,6 +1944,49 @@
 
       body.innerHTML = html;
 
+      body.querySelectorAll('.btn-agree-cancel-swap').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === id);
+          if (!rule) return;
+          const res = initiateOrAgreeSwapCancellation(rule, uid);
+          if (res.action === 'delete_now') {
+            const ruleSnapshot = JSON.parse(JSON.stringify(rule));
+            if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
+            appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
+            saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+            dispatchImmediateSwapEmailNotification(ruleSnapshot, 'cancelled');
+            updateNotificationsBadge(false);
+            renderActiveView();
+            openNotificationsModal();
+            showToast('Anulação aceite! A troca foi apagada e a escala revertida.');
+          } else {
+            saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+            updateNotificationsBadge(false);
+            renderActiveView();
+            openNotificationsModal();
+            showToast('A sua concordância foi registada. Aguarda resposta dos restantes elementos.');
+          }
+        });
+      });
+
+      body.querySelectorAll('.btn-decline-cancel-swap').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === id);
+          if (!rule) return;
+          delete rule.cancellationRequest;
+          saveState();
+          if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          updateNotificationsBadge(false);
+          renderActiveView();
+          openNotificationsModal();
+          showToast('Pedido de anulação recusado. A troca mantém-se ativa.');
+        });
+      });
+
       const syncDestrocaShiftsForRule = (rule, dDestroca, shiftSel) => {
         if (!rule || !shiftSel) return;
         if (!dDestroca) {
@@ -1824,7 +2068,6 @@
         });
       });
 
-      // Renderiza Mini-Calendário imediato para quem pediu a troca (dia pedido vs destrocas aceites com identificação)
       const renderRequesterRespCalInsideCard = (cardEl, rule, highlightedCandId = null) => {
         const wrapEl = cardEl.querySelector('.req-resp-cal-wrap');
         const calContainer = wrapEl ? wrapEl.querySelector('.req-resp-mini-cal-container') : null;
@@ -1864,7 +2107,6 @@
         });
       };
 
-      // Abre e renderiza imediatamente o Mini-Calendário em cada notificação
       body.querySelectorAll('[data-notif-card-id]').forEach((cardEl) => {
         const ruleId = Number(cardEl.dataset.notifCardId);
         const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
@@ -1880,7 +2122,6 @@
         }
       });
 
-      // Edição da data de destroca pelo elemento que aceitou antes de quem pediu autorizar
       const renderEditDestrocaMiniCal = (wrapEl, rule, selectedISO) => {
         if (!wrapEl || !rule) return;
         const yr = Number(wrapEl.dataset.calYear);
@@ -2109,6 +2350,7 @@
 
           saveState();
           if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          dispatchImmediateSwapEmailNotification(rule, 'approved', [chosenCandId]);
           updateNotificationsBadge(false);
           renderActiveView();
           openNotificationsModal();
@@ -2156,7 +2398,6 @@
 
             const isMultiTarget = Array.isArray(rule.targetIds) && rule.targetIds.length > 1;
             if (isMultiTarget) {
-              // Enviado a vários elementos: regista a aceitação deste elemento e notifica quem pediu para escolher e autorizar
               if (!Array.isArray(rule.acceptedBy)) rule.acceptedBy = [];
               rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== Number(uid));
               rule.acceptedBy.push({
@@ -2170,6 +2411,7 @@
               rule.status = 'pending';
               saveState();
               if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+              dispatchImmediateSwapEmailNotification(rule, 'created', [Number(rule.el1)]);
               updateNotificationsBadge(false);
               renderActiveView();
               openNotificationsModal();
@@ -2177,8 +2419,6 @@
               return;
             }
 
-            // Enviado apenas a 1 elemento:
-            // Se o destinatário escolheu data de destroca, fica pendente de autorização final do requerente (permitindo editar a destroca antes da autorização)
             if (chosenDestroca && chosenShift2) {
               if (!Array.isArray(rule.acceptedBy)) rule.acceptedBy = [];
               rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== Number(uid));
@@ -2197,6 +2437,7 @@
               rule.status = 'pending';
               saveState();
               if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+              dispatchImmediateSwapEmailNotification(rule, 'created', [Number(rule.el1)]);
               updateNotificationsBadge(false);
               renderActiveView();
               openNotificationsModal();
@@ -2211,6 +2452,7 @@
             rule.status = 'approved';
             saveState();
             if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+            dispatchImmediateSwapEmailNotification(rule, 'approved', [Number(rule.el1)]);
             updateNotificationsBadge(false);
             renderActiveView();
             openNotificationsModal();
@@ -2256,6 +2498,7 @@
 
           saveState();
           if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          dispatchImmediateSwapEmailNotification(rule, allApproved ? 'approved' : 'created', otherTwoIds);
           updateNotificationsBadge(false);
           renderActiveView();
           openNotificationsModal();
@@ -2286,6 +2529,7 @@
           }
           saveState();
           if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          dispatchImmediateSwapEmailNotification(rule, 'approved', forceParts);
           updateNotificationsBadge(false);
           renderActiveView();
           openNotificationsModal();
@@ -2325,6 +2569,7 @@
                 rule.el2 = rule.targetIds[0];
               }
               saveState();
+              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
               updateNotificationsBadge(false);
               renderActiveView();
               openNotificationsModal();
@@ -2334,17 +2579,38 @@
           }
 
           const info = describeRule(rule);
-          const confirmMsg =
-            `Tem a certeza que pretende recusar/eliminar esta Troca (${info.tipo})?
+          const needsConsent = !canDeleteSwapDirectlyWithoutConsent(rule, uid) && !isAdmin();
 
-` +
-            `• ${info.datas}
-` +
+          if (needsConsent) {
+            const reqEl = getElementById(uid);
+            const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'O elemento';
+            const confirmMsg =
+              `Esta troca já tem aceitação.\n\n` +
+              `Será enviada uma notificação a informar que ${reqName} pretende anular a troca (${info.tipo} • ${info.datas}) e a perguntar se aceita. A troca só será apagada após a concordância.`;
+            openConfirmDialog('Solicitar Anulação de Troca', confirmMsg, () => {
+              const res = initiateOrAgreeSwapCancellation(rule, uid);
+              saveState();
+              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+              dispatchImmediateSwapEmailNotification(rule, 'cancellation_request', res.pendingForIds || []);
+              updateNotificationsBadge(false);
+              renderActiveView();
+              openNotificationsModal();
+              showToast('Pedido de anulação enviado. Aguarda a concordância da outra parte.');
+            });
+            return;
+          }
+
+          const confirmMsg =
+            `Tem a certeza que pretende recusar/eliminar esta Troca (${info.tipo})?\n\n` +
+            `• ${info.datas}\n` +
             `• Elementos: ${info.resumo}`;
           openConfirmDialog('Recusar / Eliminar Troca', confirmMsg, () => {
+            const ruleSnapshot = JSON.parse(JSON.stringify(rule));
             if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
             appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
             saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+            dispatchImmediateSwapEmailNotification(ruleSnapshot, 'cancelled');
             updateNotificationsBadge(false);
             renderActiveView();
             openNotificationsModal();
@@ -2405,8 +2671,8 @@
       document.getElementById('notificationsModal').classList.remove('hidden');
     }
 
-    let notifHistDirectionFilter = 'all'; // 'all' | 'received' | 'sent'
-    let notifHistStatusFilter = 'all'; // 'all' | 'pending' | 'answered'
+    let notifHistDirectionFilter = 'all';
+    let notifHistStatusFilter = 'all';
 
     function getHiddenNotifKeysSet() {
       const prefs = getCurrentUserPrefs();
@@ -2480,7 +2746,11 @@
             let statusBadge = '';
             let detailLines = [];
 
-            if (r.status === 'approved') {
+            if (r.cancellationRequest) {
+              statusCategory = 'pending';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Anulação pendente</span>`;
+              detailLines.push(`Aguarda concordância para anular a troca.`);
+            } else if (r.status === 'approved') {
               const chosenEl = el2 ? formatElNameWithScale(el2) : 'Colega';
               statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ Respondida / Concluída</span>`;
               detailLines.push(`A troca pretendida foi efetuada entre <strong>${formatElNameWithScale(el1)}</strong> e <strong>${chosenEl}</strong>.`);
@@ -2539,7 +2809,11 @@
             let statusBadge = '';
             let detailLines = [`Pedido por: <strong>${senderName}</strong>`];
 
-            if (iRejected) {
+            if (r.cancellationRequest && Array.isArray(r.cancellationRequest.pendingForIds) && r.cancellationRequest.pendingForIds.map(Number).includes(uid)) {
+              statusCategory = 'pending';
+              statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Pedido de anulação pendente</span>`;
+              detailLines.push(`Pretendem anular esta troca. Responda nas Notificações Ativas.`);
+            } else if (iRejected) {
               statusCategory = 'answered';
               statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">✕ Respondida / Concluída (Recusou)</span>`;
               detailLines.push(`Recusou este pedido de troca.`);
@@ -2632,7 +2906,7 @@
     }
 
     let notifHistSearchQuery = '';
-    let adminSelectedNotifTarget = ''; // '' = todos, 'e:<id>' = elemento nível 2, 'g:<id>' = convidado nível 3
+    let adminSelectedNotifTarget = '';
 
     function populateAdminNotificationsElevator() {
       const wrap = document.getElementById('adminNotifElementElevatorWrap');
