@@ -160,6 +160,9 @@
 
     function canDeleteSwapDirectlyWithoutConsent(rule, actingUid) {
       if (!rule) return true;
+      if (getCancellationPendingTargets(rule, actingUid).length === 0) {
+        return true;
+      }
       if (!hasAnyAcceptedResponseInSwap(rule)) {
         return true;
       }
@@ -185,11 +188,11 @@
         const e1 = Number(rule.el1 || 0);
         const e2 = Number(rule.el2 || 0);
         const otherId = reqId === e1 ? e2 : e1;
-        return otherId > 0 && otherId !== reqId ? [otherId] : [];
+        return (otherId > 0 && otherId !== reqId && elementHasEmail(otherId)) ? [otherId] : [];
       }
 
       const certasIds = [Number(rule.elA), Number(rule.elB), Number(rule.elC)]
-        .filter((pid) => !Number.isNaN(pid) && pid > 0 && pid !== reqId);
+        .filter((pid) => !Number.isNaN(pid) && pid > 0 && pid !== reqId && elementHasEmail(pid));
       return Array.from(new Set(certasIds));
     }
 
@@ -725,6 +728,11 @@
       if (!uid) return [];
       return appState.swapRules.filter((r) => {
         if (!r || r.status !== 'approved') return false;
+        const reqCheckId = Number(r.requestedBy || (r.category === 'certas' ? r.elA : r.el1) || 0);
+        const otherParts = getSwapParticipants(r).filter((pid) => Number(pid) !== reqCheckId);
+        if (r.noEmailAutoApproved || (otherParts.length > 0 && otherParts.every((pid) => !elementHasEmail(pid)))) {
+          return false;
+        }
         if (r.category === 'certas' && Array.isArray(r.certasFinalNotifications)) {
           return r.certasFinalNotifications.some(
             (n) => n && Number(n.recipientId) === Number(uid) && !n.dismissed
@@ -2592,11 +2600,14 @@
           if (allApproved) {
             rule.status = 'approved';
             if (rule.category === 'certas') {
-              rule.certasFinalNotifications = parts.map((pid) => ({
-                recipientId: Number(pid),
-                createdAt: new Date().toISOString(),
-                dismissed: false
-              }));
+              const recipientsWithEmail = parts.filter((pid) => Number(pid) !== requesterId && elementHasEmail(pid));
+              rule.certasFinalNotifications = recipientsWithEmail.length > 0
+                ? parts.filter((pid) => elementHasEmail(pid)).map((pid) => ({
+                    recipientId: Number(pid),
+                    createdAt: new Date().toISOString(),
+                    dismissed: false
+                  }))
+                : [];
             }
           }
 
@@ -2855,6 +2866,10 @@
 
       (appState.swapRules || []).forEach((r) => {
         if (!r || !r.id) return;
+        const reqCheckId = Number(r.requestedBy || (r.category === 'certas' ? r.elA : r.el1) || 0);
+        const otherParts = getSwapParticipants(r).filter((pid) => Number(pid) !== reqCheckId);
+        const allRecipientsLackEmail = otherParts.length > 0 && otherParts.every((pid) => !elementHasEmail(pid));
+        if (r.noEmailAutoApproved || (r.status === 'approved' && allRecipientsLackEmail)) return;
         const ruleId = Number(r.id);
 
         if (r.category === 'normal') {

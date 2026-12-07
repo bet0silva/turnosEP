@@ -617,7 +617,8 @@
                 shiftCode: shiftCode1,
                 status: singleNoEmailApproved ? 'approved' : 'pending',
                 requestedBy: getCurrentUserId() || el1,
-                approvals
+                approvals,
+                noEmailAutoApproved: notifiedIds.length === 0
               };
               appState.swapRules.push(createdRule);
 
@@ -655,7 +656,8 @@
 
             const {
               approvals: normApprovals,
-              status: normStatus
+              status: normStatus,
+              notifiedIds: normNotifiedIds
             } = buildSwapApprovalsAndStatus([el1, el2], getCurrentUserId() || el1);
 
             const createdRule = {
@@ -670,7 +672,8 @@
               shiftCode: shiftCode1,
               status: normStatus,
               requestedBy: getCurrentUserId() || el1,
-              approvals: normApprovals
+              approvals: normApprovals,
+              noEmailAutoApproved: normNotifiedIds.length === 0
             };
             appState.swapRules.push(createdRule);
 
@@ -3182,7 +3185,8 @@
           shiftCode: shiftCode1,
           status: singleNoEmailApproved ? 'approved' : 'pending',
           requestedBy: getCurrentUserId() || el1,
-          approvals
+          approvals,
+          noEmailAutoApproved: notifiedIds.length === 0
         };
         appState.swapRules.push(createdRule);
 
@@ -3264,7 +3268,8 @@
 
       const {
         approvals: normApprovals,
-        status: normStatus
+        status: normStatus,
+        notifiedIds: normNotifiedIds
       } = buildSwapApprovalsAndStatus([el1, el2], getCurrentUserId() || el1);
 
       const createdRule = {
@@ -3279,7 +3284,8 @@
         shiftCode: shiftCode1,
         status: normStatus,
         requestedBy: getCurrentUserId(),
-        approvals: normApprovals
+        approvals: normApprovals,
+        noEmailAutoApproved: normNotifiedIds.length === 0
       };
       appState.swapRules.push(createdRule);
 
@@ -3435,9 +3441,10 @@
         certasShiftsSummary: typeof buildCertasShiftsSummaryList === 'function'
           ? buildCertasShiftsSummaryList({ category: 'certas', subType: activeCertasSubType, elevador, elA, elB, elC })
           : [],
-        certasFinalNotifications: certasStatus === 'approved'
-          ? [elA, elB, elC].map((pid) => ({ recipientId: Number(pid), createdAt: new Date().toISOString(), dismissed: false }))
-          : []
+        certasFinalNotifications: (certasStatus === 'approved' && certasNotifiedIds.length > 0)
+          ? [elA, elB, elC].filter((pid) => elementHasEmail(pid)).map((pid) => ({ recipientId: Number(pid), createdAt: new Date().toISOString(), dismissed: false }))
+          : [],
+        noEmailAutoApproved: certasNotifiedIds.length === 0
       };
       appState.swapRules.push(createdCertasRule);
 
