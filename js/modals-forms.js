@@ -3060,12 +3060,9 @@
             `• Elementos: ${elementosTexto}`;
 
           const actingUid = getCurrentUserId();
-          const directDelAllowed = !hasAnyAcceptedResponseInSwap(rule) || (
-            rule.status === 'pending' &&
-            Number(actingUid) === Number(rule.requestedBy || (rule.category === 'normal' ? rule.el1 : 0) || 0) &&
-            !(Array.isArray(rule.acceptedBy) && rule.acceptedBy.length > 0) &&
-            !(Array.isArray(rule.certasAcceptances) && rule.certasAcceptances.length > 0)
-          );
+          const directDelAllowed = typeof canDeleteSwapDirectlyWithoutConsent === 'function'
+            ? canDeleteSwapDirectlyWithoutConsent(rule, actingUid)
+            : !hasAnyAcceptedResponseInSwap(rule);
 
           if (!directDelAllowed && !isAdmin()) {
             const reqEl = getElementById(actingUid);

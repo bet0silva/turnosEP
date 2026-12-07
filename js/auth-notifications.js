@@ -1,7 +1,7 @@
 /* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.12.23'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.12.25'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -179,14 +179,18 @@
 
     function getCancellationPendingTargets(rule, requesterId) {
       const reqId = Number(requesterId);
-      const parts = getSwapParticipants(rule).filter((pid) => pid > 0 && pid !== reqId);
-      if (rule.category === 'normal' && Number(rule.el1) > 0 && Number(rule.el1) !== reqId && !parts.includes(Number(rule.el1))) {
-        parts.unshift(Number(rule.el1));
+      if (!rule || !reqId) return [];
+
+      if (rule.category === 'normal') {
+        const e1 = Number(rule.el1 || 0);
+        const e2 = Number(rule.el2 || 0);
+        const otherId = reqId === e1 ? e2 : e1;
+        return otherId > 0 && otherId !== reqId ? [otherId] : [];
       }
-      if (rule.category === 'normal' && Number(rule.el2) > 0 && Number(rule.el2) !== reqId && !parts.includes(Number(rule.el2))) {
-        parts.push(Number(rule.el2));
-      }
-      return Array.from(new Set(parts));
+
+      const certasIds = [Number(rule.elA), Number(rule.elB), Number(rule.elC)]
+        .filter((pid) => !Number.isNaN(pid) && pid > 0 && pid !== reqId);
+      return Array.from(new Set(certasIds));
     }
 
     function initiateOrAgreeSwapCancellation(rule, actingUid) {
@@ -198,6 +202,7 @@
         if (targets.length === 0) {
           return { action: 'delete_now' };
         }
+        delete rule.lastCancellationDeclined;
         rule.cancellationRequest = {
           requestedById: uid,
           agreedByIds: [uid],
@@ -220,6 +225,24 @@
         return { action: 'delete_now' };
       }
       return { action: 'still_waiting', pendingForIds: cr.pendingForIds };
+    }
+
+    function declineSwapCancellation(rule, actingUid) {
+      const uid = Number(actingUid);
+      if (!rule) return null;
+      const cr = rule.cancellationRequest && typeof rule.cancellationRequest === 'object'
+        ? rule.cancellationRequest
+        : null;
+      const requestedById = cr ? Number(cr.requestedById || 0) : 0;
+      delete rule.cancellationRequest;
+      if (requestedById > 0 && requestedById !== uid) {
+        rule.lastCancellationDeclined = {
+          declinedById: uid,
+          requestedById,
+          declinedAt: new Date().toISOString()
+        };
+      }
+      return { requestedById, declinedById: uid };
     }
 
     function getPendingCancellationNotificationsForMe() {
@@ -1998,7 +2021,7 @@
           const id = Number(btn.dataset.id);
           const rule = appState.swapRules.find((r) => Number(r.id) === id);
           if (!rule) return;
-          delete rule.cancellationRequest;
+          declineSwapCancellation(rule, uid);
           saveState();
           if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
           updateNotificationsBadge(false);
