@@ -3055,7 +3055,8 @@
           }
 
           const confirmMsg =
-            `Tem a certeza que pretende eliminar esta Troca (${tipoLabel})?\n\n` +
+            `Tem a certeza que pretende anular/eliminar esta Troca (${tipoLabel})?\n` +
+            `Esta ação irá REVERTER a escala dos elementos envolvidos.\n\n` +
             `${datasTexto}\n` +
             `• Elementos: ${elementosTexto}`;
 

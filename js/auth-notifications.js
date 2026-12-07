@@ -1641,7 +1641,7 @@
       } else {
         if (cancelReqsForMe.length > 0) {
           html += `<div class="space-y-2">
-            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">Pedidos de Anulação de Troca (${cancelReqsForMe.length})</h4>`;
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">Pedidos de Anulação de Troca — Reverte Escala (${cancelReqsForMe.length})</h4>`;
           cancelReqsForMe.forEach((r) => {
             const info = describeRule(r);
             const cr = r.cancellationRequest || {};
@@ -1650,16 +1650,16 @@
             html += `
               <div class="bg-rose-950/45 border-2 border-rose-500/70 rounded-2xl p-3 space-y-2 shadow-lg">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="font-extrabold text-rose-300 text-xs">⚠️ Pedido de Anulação • ${info.tipo}</span>
+                  <span class="font-extrabold text-rose-300 text-xs">⚠️ Anular Troca (Reverte Escala) • ${info.tipo}</span>
                   <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/40">A aguardar resposta</span>
                 </div>
                 <p class="text-xs text-slate-100 leading-relaxed">
-                  O elemento <strong>${reqName}</strong> pretende anular a <strong>${info.tipo}</strong> (${info.datas}) e pergunta se <strong>aceita/concorda</strong> com a anulação.
+                  O elemento <strong>${reqName}</strong> pretende anular a <strong>${info.tipo}</strong> (${info.datas}) e <strong>reverter a escala</strong>. Aceita a anulação?
                 </p>
                 <div class="text-[11px] text-slate-300">${info.resumo}</div>
                 <div class="flex gap-2 pt-1">
                   <button type="button" data-id="${r.id}" class="btn-agree-cancel-swap flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition">
-                    ✓ Aceitar Anulação
+                    ✓ Aceitar Anulação (Reverte Escala)
                   </button>
                   <button type="button" data-id="${r.id}" class="btn-decline-cancel-swap flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs transition">
                     ✕ Manter Troca
@@ -3305,14 +3305,18 @@
                     </button>
                   ` : ''}
                   ${canAdminDeleteSwap ? `
-                    <button type="button" data-rule-id="${item.ruleId}" title="Eliminar notificação / troca do sistema (Admin)"
+                    <button type="button" data-notif-key="${item.key}" title="Ocultar apenas este aviso da sua lista (não altera a troca nem a escala)"
+                      class="btn-delete-user-notif px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-500 text-slate-100 font-bold text-[11px] transition">
+                      👁️ Ocultar Aviso
+                    </button>
+                    <button type="button" data-rule-id="${item.ruleId}" title="Apagar troca do calendário de todos os envolvidos e reverter escala (Admin)"
                       class="btn-admin-delete-swap px-2 py-1 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-[11px] transition">
-                      🗑️ Eliminar
+                      🗑️ Apagar Troca
                     </button>
                   ` : `
-                    <button type="button" data-notif-key="${item.key}" title="Eliminar esta notificação apenas da sua lista"
-                      class="btn-delete-user-notif px-2 py-1 rounded-lg bg-rose-950/90 hover:bg-rose-900 border border-rose-700/60 text-rose-200 font-bold text-[11px] transition">
-                      🗑️ Eliminar
+                    <button type="button" data-notif-key="${item.key}" title="Ocultar apenas esta notificação da sua lista (não altera a troca nem a escala)"
+                      class="btn-delete-user-notif px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-500 text-slate-100 font-bold text-[11px] transition">
+                      👁️ Ocultar Aviso
                     </button>
                   `}
                 </div>
@@ -3371,8 +3375,8 @@
             const targetRule = (appState.swapRules || []).find((r) => Number(r.id) === rId);
             if (!targetRule) return;
             openConfirmDialog(
-              'Eliminar Notificação / Troca (Admin)',
-              'Deseja eliminar esta notificação e respetiva troca dos elementos envolvidos?',
+              'Apagar Troca e Reverter Escala (Admin)',
+              'ATENÇÃO: Esta ação vai apagar a TROCA em si e REVERTER a escala de todos os elementos envolvidos (não apenas ocultar o aviso). Deseja continuar?',
               () => {
                 if (typeof window.recordDeletedEntity === 'function') {
                   window.recordDeletedEntity('swap', rId);
@@ -3383,7 +3387,7 @@
                 updateNotificationsBadge(false);
                 if (typeof renderActiveView === 'function') renderActiveView();
                 openNotificationsHistoryModal(false);
-                showToast('Notificação e troca eliminadas.');
+                showToast('Troca apagada e escala revertida.');
               }
             );
           });
@@ -3394,7 +3398,7 @@
             const k = btn.dataset.notifKey;
             hideNotifKeyForCurrentUser(k);
             openNotificationsHistoryModal(false);
-            showToast('Notificação eliminada apenas da sua lista.');
+            showToast('Aviso ocultado da sua lista. A troca e a escala mantêm-se inalteradas.');
           });
         });
 
