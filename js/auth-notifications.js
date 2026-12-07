@@ -442,8 +442,7 @@
         '',
         `Abra a app "Turnos EP" ou aceda a: ${appUrl}`
       );
-      const body = encodeURIComponent(lines.join('
-'));
+      const body = encodeURIComponent(lines.join('\n'));
       const bcc = info.recipientsEmails.join(',');
       if (reasonLabel) {
         showToast(reasonLabel);
