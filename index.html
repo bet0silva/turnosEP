@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.23)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.24)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1182,14 +1182,14 @@
       };
     })();
   </script>
-  <script src="./js/state.js?v=6.12.23"></script>
-  <script src="./js/shifts-engine.js?v=6.12.23"></script>
-  <script src="./js/auth-notifications.js?v=6.12.23"></script>
-  <script src="./js/drive-sync.js?v=6.12.23"></script>
-  <script src="./js/pdf-exports.js?v=6.12.23"></script>
-  <script src="./js/calendar-views.js?v=6.12.23"></script>
-  <script src="./js/modals-forms.js?v=6.12.23"></script>
-  <script src="./js/mini-calendars.js?v=6.12.23"></script>
+  <script src="./js/state.js?v=6.12.24"></script>
+  <script src="./js/shifts-engine.js?v=6.12.24"></script>
+  <script src="./js/auth-notifications.js?v=6.12.24"></script>
+  <script src="./js/drive-sync.js?v=6.12.24"></script>
+  <script src="./js/pdf-exports.js?v=6.12.24"></script>
+  <script src="./js/calendar-views.js?v=6.12.24"></script>
+  <script src="./js/modals-forms.js?v=6.12.24"></script>
+  <script src="./js/mini-calendars.js?v=6.12.24"></script>
   <script>
     (function () {
       var NEW_URL = 'https://script.google.com/macros/s/AKfycbwCYUp2el1f_M3Q06PoHsYaIPvGGXBTcCgC3Xezqm8Soj2ZZHQBASrrEDMvB9m1FkgGdA/exec';
@@ -1230,80 +1230,99 @@
         }
       }
 
+      function countElementsInData(obj) {
+        if (!obj || typeof obj !== 'object') return 0;
+        if (Array.isArray(obj.elements)) return obj.elements.length;
+        if (Array.isArray(obj.elementos)) return obj.elementos.length;
+        if (obj.payload && typeof obj.payload === 'object') return countElementsInData(obj.payload);
+        if (obj.data && typeof obj.data === 'object') return countElementsInData(obj.data);
+        return 0;
+      }
+
       async function syncDriveBeforeLogin() {
         window.__turnosEpLockLogin = true;
         window.__turnosEpDriveReady = false;
         setLoginSyncUI('loading', '⏳ A ler dados atualizados do Drive...');
 
         try {
-          // 1. Se o módulo drive-sync.js expuser função de download, invoca-a; caso contrário faz fetch POST direto
-          var remoteData = null;
-          if (typeof window.pullFromAppsScript === 'function') {
-            await window.pullFromAppsScript(true);
-          } else {
-            var resp = await fetch(NEW_URL, {
-              method: 'POST',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({
-                action: 'load_data',
-                secret: NEW_SECRET,
-                appSecret: NEW_SECRET
-              })
-            });
-            if (!resp.ok) throw new Error('HTTP ' + resp.status);
-            var json = await resp.json();
-            if (!json || json.ok === false) {
-              throw new Error((json && json.error) || 'Erro ao ler dados do Drive.');
+          var resp = await fetch(NEW_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'load_data',
+              secret: NEW_SECRET,
+              appSecret: NEW_SECRET
+            })
+          });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          var json = await resp.json();
+          if (!json || json.ok === false) {
+            throw new Error((json && json.error) || 'Erro ao ler dados do Drive.');
+          }
+
+          var remoteData = json.data;
+          var elCount = countElementsInData(remoteData);
+
+          if (remoteData && typeof localStorage !== 'undefined') {
+            var payloadToSave = (remoteData.storageKey && remoteData.payload)
+              ? remoteData.payload
+              : ((remoteData.data && typeof remoteData.data === 'object' && (remoteData.data.elements || remoteData.data.elementos))
+                  ? remoteData.data
+                  : remoteData);
+
+            var serialized = JSON.stringify(payloadToSave);
+
+            if (remoteData.storageKey) {
+              localStorage.setItem(remoteData.storageKey, serialized);
             }
-            remoteData = json.data;
-            if (remoteData && typeof window.applyImportedState === 'function') {
-              window.applyImportedState(remoteData);
-            } else if (remoteData && typeof localStorage !== 'undefined') {
-              // Descobre a chave real usada pelo state.js no localStorage ou grava nas chaves conhecidas
-              var payloadToSave = (remoteData.storageKey && remoteData.payload) ? remoteData.payload : remoteData;
-              var serialized = JSON.stringify(payloadToSave);
-              var savedAny = false;
 
-              if (remoteData.storageKey) {
-                localStorage.setItem(remoteData.storageKey, serialized);
-                savedAny = true;
+            for (var k = 0; k < localStorage.length; k++) {
+              var existingKey = localStorage.key(k);
+              if (existingKey && existingKey.indexOf('turnos') !== -1 && existingKey !== 'turnos_ep_apps_script_cfg_v1') {
+                localStorage.setItem(existingKey, serialized);
               }
+            }
 
-              for (var k = 0; k < localStorage.length; k++) {
-                var existingKey = localStorage.key(k);
-                if (existingKey && existingKey.indexOf('turnos') !== -1 && existingKey !== 'turnos_ep_apps_script_cfg_v1') {
-                  localStorage.setItem(existingKey, serialized);
-                  savedAny = true;
-                }
-              }
+            var knownKeys = [
+              'turnos_ep_state_v6',
+              'turnos_ep_state_v5',
+              'turnos_ep_state_v1',
+              'turnos_ep_data_v1',
+              'turnosEP_state',
+              'escalas_drive_data'
+            ];
+            for (var i = 0; i < knownKeys.length; i++) {
+              localStorage.setItem(knownKeys[i], serialized);
+            }
 
-              var knownKeys = [
-                'turnos_ep_state_v6',
-                'turnos_ep_state_v5',
-                'turnos_ep_state_v1',
-                'turnos_ep_data_v1',
-                'turnosEP_state',
-                'escalas_drive_data'
-              ];
-              for (var i = 0; i < knownKeys.length; i++) {
-                if (!savedAny || localStorage.getItem(knownKeys[i]) !== null) {
-                  localStorage.setItem(knownKeys[i], serialized);
-                }
-              }
-
-              if (typeof window.loadState === 'function') window.loadState();
-              if (typeof window.state === 'object' && window.state && payloadToSave && typeof payloadToSave === 'object') {
-                Object.assign(window.state, payloadToSave);
-              }
-              if (typeof window.renderAll === 'function') window.renderAll();
+            if (typeof window.applyImportedState === 'function') {
+              try { window.applyImportedState(payloadToSave); } catch (eImp) {}
+            }
+            if (typeof window.loadState === 'function') {
+              try { window.loadState(); } catch (eLoad) {}
+            }
+            if (typeof window.state === 'object' && window.state && payloadToSave && typeof payloadToSave === 'object') {
+              Object.assign(window.state, payloadToSave);
             }
           }
 
+          // Trim automatico de espacos no email ao submeter login
+          var emailInput = document.getElementById('loginEmailInput');
+          if (emailInput) {
+            emailInput.addEventListener('blur', function () {
+              emailInput.value = emailInput.value.trim();
+            });
+          }
+
           window.__turnosEpDriveReady = true;
-          setLoginSyncUI('ready', '✅ Dados atualizados do Drive. Pode iniciar sessão.');
+          if (elCount > 0) {
+            setLoginSyncUI('ready', '✅ Dados atualizados (' + elCount + ' elementos). Pode entrar.');
+          } else {
+            setLoginSyncUI('ready', '✅ Ligação ao Drive OK (0 elementos no JSON). Verifique o ficheiro no Drive.');
+          }
         } catch (err) {
           window.__turnosEpDriveReady = true;
-          setLoginSyncUI('error', '⚠️ Não foi possível sincronizar agora (' + (err && err.message ? err.message : 'sem ligação') + ').');
+          setLoginSyncUI('error', '⚠️ Falha ao ler Drive (' + (err && err.message ? err.message : 'sem ligação') + ').');
         }
       }
 
