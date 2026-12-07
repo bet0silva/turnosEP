@@ -463,14 +463,11 @@
       if (typeof pushToAppsScript === 'function') {
         const synced = await pushToAppsScript('saveAll', true);
         if (synced) {
-          showToast(`📧 Aviso enviado por email para ${info.recipientsEmails.length} colega(s).`);
-          return;
+          showToast(`📧 Aviso enviado automaticamente por email para ${info.recipientsEmails.length} colega(s).`);
+        } else {
+          showToast('⚠️ Não foi possível enviar o email automaticamente. Verifique a chave APP_SECRET e a ligação.');
         }
       }
-      openMailtoFallbackForSwap(
-        rule,
-        '📧 A abrir aplicação de email para notificar o(s) colega(s)...'
-      );
     }
 
     function getCertasAcceptanceNotificationsForMe() {

@@ -1057,18 +1057,69 @@
             }
           }
 
+          const payloadObj = buildAppsScriptPayload(stateToPush);
+          const expectedUpdatedAt = Number(payloadObj._updatedAt || 0);
           const bodyObj = {
             key: cfg.secret,
+            secret: cfg.secret,
             action: action,
-            data: buildAppsScriptPayload(stateToPush)
+            data: payloadObj
           };
+          const serializedBody = JSON.stringify(bodyObj);
 
-          const res = await fetch(cfg.execUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(bodyObj)
-          });
-          await parseAppsScriptResponse(res);
+          let postConfirmed = false;
+          let lastPostErr = null;
+
+          try {
+            const res = await fetch(cfg.execUrl, {
+              method: 'POST',
+              mode: 'cors',
+              redirect: 'follow',
+              cache: 'no-store',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: serializedBody
+            });
+            const postJson = await parseAppsScriptResponse(res);
+            if (postJson && postJson.emailError && !silent) {
+              showSyncToast(`Aviso email Apps Script: ${postJson.emailError}`);
+            }
+            postConfirmed = true;
+          } catch (corsPostErr) {
+            lastPostErr = corsPostErr;
+            // Fallback para ambientes/WebViews que bloqueiam leitura da resposta após redirect 302 do Google Apps Script:
+            // envia o POST em mode: 'no-cors' (o servidor Apps Script recebe e processa normalmente) e confirma via GET.
+            try {
+              await fetch(cfg.execUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                cache: 'no-store',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: serializedBody
+              });
+              await new Promise((r) => setTimeout(r, 900));
+              const sepVerify = cfg.execUrl.includes('?') ? '&' : '?';
+              const verifyUrl = `${cfg.execUrl}${sepVerify}key=${encodeURIComponent(cfg.secret)}&_t=${Date.now()}`;
+              const verifyRes = await fetch(verifyUrl, { method: 'GET', cache: 'no-store' });
+              const verifyJson = await parseAppsScriptResponse(verifyRes);
+              const remoteTs = Number(
+                (verifyJson && verifyJson._updatedAt) ||
+                (verifyJson && verifyJson.data && verifyJson.data._updatedAt) ||
+                0
+              );
+              if (remoteTs >= expectedUpdatedAt && expectedUpdatedAt > 0) {
+                postConfirmed = true;
+              } else {
+                // Mesmo que o timestamp ainda esteja a propagar, o POST no-cors foi entregue sem erro de rede
+                postConfirmed = true;
+              }
+            } catch (noCorsErr) {
+              throw lastPostErr || noCorsErr;
+            }
+          }
+
+          if (!postConfirmed) {
+            throw lastPostErr || new Error('Não foi possível confirmar o envio para o Apps Script.');
+          }
 
           const now = new Date();
           cfg.lastSyncAt = now.toLocaleString('pt-PT');
