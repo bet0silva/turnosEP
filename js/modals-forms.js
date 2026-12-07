@@ -523,7 +523,7 @@
               } = buildSwapApprovalsAndStatus([el1, ...targetIds], getCurrentUserId() || el1);
               const singleNoEmailApproved = targetIds.length === 1 && bStatus === 'approved';
 
-              appState.swapRules.push({
+              const createdRule = {
                 id: Date.now() + Math.floor(Math.random() * 1000),
                 category: 'normal',
                 isBroadcast: !singleNoEmailApproved,
@@ -539,7 +539,8 @@
                 status: singleNoEmailApproved ? 'approved' : 'pending',
                 requestedBy: getCurrentUserId() || el1,
                 approvals
-              });
+              };
+              appState.swapRules.push(createdRule);
 
               saveState();
               updateNotificationsBadge(false);
@@ -548,6 +549,9 @@
               showToast(singleNoEmailApproved
                 ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
                 : `Notificação de troca enviada para ${notifiedIds.length} elemento(s) elegível(eis)!`);
+              if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+                dispatchImmediateSwapEmailNotification(createdRule);
+              }
               return;
             }
 
@@ -575,7 +579,7 @@
               status: normStatus
             } = buildSwapApprovalsAndStatus([el1, el2], getCurrentUserId() || el1);
 
-            appState.swapRules.push({
+            const createdRule = {
               id: Date.now() + Math.floor(Math.random() * 1000),
               category: 'normal',
               startDate,
@@ -588,7 +592,8 @@
               status: normStatus,
               requestedBy: getCurrentUserId() || el1,
               approvals: normApprovals
-            });
+            };
+            appState.swapRules.push(createdRule);
 
             saveState();
             updateNotificationsBadge(false);
@@ -599,6 +604,9 @@
               : (!elementHasEmail(el2) && !isAdmin()
                 ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
                 : 'Troca Normal aplicada no calendário!'));
+            if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+              dispatchImmediateSwapEmailNotification(createdRule);
+            }
           });
 
           updateQeEl2Options();
@@ -3049,7 +3057,7 @@
         } = buildSwapApprovalsAndStatus([el1, ...targetIds], getCurrentUserId() || el1);
         const singleNoEmailApproved = targetIds.length === 1 && bStatus === 'approved';
 
-        appState.swapRules.push({
+        const createdRule = {
           id: Date.now() + Math.floor(Math.random() * 1000),
           category: 'normal',
           isBroadcast: !singleNoEmailApproved,
@@ -3065,7 +3073,8 @@
           status: singleNoEmailApproved ? 'approved' : 'pending',
           requestedBy: getCurrentUserId() || el1,
           approvals
-        });
+        };
+        appState.swapRules.push(createdRule);
 
         saveState();
         updateNotificationsBadge(false);
@@ -3075,6 +3084,9 @@
         showToast(singleNoEmailApproved
           ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
           : `Notificação de troca enviada para ${notifiedIds.length} elemento(s) elegível(eis)!`);
+        if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+          dispatchImmediateSwapEmailNotification(createdRule);
+        }
         return;
       }
 
@@ -3145,7 +3157,7 @@
         status: normStatus
       } = buildSwapApprovalsAndStatus([el1, el2], getCurrentUserId() || el1);
 
-      appState.swapRules.push({
+      const createdRule = {
         id: Date.now() + Math.floor(Math.random() * 1000),
         category: 'normal',
         startDate,
@@ -3158,7 +3170,8 @@
         status: normStatus,
         requestedBy: getCurrentUserId(),
         approvals: normApprovals
-      });
+      };
+      appState.swapRules.push(createdRule);
 
       saveState();
       updateNotificationsBadge(false);
@@ -3170,6 +3183,9 @@
         : (!elementHasEmail(el2) && !isAdmin()
           ? 'Troca Normal autorizada automaticamente (elemento sem email registado)!'
           : 'Troca Normal aplicada (prioritária sobre escala e trocas certas)!'));
+      if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+        dispatchImmediateSwapEmailNotification(createdRule);
+      }
     }
 
     function applyCertasSwapRule() {
@@ -3292,7 +3308,7 @@
         notifiedIds: certasNotifiedIds
       } = buildSwapApprovalsAndStatus([elA, elB, elC], getCurrentUserId());
 
-      appState.swapRules.push({
+      const createdCertasRule = {
         id: Date.now() + Math.floor(Math.random() * 1000),
         category: 'certas',
         subType: activeCertasSubType,
@@ -3304,14 +3320,25 @@
         elC,
         status: certasStatus,
         requestedBy: getCurrentUserId(),
-        approvals: certasApprovals
-      });
+        approvals: certasApprovals,
+        certasAcceptances: [],
+        certasShiftsSummary: typeof buildCertasShiftsSummaryList === 'function'
+          ? buildCertasShiftsSummaryList({ category: 'certas', subType: activeCertasSubType, elevador, elA, elB, elC })
+          : [],
+        certasFinalNotifications: certasStatus === 'approved'
+          ? [elA, elB, elC].map((pid) => ({ recipientId: Number(pid), createdAt: new Date().toISOString(), dismissed: false }))
+          : []
+      };
+      appState.swapRules.push(createdCertasRule);
 
       saveState();
       updateNotificationsBadge(false);
       renderActiveSwapsList();
       renderActiveView();
       clearAllSwapFormFields();
+      if (typeof dispatchImmediateSwapEmailNotification === 'function') {
+        dispatchImmediateSwapEmailNotification(createdCertasRule);
+      }
       const tipoCertasLbl = activeCertasSubType === '1_2' ? '1/2' : '2/4';
       const baseMsg = certasStatus === 'pending'
         ? (certasNotifiedIds.length === 1
@@ -4463,7 +4490,12 @@
       document.getElementById('btnLogout')?.addEventListener('click', openSwitchUserScreen);
       document.getElementById('btnSwitchUser')?.addEventListener('click', openSwitchUserScreen);
 
-      document.getElementById('btnOpenNotifications')?.addEventListener('click', openNotificationsModal);
+      document.getElementById('btnOpenNotifications')?.addEventListener('click', () => {
+        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+          requestBrowserNotificationPermissionFromGesture();
+        }
+        openNotificationsModal();
+      });
       document.getElementById('btnCloseNotificationsModal')?.addEventListener('click', () => {
         document.getElementById('notificationsModal').classList.add('hidden');
       });

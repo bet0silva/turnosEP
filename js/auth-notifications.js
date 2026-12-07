@@ -266,20 +266,330 @@
       return label && label !== sigla ? `${sigla} — ${label}${hours}` : `${sigla}${hours}`;
     }
 
+    const BROWSER_NOTIF_SEEN_KEY = 'turnos_ep_browser_notif_seen_v1';
+
+    function getSeenBrowserNotifKeysSet() {
+      try {
+        const raw = localStorage.getItem(BROWSER_NOTIF_SEEN_KEY);
+        if (!raw) return new Set();
+        const arr = JSON.parse(raw);
+        return new Set(Array.isArray(arr) ? arr.map(String) : []);
+      } catch (e) {
+        return new Set();
+      }
+    }
+
+    function markBrowserNotifKeysSeen(keys) {
+      if (!Array.isArray(keys) || keys.length === 0) return;
+      try {
+        const set = getSeenBrowserNotifKeysSet();
+        keys.forEach((k) => { if (k) set.add(String(k)); });
+        const trimmed = Array.from(set).slice(-250);
+        localStorage.setItem(BROWSER_NOTIF_SEEN_KEY, JSON.stringify(trimmed));
+      } catch (e) {}
+    }
+
+    function requestBrowserNotificationPermissionFromGesture() {
+      if (typeof window === 'undefined' || !('Notification' in window)) {
+        showToast('Este navegador não suporta notificações pop-up.');
+        return Promise.resolve('unsupported');
+      }
+      if (Notification.permission === 'granted') {
+        showToast('Alertas pop-up já estão ativos no navegador.');
+        return Promise.resolve('granted');
+      }
+      if (Notification.permission === 'denied') {
+        showToast('As notificações estão bloqueadas nas definições do navegador.');
+        return Promise.resolve('denied');
+      }
+      return Notification.requestPermission().then((perm) => {
+        if (perm === 'granted') {
+          showToast('🔔 Alertas pop-up ativados com sucesso!');
+        } else {
+          showToast('Permissão de notificações pop-up não concedida.');
+        }
+        if (typeof updateBrowserNotifPermissionBanner === 'function') {
+          updateBrowserNotifPermissionBanner();
+        }
+        return perm;
+      }).catch(() => 'denied');
+    }
+
+    function triggerBrowserSwapPopup(title, bodyText, tagKey) {
+      if (typeof window === 'undefined' || !('Notification' in window)) return false;
+      if (Notification.permission !== 'granted') return false;
+      try {
+        const notif = new Notification(title, {
+          body: bodyText,
+          tag: tagKey || `turnos-ep-${Date.now()}`,
+          icon: './1000101809.png',
+          badge: './1000101809.png'
+        });
+        notif.onclick = function () {
+          try { window.focus(); } catch (e) {}
+          try { notif.close(); } catch (e) {}
+          if (typeof openNotificationsModal === 'function') {
+            openNotificationsModal();
+          }
+        };
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function buildCertasShiftsSummaryList(rule) {
+      if (!rule || rule.category !== 'certas') return [];
+      const eA = getElementById(rule.elA);
+      const eB = getElementById(rule.elB);
+      const eC = getElementById(rule.elC);
+      const nA = eA ? formatElementShortLabel(eA) : 'A';
+      const nB = eB ? formatElementShortLabel(eB) : 'B';
+      const nC = eC ? formatElementShortLabel(eC) : 'C';
+      if (rule.subType === '1_2') {
+        return [
+          `A (${nA}): ${getCustomShiftSigla('T3')} (16-00)`,
+          `B (${nB}): ${getCustomShiftSigla('T1')} (08-16)`,
+          `C (${nC}): ${getCustomShiftSigla('T0')} (00-08)`
+        ];
+      }
+      const elev = rule.elevador || '16-00';
+      if (elev === '08-16') {
+        return [
+          `A (${nA}): ${getCustomShiftSigla('T1')} (08-16)`,
+          `B (${nB}): ${getCustomShiftSigla('T3')} (16-00)`,
+          `C (${nC}): ${getCustomShiftSigla('T0')} (00-08)`
+        ];
+      }
+      return [
+        `A (${nA}): ${getCustomShiftSigla('T3')} (16-00) [${elev}]`,
+        `B (${nB}): ${getCustomShiftSigla('T1')} (08-16)`,
+        `C (${nC}): ${getCustomShiftSigla('T0')} (00-08)`
+      ];
+    }
+
+    function buildSwapEmailInfoPayload(rule) {
+      if (!rule) return { tipoLabel: '', datesLabel: '', shiftsLabel: '', participantsLabel: '', recipientsEmails: [] };
+      const isCertas = rule.category === 'certas';
+      const tipoLabel = isCertas
+        ? (rule.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${rule.elevador || '16-00'})`)
+        : 'Troca Normal';
+
+      const datesLabel = rule.endDate
+        ? (rule.startDate === rule.endDate
+          ? formatDatePT(rule.startDate)
+          : `${formatDatePT(rule.startDate)} a ${formatDatePT(rule.endDate)}`)
+        : formatDatePT(rule.startDate || '');
+
+      const shiftsParts = [];
+      if (isCertas) {
+        const list = Array.isArray(rule.certasShiftsSummary) && rule.certasShiftsSummary.length > 0
+          ? rule.certasShiftsSummary
+          : buildCertasShiftsSummaryList(rule);
+        if (list.length > 0) shiftsParts.push(list.join(' • '));
+      } else {
+        if (rule.shiftCode1 || rule.shiftCode) {
+          shiftsParts.push(`Troca: ${formatShiftCodeAndHoursForUser(rule.shiftCode1 || rule.shiftCode)}`);
+        }
+        if (rule.shiftCode2) {
+          const cleanC2 = String(rule.shiftCode2).split('|')[0];
+          shiftsParts.push(`Destroca: ${formatShiftCodeAndHoursForUser(cleanC2)}`);
+        }
+      }
+      const shiftsLabel = shiftsParts.join(' | ');
+
+      const participantIds = getSwapParticipants(rule);
+      const participantsLabel = participantIds
+        .map((pid) => {
+          const el = getElementById(pid);
+          return el ? formatElementShortLabel(el) : `Elemento ${pid}`;
+        })
+        .join(', ');
+
+      const requesterId = Number(rule.requestedBy || rule.el1 || 0);
+      const recipientsEmails = participantIds
+        .filter((pid) => !(rule.status === 'pending' && Number(pid) === requesterId))
+        .map((pid) => {
+          const el = getElementById(pid);
+          return el && el.email ? String(el.email).trim() : '';
+        })
+        .filter(Boolean);
+
+      return { tipoLabel, datesLabel, shiftsLabel, participantsLabel, recipientsEmails };
+    }
+
+    function openMailtoFallbackForSwap(rule, reasonLabel = '') {
+      const info = buildSwapEmailInfoPayload(rule);
+      if (!info.recipientsEmails || info.recipientsEmails.length === 0) return false;
+      const appUrl = 'https://bet0silva.github.io/turnosEP/';
+      const subject = encodeURIComponent(
+        rule.status === 'approved'
+          ? `Turnos EP — ${info.tipoLabel} oficializada (${info.datesLabel})`
+          : `Turnos EP — Pedido de ${info.tipoLabel} (${info.datesLabel})`
+      );
+      const lines = [
+        'Olá,',
+        '',
+        rule.status === 'approved'
+          ? 'A troca ficou oficializada/autorizada no Turnos EP:'
+          : 'Foi registado um pedido de troca que envolve a sua escala no Turnos EP:',
+        `• Tipo: ${info.tipoLabel}`,
+        `• Data(s): ${info.datesLabel}`
+      ];
+      if (info.shiftsLabel) lines.push(`• Turno(s): ${info.shiftsLabel}`);
+      lines.push(
+        `• Elementos: ${info.participantsLabel}`,
+        '',
+        `Abra a app "Turnos EP" ou aceda a: ${appUrl}`
+      );
+      const body = encodeURIComponent(lines.join('
+'));
+      const bcc = info.recipientsEmails.join(',');
+      if (reasonLabel) {
+        showToast(reasonLabel);
+      }
+      try {
+        window.location.href = `mailto:?bcc=${encodeURIComponent(bcc)}&subject=${subject}&body=${body}`;
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function dispatchImmediateSwapEmailNotification(rule) {
+      if (!rule) return;
+      const info = buildSwapEmailInfoPayload(rule);
+      if (!info.recipientsEmails || info.recipientsEmails.length === 0) return;
+
+      if (typeof pushToAppsScript === 'function') {
+        const synced = await pushToAppsScript('saveAll', true);
+        if (synced) {
+          showToast(`📧 Aviso enviado por email para ${info.recipientsEmails.length} colega(s).`);
+          return;
+        }
+      }
+      openMailtoFallbackForSwap(
+        rule,
+        '📧 A abrir aplicação de email para notificar o(s) colega(s)...'
+      );
+    }
+
+    function getCertasAcceptanceNotificationsForMe() {
+      const uid = getCurrentUserId();
+      if (!uid) return [];
+      return (appState.swapRules || []).filter((r) => {
+        if (!r || r.category !== 'certas' || r.status !== 'pending') return false;
+        if (!Array.isArray(r.certasAcceptances) || r.certasAcceptances.length === 0) return false;
+        return r.certasAcceptances.some((acc) => {
+          if (!acc || Number(acc.acceptedById) === Number(uid)) return false;
+          const dismissedBy = Array.isArray(acc.dismissedBy) ? acc.dismissedBy.map(Number) : [];
+          if (dismissedBy.includes(Number(uid))) return false;
+          const recipients = Array.isArray(acc.notifyIds) && acc.notifyIds.length > 0
+            ? acc.notifyIds.map(Number)
+            : getSwapParticipants(r).filter((pid) => Number(pid) !== Number(acc.acceptedById));
+          return recipients.includes(Number(uid));
+        });
+      });
+    }
+
     function getFinalizedSwapNotificationsForMe() {
       const uid = getCurrentUserId();
       if (!uid) return [];
       return appState.swapRules.filter((r) => {
-        if (!r || r.status !== 'approved' || !r.finalConfirmationNotification) return false;
+        if (!r || r.status !== 'approved') return false;
+        if (r.category === 'certas' && Array.isArray(r.certasFinalNotifications)) {
+          return r.certasFinalNotifications.some(
+            (n) => n && Number(n.recipientId) === Number(uid) && !n.dismissed
+          );
+        }
+        if (!r.finalConfirmationNotification) return false;
         const notif = r.finalConfirmationNotification;
         return Number(notif.recipientId) === Number(uid) && !notif.dismissed;
       });
     }
 
+    function evaluateAndTriggerBrowserPopups(uid, awaitingMe, certasAcceptances, finalizedForMe) {
+      if (!uid) return;
+      const seen = getSeenBrowserNotifKeysSet();
+      const newlySeen = [];
+
+      awaitingMe.forEach((r) => {
+        const key = `awaiting_${uid}_${r.id}`;
+        if (!seen.has(key)) {
+          newlySeen.push(key);
+          const isCertas = r.category === 'certas';
+          const tipo = isCertas
+            ? (r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`)
+            : 'Troca Normal';
+          const reqEl = getElementById(r.requestedBy || r.el1);
+          const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'Um colega';
+          const responses = !isCertas ? getAcceptedBroadcastResponsesForRequester(r, uid) : [];
+          if (responses.length > 0 && Number(r.el1) === Number(uid)) {
+            const lastResp = responses[responses.length - 1];
+            const accEl = getElementById(lastResp.elementId);
+            const accName = accEl ? getFirstAndLastName(accEl.name) : 'Um colega';
+            triggerBrowserSwapPopup(
+              'Turnos EP — Troca Aceite',
+              `${accName} aceitou o seu pedido de troca (${formatDatePT(r.startDate)}). Clique para escolher/autorizar.`,
+              key
+            );
+          } else {
+            triggerBrowserSwapPopup(
+              `Turnos EP — Novo Pedido (${tipo})`,
+              `${reqName} enviou um pedido de ${tipo} (${formatDatePT(r.startDate)}). Clique para responder.`,
+              key
+            );
+          }
+        }
+      });
+
+      certasAcceptances.forEach((r) => {
+        const pendingAccs = (r.certasAcceptances || []).filter((acc) => {
+          if (!acc || Number(acc.acceptedById) === Number(uid)) return false;
+          const dismissedBy = Array.isArray(acc.dismissedBy) ? acc.dismissedBy.map(Number) : [];
+          return !dismissedBy.includes(Number(uid));
+        });
+        pendingAccs.forEach((acc) => {
+          const key = `certa_acc_${uid}_${r.id}_${acc.acceptedById}`;
+          if (!seen.has(key)) {
+            newlySeen.push(key);
+            const accEl = getElementById(acc.acceptedById);
+            const accName = accEl ? getFirstAndLastName(accEl.name) : 'Um elemento';
+            const tipo = r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`;
+            triggerBrowserSwapPopup(
+              `Turnos EP — Aceitação em ${tipo}`,
+              `${accName} aceitou a ${tipo} (${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}).`,
+              key
+            );
+          }
+        });
+      });
+
+      finalizedForMe.forEach((r) => {
+        const key = `final_${uid}_${r.id}`;
+        if (!seen.has(key)) {
+          newlySeen.push(key);
+          const tipo = r.category === 'certas'
+            ? (r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`)
+            : 'Troca Normal';
+          triggerBrowserSwapPopup(
+            `Turnos EP — ${tipo} Oficializada`,
+            `A ${tipo} (${formatDatePT(r.startDate)}${r.endDate ? ' a ' + formatDatePT(r.endDate) : ''}) ficou oficializada no Calendário.`,
+            key
+          );
+        }
+      });
+
+      if (newlySeen.length > 0) {
+        markBrowserNotifKeysSeen(newlySeen);
+      }
+    }
+
     function updateNotificationsBadge(notifyIfIncreased = false) {
       const awaitingMe = getPendingSwapsAwaitingMe();
+      const certasAcceptances = getCertasAcceptanceNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
-      const count = awaitingMe.length + finalizedForMe.length;
+      const count = awaitingMe.length + certasAcceptances.length + finalizedForMe.length;
       const badge = document.getElementById('notifBadgeCount');
       const bellIcon = document.getElementById('notifBellIcon');
       const bellBtn = document.getElementById('btnOpenNotifications');
@@ -318,12 +628,17 @@
         count > 0 &&
         count === lastNotifCount
       );
+      if (notifyIfIncreased) {
+        evaluateAndTriggerBrowserPopups(uidNow, awaitingMe, certasAcceptances, finalizedForMe);
+      }
       if (notifyIfIncreased && (count > lastNotifCount || hasNewAcceptance)) {
         showToast(hasNewAcceptance
           ? '🔔 Um elemento aceitou o seu pedido de troca!'
-          : (finalizedForMe.length > 0 && awaitingMe.length === 0
-            ? '✅ Uma troca sua foi oficializada no Calendário!'
-            : `🔔 Tem ${count} notificação(ões) de troca!`));
+          : (certasAcceptances.length > 0 && awaitingMe.length === 0
+            ? '🔔 Um elemento aceitou uma Troca Certa!'
+            : (finalizedForMe.length > 0 && awaitingMe.length === 0
+              ? '✅ Uma troca sua foi oficializada no Calendário!'
+              : `🔔 Tem ${count} notificação(ões) de troca!`)));
       }
       lastNotifCount = count;
       lastAcceptedResponsesSignature = acceptedSig;
@@ -335,8 +650,9 @@
       if (!uid) return;
       if (autoOpenedNotifModalForUser === uid) return;
       const awaitingMe = getPendingSwapsAwaitingMe();
+      const certasAcceptances = getCertasAcceptanceNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
-      if (awaitingMe.length > 0 || finalizedForMe.length > 0) {
+      if (awaitingMe.length > 0 || certasAcceptances.length > 0 || finalizedForMe.length > 0) {
         autoOpenedNotifModalForUser = uid;
         openNotificationsModal();
       }
@@ -1049,16 +1365,106 @@
         }).join(' ');
       };
 
+      const certasAcceptancesForMe = getCertasAcceptanceNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
+      const canShowBrowserPermBtn = Boolean(
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission !== 'granted'
+      );
       let html = '';
 
-      if (finalizedForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0) {
-        html = `<p class="text-slate-400 text-center py-6">Não existem pedidos de troca pendentes.</p>`;
+      if (canShowBrowserPermBtn) {
+        html += `
+          <div class="bg-sky-950/60 border border-sky-500/40 rounded-2xl p-2.5 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-sky-200">Ative alertas pop-up no navegador para avisos imediatos com a app aberta.</span>
+            <button type="button" id="btnEnableBrowserNotificationsInModal" class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-[11px] shrink-0 transition">
+              🔔 Ativar Pop-ups
+            </button>
+          </div>
+        `;
+      }
+
+      if (finalizedForMe.length === 0 && certasAcceptancesForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0) {
+        html += `<p class="text-slate-400 text-center py-6">Não existem pedidos de troca pendentes.</p>`;
       } else {
+        if (certasAcceptancesForMe.length > 0) {
+          html += `<div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">Aceitações em Trocas Certas (${certasAcceptancesForMe.length})</h4>`;
+          certasAcceptancesForMe.forEach((r) => {
+            const info = describeRule(r);
+            const accItems = (r.certasAcceptances || []).filter((acc) => {
+              if (!acc || Number(acc.acceptedById) === Number(uid)) return false;
+              const dismissedBy = Array.isArray(acc.dismissedBy) ? acc.dismissedBy.map(Number) : [];
+              return !dismissedBy.includes(Number(uid));
+            });
+            const accNames = accItems.map((acc) => {
+              const aEl = getElementById(acc.acceptedById);
+              return aEl ? formatElementShortLabel(aEl) : `Elemento ${acc.acceptedById}`;
+            }).join(' e ');
+            const parts = getSwapParticipants(r);
+            const missingNames = parts
+              .filter((pid) => !(r.approvals && r.approvals[pid] === true))
+              .map((pid) => {
+                const mEl = getElementById(pid);
+                return mEl ? getFirstAndLastName(mEl.name) : `El.${pid}`;
+              });
+
+            html += `
+              <div class="bg-sky-950/50 border border-sky-500/60 rounded-2xl p-3 space-y-2 shadow">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-extrabold text-sky-300 text-xs">🔔 Aceitação Registada • ${info.tipo}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">⏳ Pendente</span>
+                </div>
+                <p class="text-xs text-slate-200 leading-relaxed">
+                  <strong>${accNames}</strong> aceitou a <strong>${info.tipo}</strong> (${info.datas}).
+                  ${missingNames.length > 0 ? `Falta ainda confirmar: <strong>${missingNames.join(', ')}</strong>.` : ''}
+                </p>
+                <div class="text-[11px] text-slate-300">${info.resumo}</div>
+                <div class="flex flex-wrap gap-1 pt-0.5">${renderApprovalsChips(r)}</div>
+                <button type="button" data-id="${r.id}" class="btn-dismiss-certa-acc-notif w-full py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs transition">
+                  ✓ Tomar Conhecimento
+                </button>
+              </div>
+            `;
+          });
+          html += `</div>`;
+        }
+
         if (finalizedForMe.length > 0) {
           html += `<div class="space-y-2">
             <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">Trocas Oficializadas (${finalizedForMe.length})</h4>`;
           finalizedForMe.forEach((r) => {
+            if (r.category === 'certas') {
+              const info = describeRule(r);
+              const shiftsList = Array.isArray(r.certasShiftsSummary) && r.certasShiftsSummary.length > 0
+                ? r.certasShiftsSummary
+                : buildCertasShiftsSummaryList(r);
+              const shiftsHtml = shiftsList.map((s) => `<li>${s}</li>`).join('');
+              html += `
+                <div class="bg-emerald-950/50 border-2 border-emerald-500/70 rounded-2xl p-3 space-y-2.5 shadow-lg">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="inline-flex items-center gap-1.5 font-extrabold text-emerald-300 text-xs">
+                      <span>✅</span><span>${info.tipo} Oficializada</span>
+                    </span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40">Autorizada</span>
+                  </div>
+                  <div class="bg-slate-950/85 border border-slate-700/80 rounded-xl p-2.5 space-y-1 text-xs text-slate-200">
+                    <div><span class="text-slate-400">Tipo de Troca:</span> <strong class="text-amber-300">${info.tipo}</strong></div>
+                    <div><span class="text-slate-400">Datas:</span> <strong class="text-white">${info.datas}</strong></div>
+                    <div><span class="text-slate-400">Elementos:</span> <strong class="text-white">${info.resumo}</strong></div>
+                    ${shiftsHtml ? `<div class="pt-1"><span class="text-slate-400">Turnos:</span><ul class="list-disc list-inside text-[11px] text-emerald-200 mt-0.5">${shiftsHtml}</ul></div>` : ''}
+                  </div>
+                  <p class="text-xs text-slate-200 leading-relaxed">
+                    Todos os 3 elementos aceitaram. A <strong>${info.tipo}</strong> ficou oficializada/autorizada no Calendário.
+                  </p>
+                  <button type="button" data-id="${r.id}" class="btn-dismiss-finalized-notif w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition shadow">
+                    ✓ Tomar Conhecimento e Fechar Aviso
+                  </button>
+                </div>
+              `;
+              return;
+            }
             const notif = r.finalConfirmationNotification;
             const reqEl = getElementById(notif.requesterId || r.el1);
             const reqFirstLast = reqEl ? getFirstAndLastName(reqEl.name) : 'O colega';
@@ -1823,12 +2229,43 @@
             if (!elementHasEmail(pid)) rule.approvals[pid] = true;
           });
           const allApproved = parts.every((pid) => rule.approvals[pid] === true);
-          if (allApproved) rule.status = 'approved';
+          const otherTwoIds = parts.filter((pid) => Number(pid) !== Number(uid));
+
+          if (rule.category === 'certas') {
+            if (!Array.isArray(rule.certasShiftsSummary) || rule.certasShiftsSummary.length === 0) {
+              rule.certasShiftsSummary = buildCertasShiftsSummaryList(rule);
+            }
+            if (!Array.isArray(rule.certasAcceptances)) rule.certasAcceptances = [];
+            rule.certasAcceptances = rule.certasAcceptances.filter(
+              (acc) => Number(acc && acc.acceptedById) !== Number(uid)
+            );
+            rule.certasAcceptances.push({
+              acceptedById: Number(uid),
+              notifyIds: otherTwoIds,
+              acceptedAt: new Date().toISOString(),
+              dismissedBy: []
+            });
+          }
+
+          if (allApproved) {
+            rule.status = 'approved';
+            if (rule.category === 'certas') {
+              rule.certasFinalNotifications = parts.map((pid) => ({
+                recipientId: Number(pid),
+                createdAt: new Date().toISOString(),
+                dismissed: false
+              }));
+            }
+          }
+
           saveState();
+          if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
           updateNotificationsBadge(false);
           renderActiveView();
           openNotificationsModal();
-          showToast(allApproved ? 'Troca autorizada por todos e aplicada no calendário!' : 'A sua confirmação foi registada. A aguardar restantes elementos.');
+          showToast(allApproved
+            ? 'Troca autorizada por todos, oficializada no calendário e notificada aos 3 elementos!'
+            : 'A sua confirmação foi registada e notificada aos outros dois elementos.');
         });
       });
 
@@ -1838,9 +2275,21 @@
           const rule = appState.swapRules.find((r) => Number(r.id) === Number(btn.dataset.id));
           if (!rule) return;
           if (!rule.approvals) rule.approvals = {};
-          getSwapParticipants(rule).forEach((pid) => { rule.approvals[pid] = true; });
+          const forceParts = getSwapParticipants(rule);
+          forceParts.forEach((pid) => { rule.approvals[pid] = true; });
           rule.status = 'approved';
+          if (rule.category === 'certas') {
+            if (!Array.isArray(rule.certasShiftsSummary) || rule.certasShiftsSummary.length === 0) {
+              rule.certasShiftsSummary = buildCertasShiftsSummaryList(rule);
+            }
+            rule.certasFinalNotifications = forceParts.map((pid) => ({
+              recipientId: Number(pid),
+              createdAt: new Date().toISOString(),
+              dismissed: false
+            }));
+          }
           saveState();
+          if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
           updateNotificationsBadge(false);
           renderActiveView();
           openNotificationsModal();
@@ -1908,12 +2357,47 @@
         });
       });
 
+      body.querySelector('#btnEnableBrowserNotificationsInModal')?.addEventListener('click', () => {
+        requestBrowserNotificationPermissionFromGesture().then(() => {
+          openNotificationsModal();
+        });
+      });
+
+      body.querySelectorAll('.btn-dismiss-certa-acc-notif').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          if (rule && Array.isArray(rule.certasAcceptances)) {
+            rule.certasAcceptances.forEach((acc) => {
+              if (!acc || Number(acc.acceptedById) === Number(uid)) return;
+              if (!Array.isArray(acc.dismissedBy)) acc.dismissedBy = [];
+              if (!acc.dismissedBy.map(Number).includes(Number(uid))) {
+                acc.dismissedBy.push(Number(uid));
+              }
+            });
+            saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          }
+          updateNotificationsBadge(false);
+          openNotificationsModal();
+        });
+      });
+
       body.querySelectorAll('.btn-dismiss-finalized-notif').forEach((btn) => {
         btn.addEventListener('click', () => {
           const ruleId = Number(btn.dataset.id);
           const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
-          if (rule && rule.finalConfirmationNotification) {
-            rule.finalConfirmationNotification.dismissed = true;
+          if (rule) {
+            if (rule.category === 'certas' && Array.isArray(rule.certasFinalNotifications)) {
+              rule.certasFinalNotifications.forEach((n) => {
+                if (n && Number(n.recipientId) === Number(uid)) {
+                  n.dismissed = true;
+                }
+              });
+            }
+            if (rule.finalConfirmationNotification && Number(rule.finalConfirmationNotification.recipientId) === Number(uid)) {
+              rule.finalConfirmationNotification.dismissed = true;
+            }
             saveState();
             if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
           }
@@ -2119,13 +2603,15 @@
           if (hiddenSet.has(key)) return;
 
           const iApproved = Boolean(r.approvals && r.approvals[uid] === true);
-          const isPending = r.status === 'pending';
-          const statusCategory = (r.status === 'approved' || iApproved) ? 'answered' : 'pending';
+          const statusCategory = r.status === 'approved' ? 'answered' : 'pending';
+          const missingCertasNames = parts
+            .filter((pid) => !(r.approvals && r.approvals[pid] === true))
+            .map((pid) => formatElNameWithScale(pid));
           const statusBadge = r.status === 'approved'
             ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Oficializada</span>`
             : (iApproved
-              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">✓ Já confirmou (aguarda restantes)</span>`
-              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente de resposta</span>`);
+              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">⏳ Já confirmou (falta: ${missingCertasNames.join(', ') || 'restante'})</span>`
+              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏳ Pendente da sua resposta</span>`);
 
           entries.push({
             key,

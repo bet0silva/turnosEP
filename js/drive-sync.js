@@ -838,7 +838,7 @@
         const isMySwap = (r) => {
           if (!r) return false;
           if (r.category === 'certas') {
-            return [Number(r.elA), Number(r.elB), Number(r.elC)].includes(uid);
+            return [Number(r.elA), Number(r.elB), Number(r.elC), Number(r.requestedBy)].includes(uid);
           }
           if ([Number(r.el1), Number(r.el2), Number(r.requestedBy)].includes(uid)) return true;
           if (Array.isArray(r.targetIds) && r.targetIds.map(Number).includes(uid)) return true;
@@ -861,6 +861,40 @@
         const otherSwaps = normRemote.swapRules.filter((r) => !isMySwap(r));
         const mySwaps = normLocal.swapRules.filter((r) => isMySwap(r)).map((localSwap) => {
           const remoteSwap = remoteSwapsById.get(Number(localSwap.id));
+          if (
+            remoteSwap &&
+            remoteSwap.category === 'certas' &&
+            remoteSwap.status === 'pending'
+          ) {
+            const mergedApprovals = {
+              ...(remoteSwap.approvals || {}),
+              ...(localSwap.approvals || {})
+            };
+            if (localSwap.approvals && localSwap.approvals[uid] !== undefined) {
+              mergedApprovals[uid] = localSwap.approvals[uid];
+            }
+            const mergedAccMap = new Map();
+            (Array.isArray(remoteSwap.certasAcceptances) ? remoteSwap.certasAcceptances : []).forEach((a) => {
+              if (a && Number(a.acceptedById) > 0) mergedAccMap.set(Number(a.acceptedById), a);
+            });
+            (Array.isArray(localSwap.certasAcceptances) ? localSwap.certasAcceptances : []).forEach((a) => {
+              if (a && Number(a.acceptedById) > 0) mergedAccMap.set(Number(a.acceptedById), a);
+            });
+            const parts = [Number(remoteSwap.elA), Number(remoteSwap.elB), Number(remoteSwap.elC)].filter((n) => n > 0);
+            const allApproved = parts.length === 3 && parts.every((pid) => mergedApprovals[pid] === true);
+            return {
+              ...remoteSwap,
+              ...localSwap,
+              approvals: mergedApprovals,
+              certasAcceptances: Array.from(mergedAccMap.values()),
+              status: allApproved ? 'approved' : localSwap.status,
+              certasFinalNotifications: allApproved
+                ? (Array.isArray(localSwap.certasFinalNotifications) && localSwap.certasFinalNotifications.length > 0
+                  ? localSwap.certasFinalNotifications
+                  : parts.map((pid) => ({ recipientId: pid, createdAt: new Date().toISOString(), dismissed: false })))
+                : (localSwap.certasFinalNotifications || [])
+            };
+          }
           if (
             remoteSwap &&
             remoteSwap.category === 'normal' &&
