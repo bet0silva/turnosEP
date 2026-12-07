@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.22)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.23)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1182,14 +1182,14 @@
       };
     })();
   </script>
-  <script src="./js/state.js?v=6.12.22"></script>
-  <script src="./js/shifts-engine.js?v=6.12.22"></script>
-  <script src="./js/auth-notifications.js?v=6.12.22"></script>
-  <script src="./js/drive-sync.js?v=6.12.22"></script>
-  <script src="./js/pdf-exports.js?v=6.12.22"></script>
-  <script src="./js/calendar-views.js?v=6.12.22"></script>
-  <script src="./js/modals-forms.js?v=6.12.22"></script>
-  <script src="./js/mini-calendars.js?v=6.12.22"></script>
+  <script src="./js/state.js?v=6.12.23"></script>
+  <script src="./js/shifts-engine.js?v=6.12.23"></script>
+  <script src="./js/auth-notifications.js?v=6.12.23"></script>
+  <script src="./js/drive-sync.js?v=6.12.23"></script>
+  <script src="./js/pdf-exports.js?v=6.12.23"></script>
+  <script src="./js/calendar-views.js?v=6.12.23"></script>
+  <script src="./js/modals-forms.js?v=6.12.23"></script>
+  <script src="./js/mini-calendars.js?v=6.12.23"></script>
   <script>
     (function () {
       var NEW_URL = 'https://script.google.com/macros/s/AKfycbwCYUp2el1f_M3Q06PoHsYaIPvGGXBTcCgC3Xezqm8Soj2ZZHQBASrrEDMvB9m1FkgGdA/exec';
@@ -1259,19 +1259,42 @@
             if (remoteData && typeof window.applyImportedState === 'function') {
               window.applyImportedState(remoteData);
             } else if (remoteData && typeof localStorage !== 'undefined') {
-              // Atualiza chaves conhecidas no localStorage se existirem no payload
-              if (remoteData.storageKey && remoteData.payload) {
-                localStorage.setItem(remoteData.storageKey, JSON.stringify(remoteData.payload));
-              } else {
-                var possibleKeys = ['turnos_ep_state_v6', 'turnos_ep_data_v1', 'escalas_drive_data'];
-                for (var i = 0; i < possibleKeys.length; i++) {
-                  if (localStorage.getItem(possibleKeys[i]) !== null) {
-                    localStorage.setItem(possibleKeys[i], JSON.stringify(remoteData));
-                    break;
-                  }
+              // Descobre a chave real usada pelo state.js no localStorage ou grava nas chaves conhecidas
+              var payloadToSave = (remoteData.storageKey && remoteData.payload) ? remoteData.payload : remoteData;
+              var serialized = JSON.stringify(payloadToSave);
+              var savedAny = false;
+
+              if (remoteData.storageKey) {
+                localStorage.setItem(remoteData.storageKey, serialized);
+                savedAny = true;
+              }
+
+              for (var k = 0; k < localStorage.length; k++) {
+                var existingKey = localStorage.key(k);
+                if (existingKey && existingKey.indexOf('turnos') !== -1 && existingKey !== 'turnos_ep_apps_script_cfg_v1') {
+                  localStorage.setItem(existingKey, serialized);
+                  savedAny = true;
                 }
               }
+
+              var knownKeys = [
+                'turnos_ep_state_v6',
+                'turnos_ep_state_v5',
+                'turnos_ep_state_v1',
+                'turnos_ep_data_v1',
+                'turnosEP_state',
+                'escalas_drive_data'
+              ];
+              for (var i = 0; i < knownKeys.length; i++) {
+                if (!savedAny || localStorage.getItem(knownKeys[i]) !== null) {
+                  localStorage.setItem(knownKeys[i], serialized);
+                }
+              }
+
               if (typeof window.loadState === 'function') window.loadState();
+              if (typeof window.state === 'object' && window.state && payloadToSave && typeof payloadToSave === 'object') {
+                Object.assign(window.state, payloadToSave);
+              }
               if (typeof window.renderAll === 'function') window.renderAll();
             }
           }
