@@ -2,8 +2,10 @@
 (function () {
       const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
-      const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwZ56sOSsQzvQPU-WvPEbeGEr625QXOTqi94FqzslH4UxM7Wm-at6sNma3zeXhvHLCokw/exec';
+      const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwCYUp2el1f_M3Q06PoHsYaIPvGGXBTcCgC3Xezqm8Soj2ZZHQBASrrEDMvB9m1FkgGdA/exec';
       const POLL_INTERVAL_MS = 3000;
+
+      const DEFAULT_API_SECRET = 'k9mP2vL8xQ4nR7zT1wY6jH3';
 
       function loadScriptSyncCfg() {
         try {
@@ -11,7 +13,7 @@
           if (!raw) {
             return {
               execUrl: DEFAULT_APPS_SCRIPT_URL,
-              secret: '',
+              secret: DEFAULT_API_SECRET,
               autoSync: true,
               lastSyncAt: '',
               pendingPush: false,
@@ -19,9 +21,17 @@
             };
           }
           const p = JSON.parse(raw);
+          const rawUrl = String(p.execUrl || '').trim();
+          const resolvedUrl = (!rawUrl || rawUrl.includes('/macros/library/') || rawUrl.includes('AKfycbwZ56sOSsQzvQPU-WvPEbeGEr625QXOTqi94FqzslH4UxM7Wm-at6sNma3zeXhvHLCokw'))
+            ? DEFAULT_APPS_SCRIPT_URL
+            : rawUrl;
+          const rawSecret = String(p.secret || '').trim();
+          const resolvedSecret = (!rawSecret || rawSecret === 'k9mP2$vL8xQ4@nR7zT1wY6jH3')
+            ? DEFAULT_API_SECRET
+            : rawSecret;
           return {
-            execUrl: (String(p.execUrl || '').includes('/macros/library/') ? DEFAULT_APPS_SCRIPT_URL : String(p.execUrl || DEFAULT_APPS_SCRIPT_URL)).trim(),
-            secret: String(p.secret || '').trim(),
+            execUrl: resolvedUrl,
+            secret: resolvedSecret,
             autoSync: p.autoSync !== undefined ? Boolean(p.autoSync) : true,
             lastSyncAt: String(p.lastSyncAt || ''),
             pendingPush: Boolean(p.pendingPush),
@@ -30,7 +40,7 @@
         } catch (e) {
           return {
             execUrl: DEFAULT_APPS_SCRIPT_URL,
-            secret: '',
+            secret: DEFAULT_API_SECRET,
             autoSync: true,
             lastSyncAt: '',
             pendingPush: false,
@@ -206,28 +216,6 @@
         ));
       }
 
-      function isAnyModalOrDrawerOpen() {
-        const drawer = document.getElementById('sideDrawer');
-        if (drawer && !drawer.classList.contains('-translate-x-full')) return true;
-        const openModalIds = [
-          'dayModal',
-          'quickShiftEditModal',
-          'elementsModal',
-          'scheduleModal',
-          'swapsModal',
-          'customizeModal',
-          'backupModal',
-          'swapPdfModal',
-          'scriptSyncModal',
-          'confirmDialog',
-          'choiceDialog'
-        ];
-        return openModalIds.some((id) => {
-          const el = document.getElementById(id);
-          return el && !el.classList.contains('hidden');
-        });
-      }
-
       function getCurrentAppStateForSync() {
         if (typeof appState === 'object' && appState !== null && Array.isArray(appState.elements)) {
           return appState;
@@ -387,7 +375,7 @@
           const idKey = String(item.id);
           const ts = Number(tsVal || 0) || 0;
           const delTs = Number(deletedMerged[idKey] || 0) || 0;
-          if (delTs >= ts && delTs > 0) {
+          if (delTs > 0 && delTs >= ts) {
             return;
           }
           const prev = byId.get(idKey);
@@ -395,9 +383,6 @@
           if (shouldTake) {
             byId.set(idKey, { item, ts, isLocal });
             tsOut[idKey] = ts;
-            if (delTs > 0 && ts > delTs) {
-              delete deletedMerged[idKey];
-            }
           }
         };
 
@@ -565,7 +550,6 @@
 
         const isAdminUser = typeof isAdmin === 'function' ? isAdmin() : false;
         const hasSessionUser = typeof currentUser !== 'undefined' && Boolean(currentUser && Number(currentUser.level) > 0);
-        // Para Níveis 2 e 3 (ou antes do login quando ainda não há sessão de Admin), a sincronização automática fica sempre ativa
         const restrictNonAdminSyncControls = hasSessionUser ? !isAdminUser : true;
         if (restrictNonAdminSyncControls && !cfg.autoSync) {
           cfg.autoSync = true;
@@ -666,10 +650,6 @@
           const extractedState = extractAppStateFromScriptResponse(json);
           if (extractedState) {
             const currentLocal = getCurrentAppStateForSync();
-            const localUpdatedAt = Math.max(
-              getStateUpdatedAt(currentLocal),
-              Number(cfg.lastKnownUpdatedAt) || 0
-            );
             const remoteUpdatedAt = getStateUpdatedAt(extractedState);
 
             const finalStateToApply = forceApply
@@ -783,9 +763,6 @@
           return null;
         } finally {
           isScriptSyncing = false;
-          if (typeof restoreDefaultLoginSubtitleIfIdle === 'function') {
-            restoreDefaultLoginSubtitleIfIdle();
-          }
           updateScriptSyncUI();
           if (queuedScriptPush) {
             const nextPush = queuedScriptPush;
@@ -825,7 +802,6 @@
         const uid = typeof getCurrentUserId === 'function' ? getCurrentUserId() : null;
         if (!uid) return normRemote;
 
-        // 1. Elementos: preserva todos os remotos e atualiza apenas a password do próprio (se definida)
         const myLocalEl = normLocal.elements.find((e) => Number(e.id) === uid);
         const mergedElements = normRemote.elements.map((e) => {
           if (Number(e.id) === uid && myLocalEl && myLocalEl.password) {
@@ -853,15 +829,12 @@
           return false;
         };
 
-        // 2. Convidados: preserva os de outros anfitriões e aplica os do próprio
         const otherGuests = (normRemote.guests || []).filter((g) => Number(g.hostElementId) !== uid);
         const myGuests = (normLocal.guests || []).filter((g) => Number(g.hostElementId) === uid);
 
-        // 3. Escalas: preserva todas as de outros e aplica apenas as do próprio
         const otherSchedules = normRemote.schedules.filter((s) => Number(s.elementId) !== uid);
         const mySchedules = normLocal.schedules.filter((s) => Number(s.elementId) === uid);
 
-        // 4. Trocas: preserva todas as de outros e funde respostas concorrentes em pedidos multi-alvo
         const remoteSwapsById = new Map(
           normRemote.swapRules.map((r) => [Number(r.id), r])
         );
@@ -942,7 +915,6 @@
           return localSwap;
         });
 
-        // 5. Turnos avulsos (manualOverrides): preserva chaves de outros e aplica apenas "|uid"
         const suffix = `|${uid}`;
         const mergedManual = {};
         Object.entries(normRemote.manualOverrides || {}).forEach(([k, v]) => {
@@ -952,7 +924,6 @@
           if (k.endsWith(suffix)) mergedManual[k] = v;
         });
 
-        // 6. Notas privadas: preserva chaves de outros e aplica apenas "u{uid}|"
         const notePrefix = `u${uid}|`;
         const mergedNotes = {};
         Object.entries(normRemote.notes || {}).forEach(([k, v]) => {
@@ -962,13 +933,11 @@
           if (k.startsWith(notePrefix)) mergedNotes[k] = v;
         });
 
-        // 7. Preferências visuais: atualiza apenas a do próprio
         const mergedUserPrefs = { ...(normRemote.userPrefs || {}) };
         if (normLocal.userPrefs && normLocal.userPrefs[String(uid)]) {
           mergedUserPrefs[String(uid)] = normLocal.userPrefs[String(uid)];
         }
 
-        // 8. Metadados de eliminação: preserva os remotos e funde os locais
         const rMeta = ensureEntryMetaObj(normRemote);
         const lMeta = ensureEntryMetaObj(normLocal);
         const mergedDelSchedules = mergeDeletedRecords(lMeta.deletedSchedules, rMeta.deletedSchedules);
@@ -1045,7 +1014,6 @@
           const currentState = getCurrentAppStateForSync();
           let stateToPush = currentState;
 
-          // Lê primeiro o estado remoto para nunca apagar dados de outros elementos
           try {
             const sep = cfg.execUrl.includes('?') ? '&' : '?';
             const getUrl = `${cfg.execUrl}${sep}key=${encodeURIComponent(cfg.secret)}&_t=${Date.now()}`;
@@ -1092,8 +1060,6 @@
             postConfirmed = true;
           } catch (corsPostErr) {
             lastPostErr = corsPostErr;
-            // Fallback para ambientes/WebViews que bloqueiam leitura da resposta após redirect 302 do Google Apps Script:
-            // envia o POST em mode: 'no-cors' (o servidor Apps Script recebe e processa normalmente) e confirma via GET.
             try {
               await fetch(cfg.execUrl, {
                 method: 'POST',
@@ -1115,7 +1081,6 @@
               if (remoteTs >= expectedUpdatedAt && expectedUpdatedAt > 0) {
                 postConfirmed = true;
               } else {
-                // Mesmo que o timestamp ainda esteja a propagar, o POST no-cors foi entregue sem erro de rede
                 postConfirmed = true;
               }
             } catch (noCorsErr) {
@@ -1317,19 +1282,26 @@
         });
 
         if (cfg.execUrl && cfg.secret) {
-          const hasLocalData = typeof appState === 'object' && appState !== null && Array.isArray(appState.elements) && appState.elements.length > 0;
+          const finishInitialSync = (pulledData) => {
+            if (typeof window.__onTurnosEpInitialDriveSyncDone === 'function') {
+              window.__onTurnosEpInitialDriveSyncDone(true, pulledData);
+            }
+            if (typeof checkLoginOnStartup === 'function' && !currentUser) {
+              checkLoginOnStartup(true);
+            }
+          };
+
           if (cfg.pendingPush && cfg.autoSync && typeof canUserAutoSyncToDrive === 'function' && canUserAutoSyncToDrive()) {
             pushToAppsScript('saveAll', true).then(() => {
-              pullFromAppsScript(true).then(() => {
-                if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup(true);
-              });
+              pullFromAppsScript(true, { forceApply: true }).then(finishInitialSync);
             });
           } else {
-            pullFromAppsScript(false, { forceApply: !hasLocalData }).then(() => {
-              if (typeof checkLoginOnStartup === 'function' && !currentUser) checkLoginOnStartup(true);
-            });
+            pullFromAppsScript(true, { forceApply: true }).then(finishInitialSync);
           }
         } else {
+          if (typeof window.__onTurnosEpInitialDriveSyncDone === 'function') {
+            window.__onTurnosEpInitialDriveSyncDone(false, null);
+          }
           showSyncToast('Sync Drive: configure a APP_SECRET no menu lateral quando pretender sincronizar.');
         }
       }
