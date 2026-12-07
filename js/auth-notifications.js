@@ -1,7 +1,7 @@
-/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES ==================== */
+/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v7_12_19) ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v6.12.25'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v7.12.19'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -531,18 +531,29 @@
         ? customTargetIds.map(Number)
         : participantIds.filter((pid) => !(rule.status === 'pending' && Number(pid) === requesterId));
 
-      const recipientsEmails = emailTargetIds
-        .map((pid) => {
-          const el = getElementById(pid);
-          return el && el.email ? String(el.email).trim() : '';
-        })
-        .filter(Boolean);
+      const recipientsEmails = Array.from(
+        new Set(
+          emailTargetIds
+            .map((pid) => {
+              const el = getElementById(pid);
+              return el && el.email ? String(el.email).trim() : '';
+            })
+            .filter(Boolean)
+        )
+      );
 
       return { tipoLabel, datesLabel, shiftsLabel, participantsLabel, recipientsEmails };
     }
 
-    async function dispatchImmediateSwapEmailNotification(rule, eventType = 'created', customTargetIds = null) {
+    async function dispatchImmediateSwapEmailNotification(rule, eventType = 'created', customTargetIds = null, extraContext = {}) {
       if (!rule) return;
+
+      // Nas Trocas Certas, o envio por email aplica-se apenas ao pedido inicial (e a pedidos/confirmações de anulação).
+      // Aceitações parciais e passagem a autorizada/oficializada são notificadas apenas na app.
+      if (rule.category === 'certas' && (eventType === 'accepted' || eventType === 'approved')) {
+        return;
+      }
+
       const info = buildSwapEmailInfoPayload(rule, customTargetIds);
       if (!info.recipientsEmails || info.recipientsEmails.length === 0) return;
 
@@ -557,7 +568,8 @@
       }
 
       const appUrl = 'https://bet0silva.github.io/turnosEP/';
-      const isApproved = rule.status === 'approved' || eventType === 'approved';
+      const isAccepted = eventType === 'accepted';
+      const isApproved = !isAccepted && (rule.status === 'approved' || eventType === 'approved');
       const isCancellationReq = eventType === 'cancellation_request';
       const isCancelled = eventType === 'cancelled';
 
@@ -593,6 +605,33 @@
           '',
           `Consulte o calendário atualizado em: ${appUrl}`
         ];
+      } else if (isAccepted) {
+        const acceptorId = Number((extraContext && extraContext.acceptedById) || getCurrentUserId() || 0);
+        const accEl = acceptorId ? getElementById(acceptorId) : null;
+        const accName = accEl ? formatElementShortLabel(accEl) : 'Um colega';
+        const chosenDestroca = extraContext && extraContext.destrocaDate ? formatDatePT(extraContext.destrocaDate) : '';
+        const chosenShift2Raw = extraContext && extraContext.shiftCode2 ? String(extraContext.shiftCode2).split('|')[0] : '';
+        const chosenShift2Desc = chosenShift2Raw ? formatShiftCodeAndHoursForUser(chosenShift2Raw) : '';
+
+        subject = `Turnos EP — ${accName} aceitou o seu pedido de ${info.tipoLabel} (${formatDatePT(rule.startDate || '')})`;
+        lines = [
+          'Olá,',
+          '',
+          `O colega ${accName} aceitou o seu pedido de ${info.tipoLabel}:`,
+          `• Dia da Troca: ${formatDatePT(rule.startDate || '')}`
+        ];
+        if (rule.shiftCode1 || rule.shiftCode) {
+          lines.push(`• Turno da Troca: ${formatShiftCodeAndHoursForUser(rule.shiftCode1 || rule.shiftCode)}`);
+        }
+        if (chosenDestroca) {
+          lines.push(`• Dia da Destroca proposto: ${chosenDestroca}${chosenShift2Desc ? ` (${chosenShift2Desc})` : ''}`);
+        } else {
+          lines.push('• Destroca: Sem destroca definida');
+        }
+        lines.push(
+          '',
+          `Aceda à aplicação Turnos EP para escolher/oficializar a troca: ${appUrl}`
+        );
       } else {
         subject = isApproved
           ? `Turnos EP — ${info.tipoLabel} oficializada (${info.datesLabel})`
@@ -614,15 +653,23 @@
         );
       }
 
+      const emailPayload = {
+        to: info.recipientsEmails.join(','),
+        subject,
+        body: lines.join('
+')
+      };
+
+      if (typeof window.sendSwapEmailViaAppsScript === 'function') {
+        await window.sendSwapEmailViaAppsScript(emailPayload, false);
+        return;
+      }
+
       const payloadBody = JSON.stringify({
         key: cfg.secret,
         secret: cfg.secret,
         action: 'sendSwapEmail',
-        emailPayload: {
-          to: info.recipientsEmails.join(','),
-          subject,
-          body: lines.join('\n')
-        }
+        emailPayload
       });
 
       try {
@@ -1079,8 +1126,6 @@
         appState.elements.some((el) => String(el.email || '').trim() !== '') ||
         (appState.guests || []).some((g) => String(g.email || '').trim() !== '');
 
-      // Se ainda não existem emails localmente e ainda não sincronizou com o Drive nesta abertura,
-      // mantém o ecrã de login visível enquanto o Drive é lido automaticamente (nunca salta para calendário vazio)
       if (!hasAnyEmailConfigured) {
         if (!isPostSyncCheck && typeof pullFromAppsScript === 'function') {
           currentUser = null;
@@ -1304,14 +1349,11 @@
         return results;
       }
 
-      // Com T0-1 ativo:
-      // - Turnos não-T0 de visualDateISO pertencem ao próprio dia visualDateISO
-      // - O turno T0 visível em visualDateISO pertence na realidade ao dia seguinte (addDaysISO(visualDateISO, 1))
       const todayRealStatus = getElementDayStatusForNormalSwap(covId, visualDateISO);
       if ((!dataTroca || visualDateISO > dataTroca) && todayRealStatus.valid && !todayRealStatus.isFolga && todayRealStatus.workShifts) {
         todayRealStatus.workShifts.forEach((it) => {
           const code = String(it.code || '').toUpperCase();
-          if (code === 'T0') return; // T0 deste dia real foi antecipado para visualDateISO - 1
+          if (code === 'T0') return;
           if (canElementCoverShiftOnDate(reqId, code, visualDateISO)) {
             results.push({ realDateISO: visualDateISO, code });
           }
@@ -2112,7 +2154,6 @@
         });
       });
 
-      // Renderiza Mini-Calendário imediato para quem pediu a troca (dia pedido vs destrocas aceites com identificação)
       const renderRequesterRespCalInsideCard = (cardEl, rule, highlightedCandId = null) => {
         const wrapEl = cardEl.querySelector('.req-resp-cal-wrap');
         const calContainer = wrapEl ? wrapEl.querySelector('.req-resp-mini-cal-container') : null;
@@ -2152,7 +2193,6 @@
         });
       };
 
-      // Abre e renderiza imediatamente o Mini-Calendário em cada notificação
       body.querySelectorAll('[data-notif-card-id]').forEach((cardEl) => {
         const ruleId = Number(cardEl.dataset.notifCardId);
         const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
@@ -2168,7 +2208,6 @@
         }
       });
 
-      // Edição da data de destroca pelo elemento que aceitou antes de quem pediu autorizar
       const renderEditDestrocaMiniCal = (wrapEl, rule, selectedISO) => {
         if (!wrapEl || !rule) return;
         const yr = Number(wrapEl.dataset.calYear);
@@ -2443,9 +2482,9 @@
               }
             }
 
+            const requesterTargetId = Number(rule.requestedBy || rule.el1 || 0);
             const isMultiTarget = Array.isArray(rule.targetIds) && rule.targetIds.length > 1;
             if (isMultiTarget) {
-              // Enviado a vários elementos: regista a aceitação deste elemento e notifica quem pediu para escolher e autorizar
               if (!Array.isArray(rule.acceptedBy)) rule.acceptedBy = [];
               rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== Number(uid));
               rule.acceptedBy.push({
@@ -2459,6 +2498,13 @@
               rule.status = 'pending';
               saveState();
               if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+              if (requesterTargetId > 0) {
+                dispatchImmediateSwapEmailNotification(rule, 'accepted', [requesterTargetId], {
+                  acceptedById: uid,
+                  destrocaDate: chosenDestroca || '',
+                  shiftCode2: chosenShift2 || ''
+                });
+              }
               updateNotificationsBadge(false);
               renderActiveView();
               openNotificationsModal();
@@ -2466,8 +2512,6 @@
               return;
             }
 
-            // Enviado apenas a 1 elemento:
-            // Se o destinatário escolheu data de destroca, fica pendente de autorização final do requerente (permitindo editar a destroca antes da autorização)
             if (chosenDestroca && chosenShift2) {
               if (!Array.isArray(rule.acceptedBy)) rule.acceptedBy = [];
               rule.acceptedBy = rule.acceptedBy.filter((item) => Number(item.elementId) !== Number(uid));
@@ -2486,6 +2530,13 @@
               rule.status = 'pending';
               saveState();
               if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+              if (requesterTargetId > 0) {
+                dispatchImmediateSwapEmailNotification(rule, 'accepted', [requesterTargetId], {
+                  acceptedById: uid,
+                  destrocaDate: chosenDestroca,
+                  shiftCode2: chosenShift2
+                });
+              }
               updateNotificationsBadge(false);
               renderActiveView();
               openNotificationsModal();
@@ -2500,6 +2551,13 @@
             rule.status = 'approved';
             saveState();
             if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+            if (requesterTargetId > 0) {
+              dispatchImmediateSwapEmailNotification(rule, 'accepted', [requesterTargetId], {
+                acceptedById: uid,
+                destrocaDate: '',
+                shiftCode2: ''
+              });
+            }
             updateNotificationsBadge(false);
             renderActiveView();
             openNotificationsModal();
@@ -2545,6 +2603,19 @@
 
           saveState();
           if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+
+          // Nas Trocas Normais com data de destroca já definida no pedido inicial, avisa por email quem pediu a troca
+          if (rule.category === 'normal') {
+            const requesterTargetId = Number(rule.requestedBy || rule.el1 || 0);
+            if (requesterTargetId > 0 && requesterTargetId !== Number(uid)) {
+              dispatchImmediateSwapEmailNotification(rule, 'accepted', [requesterTargetId], {
+                acceptedById: uid,
+                destrocaDate: rule.endDate || '',
+                shiftCode2: rule.shiftCode2 || ''
+              });
+            }
+          }
+
           updateNotificationsBadge(false);
           renderActiveView();
           openNotificationsModal();
@@ -2629,7 +2700,9 @@
             const reqEl = getElementById(uid);
             const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'O elemento';
             const confirmMsg =
-              `Esta troca já tem aceitação.\n\n` +
+              `Esta troca já tem aceitação.
+
+` +
               `Será enviada uma notificação a informar que ${reqName} pretende anular a troca (${info.tipo} • ${info.datas}) e a perguntar se aceita. A troca só será apagada após a concordância.`;
             openConfirmDialog('Solicitar Anulação de Troca', confirmMsg, () => {
               const res = initiateOrAgreeSwapCancellation(rule, uid);
@@ -2645,8 +2718,11 @@
           }
 
           const confirmMsg =
-            `Tem a certeza que pretende recusar/eliminar esta Troca (${info.tipo})?\n\n` +
-            `• ${info.datas}\n` +
+            `Tem a certeza que pretende recusar/eliminar esta Troca (${info.tipo})?
+
+` +
+            `• ${info.datas}
+` +
             `• Elementos: ${info.resumo}`;
           openConfirmDialog('Recusar / Eliminar Troca', confirmMsg, () => {
             const ruleSnapshot = JSON.parse(JSON.stringify(rule));
@@ -2814,7 +2890,6 @@
 
           if (!isSender && !isRecipient) return;
 
-          // Apurar quem já respondeu e quem falta responder nesta Troca Normal
           const answeredMap = new Map();
           acceptedArr.forEach((a) => {
             const aid = Number(a && a.elementId);
@@ -3050,16 +3125,13 @@
 
       let optionsHtml = '';
 
-      // 1. Elemento ativo primeiro
       if (activeEl) {
         const hasMailTag = String(activeEl.email || '').trim() ? '✉️' : '⚠️ sem email';
         optionsHtml += `<option value="e:${activeEl.id}">⭐ Ativo: ${formatElementShortLabel(activeEl)} (${hasMailTag})</option>`;
       }
 
-      // 2. Todos os elementos (Nível 2 e 3)
       optionsHtml += `<option value="">Todos os elementos (Nível 2 e 3)</option>`;
 
-      // 3. Elementos por ordem de número de escala
       if (sortedByScale.length > 0) {
         optionsHtml += `<optgroup label="Elementos por Nr. de Escala">` + sortedByScale.map((el) => {
           const hasMailTag = String(el.email || '').trim() ? '✉️' : '⚠️ sem email';
@@ -3156,13 +3228,13 @@
         .trim()
         .toLowerCase()
         .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
+        .replace(/[̀-ͯ]/g, '');
 
       const stripTagsAndAccents = (str) => String(str || '')
         .replace(/<[^>]*>/g, ' ')
         .toLowerCase()
         .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
+        .replace(/[̀-ͯ]/g, '');
 
       const inspCtx = getAdminInspectedUserContext();
       let allEntries = [];
