@@ -1,223 +1,251 @@
-/* ==================== TURNOS EP — ESTILOS PRINCIPAIS & TEMA ==================== */
+    * {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
 
-:root {
-  --app-bg: #ffffff;
-}
+    html, body {
+      height: 100%;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overscroll-behavior-y: contain;
+    }
 
-* {
-  box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
-}
+    header {
+      padding-top: max(0.375rem, env(safe-area-inset-top));
+    }
 
-html,
-body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  overscroll-behavior-y: contain;
-}
+    #calendarScrollContainer::-webkit-scrollbar {
+      width: 6px;
+    }
+    #calendarScrollContainer::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    #calendarScrollContainer::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
 
-/* ==================== TEMA CLARO / FUNDO PERSONALIZADO ==================== */
+    .swap-circle-badge {
+      box-shadow: 0 0 0 3.5px #facc15, 0 0 12px rgba(250, 204, 21, 0.85);
+      border-radius: 9999px !important;
+      position: relative;
+      z-index: 2;
+    }
 
-body.light-theme,
-body.light-theme #calendarScrollContainer,
-body.light-theme #monthContinuousView,
-body.light-theme #weekViewContainer,
-body.light-theme #dayViewContainer {
-  background-color: var(--app-bg, #ffffff) !important;
-  color: #0f172a;
-}
+    .swap-circle-badge::after {
+      content: '↻';
+      position: absolute;
+      top: -7px;
+      right: -7px;
+      width: 18px;
+      height: 18px;
+      background: #facc15;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 900;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    }
 
-body.light-theme .month-block {
-  border-color: #cbd5e1 !important;
-}
+    .swap-folga-badge {
+      box-shadow: 0 0 0 4px #facc15, 0 0 13px rgba(250, 204, 21, 0.95);
+      border-radius: 9999px !important;
+      position: relative;
+      z-index: 2;
+    }
 
-body.light-theme .month-block > div:first-child {
-  background-color: rgba(248, 250, 252, 0.95) !important;
-  border-color: #cbd5e1 !important;
-}
+    .swap-folga-badge::after {
+      content: '↻';
+      position: absolute;
+      top: -7px;
+      right: -7px;
+      width: 18px;
+      height: 18px;
+      background: #facc15;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 900;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    }
 
-body.light-theme .month-block > div:first-child h2 {
-  color: #0f172a !important;
-}
+    .swap-pending-badge {
+      box-shadow: 0 0 0 3px #fb923c, 0 0 11px rgba(251, 146, 60, 0.8);
+      border: 1.5px dashed #fed7aa !important;
+      border-radius: 9999px !important;
+      position: relative;
+      z-index: 2;
+    }
 
-body.light-theme .month-block > div:first-child span {
-  color: #475569 !important;
-}
+    .swap-pending-badge::after {
+      content: '⏳';
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      width: 18px;
+      height: 18px;
+      background: #fb923c;
+      color: #0f172a;
+      font-size: 11px;
+      font-weight: 900;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    }
 
-body.light-theme .month-block .grid.bg-slate-900\/70 {
-  background-color: #f1f5f9 !important;
-  border-color: #cbd5e1 !important;
-  color: #334155 !important;
-}
+    .today-ring {
+      box-shadow: inset 0 0 0 2px #38bdf8;
+    }
 
-body.light-theme .month-block .grid.bg-slate-950 {
-  background-color: var(--app-bg, #ffffff) !important;
-}
+    @keyframes bellShake {
+      0%, 100% { transform: rotate(0deg); }
+      10% { transform: rotate(16deg); }
+      20% { transform: rotate(-14deg); }
+      30% { transform: rotate(12deg); }
+      40% { transform: rotate(-10deg); }
+      50% { transform: rotate(6deg); }
+      60% { transform: rotate(-4deg); }
+      70% { transform: rotate(0deg); }
+    }
 
-body.light-theme .month-block button[data-date],
-body.light-theme .month-block .grid.bg-slate-950 > div {
-  border-color: #cbd5e1 !important;
-}
+    .bell-shake-anim {
+      display: inline-block;
+      transform-origin: top center;
+      animation: bellShake 1.35s ease-in-out infinite;
+    }
 
-body.light-theme .month-block button[data-date]:hover {
-  background-color: rgba(226, 232, 240, 0.65) !important;
-}
+    :root {
+      --app-bg: #ffffff;
+    }
 
-body.light-theme .month-block button[data-date].today-ring {
-  background-color: rgba(224, 242, 254, 0.65) !important;
-}
+    body,
+    #calendarScrollContainer,
+    #monthContinuousView .grid.bg-slate-950 {
+      background-color: var(--app-bg) !important;
+    }
 
-body.light-theme .week-block {
-  border-color: #cbd5e1 !important;
-}
+    /* Adaptação automática de contraste quando a cor de fundo geral é clara */
+    body.light-theme {
+      color: #0f172a;
+    }
+    body.light-theme header,
+    body.light-theme .month-block > div:first-child,
+    body.light-theme .week-block > div:first-child {
+      background-color: rgba(241, 245, 249, 0.94) !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    body.light-theme .month-block > div:nth-child(2) {
+      background-color: rgba(226, 232, 240, 0.9) !important;
+      border-color: #cbd5e1 !important;
+      color: #334155 !important;
+    }
+    body.light-theme .month-block > div:nth-child(2) .text-amber-400\/90 {
+      color: #b45309 !important;
+    }
+    body.light-theme .month-block h2,
+    body.light-theme .week-block span.text-white,
+    body.light-theme .day-block span.text-white,
+    body.light-theme .day-block .text-white {
+      color: #0f172a !important;
+    }
+    body.light-theme .month-block span.text-slate-400,
+    body.light-theme .week-block span.text-slate-400,
+    body.light-theme .day-block span.text-slate-400,
+    body.light-theme .day-block .text-slate-400 {
+      color: #475569 !important;
+    }
+    body.light-theme .month-block .grid > div,
+    body.light-theme .month-block .grid > button {
+      border-color: #cbd5e1 !important;
+    }
+    body.light-theme .month-block .grid > div.bg-slate-900\/20 {
+      background-color: rgba(15, 23, 42, 0.05) !important;
+    }
+    body.light-theme .month-block .grid > button:hover {
+      background-color: rgba(15, 23, 42, 0.06) !important;
+    }
+    body.light-theme .month-block .grid > button > div:first-child.bg-slate-800\/95 {
+      background-color: #e2e8f0 !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    body.light-theme .month-block .grid > button > div:first-child.bg-rose-900\/65 {
+      background-color: #fecdd3 !important;
+      color: #881337 !important;
+      border-color: #fda4af !important;
+    }
+    body.light-theme .month-block .grid > button > div:first-child.bg-rose-900\/65 .text-rose-300 {
+      color: #9f1239 !important;
+    }
+    body.light-theme .week-day-card > div:first-child.bg-slate-800\/95,
+    body.light-theme .day-block > div:first-child.bg-slate-800\/95 {
+      background-color: #e2e8f0 !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    body.light-theme .week-day-card > div:first-child.bg-rose-900\/65,
+    body.light-theme .day-block > div:first-child.bg-rose-900\/65 {
+      background-color: #fecdd3 !important;
+      color: #881337 !important;
+      border-color: #fda4af !important;
+    }
+    body.light-theme .week-day-card > div:first-child.bg-rose-900\/65 .text-rose-300,
+    body.light-theme .day-block > div:first-child.bg-rose-900\/65 .text-rose-300 {
+      color: #9f1239 !important;
+    }
+    body.light-theme .month-block .text-slate-600,
+    body.light-theme .week-day-card .text-slate-500,
+    body.light-theme .day-block .text-slate-500 {
+      color: #64748b !important;
+    }
+    body.light-theme .week-day-card,
+    body.light-theme .day-block {
+      background-color: rgba(255, 255, 255, 0.88) !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
+    body.light-theme .week-day-card .bg-slate-800\/90,
+    body.light-theme .day-block .bg-slate-800\/70 {
+      background-color: #f1f5f9 !important;
+      border-color: #cbd5e1 !important;
+    }
+    body.light-theme .week-day-card .text-slate-300 {
+      color: #1e293b !important;
+    }
+    body.light-theme .day-block input.bg-slate-900 {
+      background-color: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
+    }
 
-body.light-theme .week-block > div:first-child {
-  background-color: rgba(248, 250, 252, 0.95) !important;
-  border-color: #cbd5e1 !important;
-}
-
-body.light-theme .week-block > div:first-child span:first-child {
-  color: #0f172a !important;
-}
-
-body.light-theme .week-day-card,
-body.light-theme .day-block {
-  background-color: #f8fafc !important;
-  border-color: #cbd5e1 !important;
-}
-
-body.light-theme .week-day-card .bg-slate-800\/90,
-body.light-theme .day-block .bg-slate-800\/70 {
-  background-color: #ffffff !important;
-  border-color: #cbd5e1 !important;
-}
-
-body.light-theme .week-day-card .text-slate-300,
-body.light-theme .day-block .text-white {
-  color: #0f172a !important;
-}
-
-/* ==================== DESTAQUE DO DIA ATUAL ==================== */
-
-.today-ring {
-  box-shadow: inset 0 0 0 2px #0ea5e9;
-}
-
-/* ==================== AURÉOLAS & SÍMBOLOS DE TROCAS ==================== */
-
-/* Trocas Certas (1/2 e 2/4) — Formato original com auréola Amarela e símbolo ↻ no canto superior direito */
-.swap-circle-badge,
-.swap-folga-badge {
-  position: relative;
-  box-shadow: 0 0 0 2px #facc15, 0 0 6px rgba(250, 204, 21, 0.75);
-}
-
-.swap-circle-badge::after,
-.swap-folga-badge::after {
-  content: '↻';
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 14px;
-  height: 14px;
-  border-radius: 9999px;
-  background-color: #facc15;
-  color: #0f172a;
-  font-size: 9px;
-  font-weight: 900;
-  line-height: 14px;
-  text-align: center;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  z-index: 5;
-}
-
-/* Trocas Normais — Mesmo formato e grossura, mas com cor Vermelha */
-.swap-normal-circle-badge,
-.swap-normal-folga-badge {
-  position: relative;
-  box-shadow: 0 0 0 2px #ef4444, 0 0 6px rgba(239, 68, 68, 0.75);
-}
-
-.swap-normal-circle-badge::after,
-.swap-normal-folga-badge::after {
-  content: '↻';
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 14px;
-  height: 14px;
-  border-radius: 9999px;
-  background-color: #ef4444;
-  color: #ffffff;
-  font-size: 9px;
-  font-weight: 900;
-  line-height: 14px;
-  text-align: center;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  z-index: 5;
-}
-
-/* Trocas Pendentes — Mesmo formato tracejado e símbolo ⏳ no canto superior direito */
-.swap-pending-badge {
-  position: relative;
-  outline: 2px dashed #fb923c;
-  outline-offset: -1px;
-  box-shadow: 0 0 6px rgba(251, 146, 60, 0.65);
-}
-
-.swap-pending-badge::after {
-  content: '⏳';
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 14px;
-  height: 14px;
-  border-radius: 9999px;
-  background-color: #fb923c;
-  color: #0f172a;
-  font-size: 8px;
-  font-weight: 900;
-  line-height: 14px;
-  text-align: center;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  z-index: 5;
-}
-
-/* ==================== ANIMAÇÃO DO SINO DE NOTIFICAÇÕES ==================== */
-
-@keyframes bellShake {
-  0%, 100% { transform: rotate(0deg); }
-  15% { transform: rotate(14deg); }
-  30% { transform: rotate(-12deg); }
-  45% { transform: rotate(10deg); }
-  60% { transform: rotate(-8deg); }
-  75% { transform: rotate(5deg); }
-}
-
-.bell-shake-anim {
-  display: inline-block;
-  transform-origin: top center;
-  animation: bellShake 1.4s ease-in-out infinite;
-}
-
-/* ==================== BARRA DE SCROLL DISCRETA ==================== */
-
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.45);
-  border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.7);
-}
+    /* Maiúsculas na inserção nos campos de Elementos e Convidados (exceto email e palavra-passe) */
+    #elementsModal input[type="text"],
+    #elementsModal textarea,
+    #guestFormModal input[type="text"],
+    #guestFormModal textarea,
+    #choiceExtraField input[type="text"] {
+      text-transform: uppercase;
+    }
+    #elementsModal #elInputEmail,
+    #elementsModal #elInputPassword,
+    #guestFormModal #guestInputEmail,
+    #guestFormModal #guestInputPassword,
+    #loginEmailInput,
+    #loginPasswordInput,
+    #loginConfirmPasswordInput {
+      text-transform: none;
+    }
+  

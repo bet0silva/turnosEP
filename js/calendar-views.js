@@ -30,22 +30,9 @@
       return `<span title="Este turno tem nota" class="${cls}" style="background-color:${st.bg};color:${st.color};border:1px solid ${st.border};">📝</span>`;
     }
 
-    function getSwapBadgeOutlineClass(item) {
-      if (!item) return '';
-      if (item.pending) return 'swap-pending-badge';
-      const isNormal = item.swapCategory === 'normal';
-      if (item.swapped) {
-        return isNormal ? 'swap-normal-circle-badge' : 'swap-circle-badge';
-      }
-      if (item.swapFolga) {
-        return isNormal ? 'swap-normal-folga-badge' : 'swap-folga-badge';
-      }
-      return '';
-    }
-
     function createShiftBadgeHTML(item, sizeMode = 'normal', hasNote = false) {
       const cfg = getShiftConfig(item.code);
-      const swapClass = getSwapBadgeOutlineClass(item);
+      const swapClass = item.pending ? 'swap-pending-badge' : (item.swapped ? 'swap-circle-badge' : (item.swapFolga ? 'swap-folga-badge' : ''));
       let sizeClass = 'text-xs px-2 py-0.5 leading-tight';
 
       if (sizeMode === 'compact' || sizeMode === true) {
@@ -130,7 +117,6 @@
       const primaryItem = items[0];
       const cfg = getShiftConfig(primaryItem.code);
       const hasAnyPending = items.some((it) => it.pending);
-      const hasAnyNormalSwap = items.some((it) => (it.swapped || it.swapFolga) && it.swapCategory === 'normal');
       const hasAnySwap = items.some((it) => it.swapped || it.swapFolga);
       const isOwnEl = Boolean(dateISO && el && Number(el.id) === Number(getCurrentUserId()));
       const hasAnyShiftNote = isOwnEl && items.some((it, idx) =>
@@ -144,7 +130,7 @@
       const scaleLabel = useScaleName ? formatElementScaleNameOnly(el) : formatElementScaleOnly(el);
 
       const widthClass = isFullWidthMonth ? 'w-full' : (useScaleName ? 'min-w-[118px]' : 'min-w-[92px]');
-      const swapOutline = hasAnyPending ? 'ring-2 ring-orange-400 border border-dashed border-orange-200' : (hasAnyNormalSwap ? 'ring-2 ring-red-500' : (hasAnySwap ? 'ring-2 ring-amber-400' : ''));
+      const swapOutline = hasAnyPending ? 'ring-2 ring-orange-400 border border-dashed border-orange-200' : (hasAnySwap ? 'ring-2 ring-amber-400' : '');
       const swapSymbol = hasAnyPending ? ' <span class="text-xs sm:text-sm font-black">⏳</span>' : (hasAnySwap ? ' <span class="text-xs sm:text-sm font-black">↻</span>' : '');
       const noteBadge = renderShiftNotePillHTML(hasAnyShiftNote, true);
 
@@ -288,7 +274,7 @@
                 content.innerHTML += createShiftBadgeHTML(it, 'individual-wide', hasItemNote);
               } else {
                 const cfg = getShiftConfig(it.code);
-                const swapClass = getSwapBadgeOutlineClass(it);
+                const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
                 const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
                 let subLineHtml = '';
                 if (isFolgaItem) {
@@ -494,7 +480,7 @@
 
           const renderWeekShiftChips = (shiftItems) => shiftItems.map((it, idx) => {
             const cfg = getShiftConfig(it.code);
-            const swapClass = getSwapBadgeOutlineClass(it);
+            const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
             const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending);
             const hasItemNote = isOwnElement && typeof hasNoteForShiftItem === 'function'
               ? hasNoteForShiftItem(dISO, el.id, it, idx)
@@ -686,7 +672,7 @@
 
         const renderDayShiftBadges = (shiftItems) => shiftItems.map((it, idx) => {
           const cfg = getShiftConfig(it.code);
-          const swapClass = getSwapBadgeOutlineClass(it);
+          const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
           const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending);
             const hasItemNote = isOwnElement && typeof hasNoteForShiftItem === 'function'
               ? hasNoteForShiftItem(dISO, el.id, it, idx)

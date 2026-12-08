@@ -380,11 +380,7 @@
         }
       }
 
-      return items.map((it) =>
-        (it.swapped || it.swapFolga)
-          ? { ...it, swapCategory: 'certas' }
-          : it
-      );
+      return items;
     }
 
     function getItemsBeforeNormalSwaps(elementId, dateISO) {
@@ -732,11 +728,7 @@
         }
       }
 
-      return items.map((it) =>
-        (it.swapped || it.swapFolga) && !it.swapCategory
-          ? { ...it, swapCategory: 'normal' }
-          : it
-      );
+      return items;
     }
 
     function getManualItemsForElement(elementId, dateISO) {

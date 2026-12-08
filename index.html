@@ -204,9 +204,8 @@
         <button id="btnSwapFilterApproved" type="button" class="px-2 py-1 text-[11px] font-bold rounded-md bg-emerald-600 text-white shadow-xs transition">
           Autoriz.
         </button>
-        <button id="btnSwapFilterPending" type="button" class="relative px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition">
-          <span>+ Pend.</span>
-          <span id="pendingSwapsBadgeCount" class="hidden absolute -top-2 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center shadow ring-1 ring-slate-950 z-20 pointer-events-none">0</span>
+        <button id="btnSwapFilterPending" type="button" class="px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition">
+          + Pend.
         </button>
       </div>
 
@@ -278,11 +277,11 @@
       <button data-nav="customize" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-slate-100">
         <span>🎨</span><span>Personalizar Cores e Siglas dos Turnos</span>
       </button>
-      <hr id="drawerAdminDivider" class="border-slate-800 my-2 hidden" />
-      <button data-nav="backup" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-sky-200 hidden">
+      <hr class="border-slate-800 my-2" />
+      <button data-nav="backup" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center gap-3 font-medium text-sky-200">
         <span>💾</span><span>Backup</span>
       </button>
-      <button id="btnOpenScriptSync" data-nav="script-sync" type="button" onclick="if(typeof openScriptSyncModal==='function')openScriptSyncModal();" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-emerald-200 hidden">
+      <button id="btnOpenScriptSync" data-nav="script-sync" type="button" onclick="if(typeof openScriptSyncModal==='function')openScriptSyncModal();" class="drawer-action w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-800 flex items-center justify-between gap-2 font-medium text-emerald-200">
         <span class="flex items-center gap-3"><span>☁️</span><span>Sync Drive (Script)</span></span>
         <span id="appsScriptBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Por configurar</span>
       </button>
