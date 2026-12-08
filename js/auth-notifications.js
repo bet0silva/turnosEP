@@ -836,6 +836,56 @@
       });
     }
 
+    function getRejectedSwapNotificationsForMe() {
+      const uid = getCurrentUserId();
+      if (!uid) return [];
+      return (appState.swapRules || []).filter((r) => {
+        if (!r) return false;
+        if (Array.isArray(r.rejectionNotifications)) {
+          return r.rejectionNotifications.some(
+            (n) => n && Number(n.recipientId) === Number(uid) && !n.dismissed
+          );
+        }
+        return false;
+      });
+    }
+
+    function addRejectionNotificationToRule(rule, recipientId, rejectedById) {
+      if (!rule || !recipientId) return;
+      if (!Array.isArray(rule.rejectionNotifications)) rule.rejectionNotifications = [];
+      rule.rejectionNotifications.push({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        recipientId: Number(recipientId),
+        rejectedById: Number(rejectedById || 0),
+        startDate: rule.startDate || '',
+        shiftCode1: rule.shiftCode1 || rule.shiftCode || '',
+        endDate: rule.endDate || '',
+        shiftCode2: rule.shiftCode2 || '',
+        createdAt: new Date().toISOString(),
+        dismissed: false
+      });
+    }
+
+    function getFirstPendingSwapDateForCurrentUser() {
+      const uid = getCurrentUserId();
+      if (!uid) return null;
+      const pending = (appState.swapRules || []).filter((r) => {
+        if (!r || r.status !== 'pending') return false;
+        if (isAdmin()) return true;
+        return getSwapParticipants(r).includes(uid) || Number(r.requestedBy) === uid;
+      });
+      if (pending.length === 0) return null;
+      const dates = pending
+        .map((r) => r.startDate)
+        .filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+        .sort();
+      if (dates.length === 0) return null;
+      const todayISO = formatDateISO(new Date());
+      const upcoming = dates.find((d) => d >= todayISO);
+      return upcoming || dates[0];
+    }
+    window.getFirstPendingSwapDateForCurrentUser = getFirstPendingSwapDateForCurrentUser;
+
     function getFinalizedSwapNotificationsForMe() {
       const uid = getCurrentUserId();
       if (!uid) return [];
@@ -857,7 +907,7 @@
       });
     }
 
-    function evaluateAndTriggerBrowserPopups(uid, awaitingMe, certasAcceptances, finalizedForMe, cancelReqsForMe = []) {
+    function evaluateAndTriggerBrowserPopups(uid, awaitingMe, certasAcceptances, finalizedForMe, cancelReqsForMe = [], rejectedForMe = []) {
       if (!uid) return;
       const seen = getSeenBrowserNotifKeysSet();
       const newlySeen = [];
@@ -943,6 +993,25 @@
         }
       });
 
+      (rejectedForMe || []).forEach((r) => {
+        const activeRej = (r.rejectionNotifications || []).filter(
+          (n) => n && Number(n.recipientId) === Number(uid) && !n.dismissed
+        );
+        activeRej.forEach((n) => {
+          const key = `rej_${uid}_${r.id}_${n.id || n.rejectedById || ''}`;
+          if (!seen.has(key)) {
+            newlySeen.push(key);
+            const rejEl = getElementById(n.rejectedById);
+            const rejName = rejEl ? getFirstAndLastName(rejEl.name) : 'Um colega';
+            triggerBrowserSwapPopup(
+              'Turnos EP — Pedido de Troca Recusado',
+              `${rejName} recusou o seu pedido de troca (${formatDatePT(n.startDate || r.startDate)}).`,
+              key
+            );
+          }
+        });
+      });
+
       if (newlySeen.length > 0) {
         markBrowserNotifKeysSeen(newlySeen);
       }
@@ -971,7 +1040,8 @@
       const awaitingMe = getPendingSwapsAwaitingMe();
       const certasAcceptances = getCertasAcceptanceNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
-      const count = cancelReqsForMe.length + awaitingMe.length + certasAcceptances.length + finalizedForMe.length;
+      const rejectedForMe = getRejectedSwapNotificationsForMe();
+      const count = cancelReqsForMe.length + awaitingMe.length + certasAcceptances.length + finalizedForMe.length + rejectedForMe.length;
       const badge = document.getElementById('notifBadgeCount');
       const bellIcon = document.getElementById('notifBellIcon');
       const bellBtn = document.getElementById('btnOpenNotifications');
@@ -1011,16 +1081,18 @@
         count === lastNotifCount
       );
       if (notifyIfIncreased) {
-        evaluateAndTriggerBrowserPopups(uidNow, awaitingMe, certasAcceptances, finalizedForMe, cancelReqsForMe);
+        evaluateAndTriggerBrowserPopups(uidNow, awaitingMe, certasAcceptances, finalizedForMe, cancelReqsForMe, rejectedForMe);
       }
       if (notifyIfIncreased && (count > lastNotifCount || hasNewAcceptance)) {
         showToast(hasNewAcceptance
           ? '🔔 Um elemento aceitou o seu pedido de troca!'
-          : (certasAcceptances.length > 0 && awaitingMe.length === 0
-            ? '🔔 Um elemento aceitou uma Troca Certa!'
-            : (finalizedForMe.length > 0 && awaitingMe.length === 0
-              ? '✅ Uma troca sua foi oficializada no Calendário!'
-              : `🔔 Tem ${count} notificação(ões) de troca!`)));
+          : (rejectedForMe.length > 0 && awaitingMe.length === 0
+            ? '❌ Um pedido de troca seu foi recusado!'
+            : (certasAcceptances.length > 0 && awaitingMe.length === 0
+              ? '🔔 Um elemento aceitou uma Troca Certa!'
+              : (finalizedForMe.length > 0 && awaitingMe.length === 0
+                ? '✅ Uma troca sua foi oficializada no Calendário!'
+                : `🔔 Tem ${count} notificação(ões) de troca!`))));
       }
       lastNotifCount = count;
       lastAcceptedResponsesSignature = acceptedSig;
@@ -1035,7 +1107,8 @@
       const awaitingMe = getPendingSwapsAwaitingMe();
       const certasAcceptances = getCertasAcceptanceNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
-      if (cancelReqsForMe.length > 0 || awaitingMe.length > 0 || certasAcceptances.length > 0 || finalizedForMe.length > 0) {
+      const rejectedForMe = getRejectedSwapNotificationsForMe();
+      if (cancelReqsForMe.length > 0 || awaitingMe.length > 0 || certasAcceptances.length > 0 || finalizedForMe.length > 0 || rejectedForMe.length > 0) {
         autoOpenedNotifModalForUser = uid;
         openNotificationsModal();
       }
@@ -1758,6 +1831,7 @@
 
       const certasAcceptancesForMe = getCertasAcceptanceNotificationsForMe();
       const finalizedForMe = getFinalizedSwapNotificationsForMe();
+      const rejectedForMe = getRejectedSwapNotificationsForMe();
       const canShowBrowserPermBtn = Boolean(
         typeof window !== 'undefined' &&
         'Notification' in window &&
@@ -1776,7 +1850,7 @@
         `;
       }
 
-      if (cancelReqsForMe.length === 0 && finalizedForMe.length === 0 && certasAcceptancesForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0) {
+      if (cancelReqsForMe.length === 0 && rejectedForMe.length === 0 && finalizedForMe.length === 0 && certasAcceptancesForMe.length === 0 && awaitingMe.length === 0 && allPendingMine.length === 0) {
         html += `<p class="text-slate-400 text-center py-6">Não existem pedidos de troca pendentes.</p>`;
       } else {
         if (cancelReqsForMe.length > 0) {
@@ -1849,6 +1923,45 @@
                 </button>
               </div>
             `;
+          });
+          html += `</div>`;
+        }
+
+        if (rejectedForMe.length > 0) {
+          html += `<div class="space-y-2">
+            <h4 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-300">Pedidos de Troca Recusados (${rejectedForMe.length})</h4>`;
+          rejectedForMe.forEach((r) => {
+            const activeRejList = (r.rejectionNotifications || []).filter(
+              (n) => n && Number(n.recipientId) === Number(uid) && !n.dismissed
+            );
+            activeRejList.forEach((n) => {
+              const rejEl = getElementById(n.rejectedById);
+              const rejName = rejEl ? formatElementShortLabel(rejEl) : 'O colega';
+              const visualStart = toVisualDestrocaDateForT0Minus1(n.startDate || r.startDate, n.shiftCode1 || r.shiftCode1 || '');
+              const shift1Text = formatShiftSiglaAndLabel(n.shiftCode1 || r.shiftCode1 || r.shiftCode || '');
+              const hasDestroca = Boolean(n.endDate && n.shiftCode2);
+              const visualEnd = hasDestroca ? toVisualDestrocaDateForT0Minus1(n.endDate, n.shiftCode2) : '';
+              const shift2Text = hasDestroca ? formatShiftSiglaAndLabel(n.shiftCode2) : '';
+
+              html += `
+                <div class="bg-rose-950/50 border-2 border-rose-500/70 rounded-2xl p-3 space-y-2.5 shadow-lg">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="inline-flex items-center gap-1.5 font-extrabold text-rose-300 text-xs">
+                      <span>❌</span><span>Pedido de Troca Normal Recusado</span>
+                    </span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/40">Revertido</span>
+                  </div>
+
+                  <p class="text-xs text-slate-100 leading-relaxed bg-slate-900/70 border border-slate-800 rounded-xl p-2.5">
+                    O colega <strong>${rejName}</strong> recusou o seu pedido de troca do dia <strong>${formatDatePT(visualStart)}</strong>${shift1Text ? ` (${shift1Text})` : ''}${hasDestroca ? ` com destroca em <strong>${formatDatePT(visualEnd)}</strong> (${shift2Text})` : ''}. O estado pendente foi revertido no Calendário.
+                  </p>
+
+                  <button type="button" data-id="${r.id}" data-rej-id="${n.id || ''}" class="btn-dismiss-rejected-notif w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs transition shadow">
+                    ✓ Tomar Conhecimento e Fechar Aviso
+                  </button>
+                </div>
+              `;
+            });
           });
           html += `</div>`;
         }
@@ -2819,9 +2932,12 @@
               if (rule.targetIds.length === 1) {
                 rule.el2 = rule.targetIds[0];
               }
+              const requesterTargetId = Number(rule.requestedBy || rule.el1 || 0);
+              if (requesterTargetId > 0 && requesterTargetId !== Number(uid)) {
+                addRejectionNotificationToRule(rule, requesterTargetId, uid);
+              }
               saveState();
               if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
-              const requesterTargetId = Number(rule.requestedBy || rule.el1 || 0);
               if (requesterTargetId > 0 && requesterTargetId !== Number(uid)) {
                 dispatchImmediateSwapEmailNotification(rule, 'rejected', [requesterTargetId], { rejectedById: uid });
               }
@@ -2870,22 +2986,38 @@
             const ruleSnapshot = JSON.parse(JSON.stringify(rule));
             const requesterId = Number(ruleSnapshot.requestedBy || (ruleSnapshot.category === 'normal' ? ruleSnapshot.el1 : ruleSnapshot.elA) || 0);
             const isRequesterCancelling = requesterId > 0 && Number(uid) === requesterId;
-            if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
-            appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
-            saveState();
-            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
             if (isRequesterCancelling) {
+              if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
+              appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
+              saveState();
+              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
               const otherRecipients = getSwapParticipants(ruleSnapshot).filter((pid) => Number(pid) !== Number(uid));
               if (otherRecipients.length > 0) {
                 dispatchImmediateSwapEmailNotification(ruleSnapshot, 'cancelled', otherRecipients);
               }
-            } else if (requesterId > 0) {
-              dispatchImmediateSwapEmailNotification(ruleSnapshot, 'rejected', [requesterId], { rejectedById: uid });
+              updateNotificationsBadge(false);
+              renderActiveView();
+              openNotificationsModal();
+              showToast('Pedido de troca cancelado e removido.');
+            } else {
+              rule.status = 'rejected';
+              if (!Array.isArray(rule.rejectedBy)) rule.rejectedBy = [];
+              if (!rule.rejectedBy.map(Number).includes(Number(uid))) {
+                rule.rejectedBy.push(Number(uid));
+              }
+              if (requesterId > 0) {
+                addRejectionNotificationToRule(rule, requesterId, uid);
+              }
+              saveState();
+              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+              if (requesterId > 0) {
+                dispatchImmediateSwapEmailNotification(ruleSnapshot, 'rejected', [requesterId], { rejectedById: uid });
+              }
+              updateNotificationsBadge(false);
+              renderActiveView();
+              openNotificationsModal();
+              showToast('Pedido de troca recusado! O requerente será notificado e o calendário pendente foi revertido.');
             }
-            updateNotificationsBadge(false);
-            renderActiveView();
-            openNotificationsModal();
-            showToast('Pedido de troca recusado e removido.');
           });
         });
       });
@@ -2908,6 +3040,30 @@
                 acc.dismissedBy.push(Number(uid));
               }
             });
+            saveState();
+            if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+          }
+          updateNotificationsBadge(false);
+          openNotificationsModal();
+        });
+      });
+
+      body.querySelectorAll('.btn-dismiss-rejected-notif').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ruleId = Number(btn.dataset.id);
+          const rejId = btn.dataset.rejId || '';
+          const rule = appState.swapRules.find((r) => Number(r.id) === ruleId);
+          if (rule && Array.isArray(rule.rejectionNotifications)) {
+            rule.rejectionNotifications.forEach((n) => {
+              if (n && Number(n.recipientId) === Number(uid) && (!rejId || String(n.id || '') === String(rejId))) {
+                n.dismissed = true;
+              }
+            });
+            const hasRemainingActive = rule.rejectionNotifications.some((n) => n && !n.dismissed);
+            if (rule.status === 'rejected' && !hasRemainingActive) {
+              if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', ruleId);
+              appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== ruleId);
+            }
             saveState();
             if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
           }
