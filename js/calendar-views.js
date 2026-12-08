@@ -25,9 +25,9 @@
       if (!hasNote) return '';
       const st = getAdaptiveNoteBadgeStyle();
       const cls = compact
-        ? 'inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[8px] font-black leading-none shrink-0 shadow-xs'
-        : 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black leading-none shrink-0 shadow-xs';
-      return `<span title="Este turno tem nota" class="${cls}" style="background-color:${st.bg};color:${st.color};border:1px solid ${st.border};">📝${compact ? '' : ' NOTA'}</span>`;
+        ? 'inline-flex items-center justify-center w-3.5 h-3.5 rounded text-[8px] font-black leading-none shrink-0 shadow-xs'
+        : 'inline-flex items-center justify-center w-4 h-4 rounded text-[9px] font-black leading-none shrink-0 shadow-xs';
+      return `<span title="Este turno tem nota" class="${cls}" style="background-color:${st.bg};color:${st.color};border:1px solid ${st.border};">📝</span>`;
     }
 
     function createShiftBadgeHTML(item, sizeMode = 'normal', hasNote = false) {
@@ -38,12 +38,18 @@
       if (sizeMode === 'compact' || sizeMode === true) {
         sizeClass = 'text-[10px] px-1.5 py-0.5 leading-tight';
       } else if (sizeMode === 'individual-wide') {
-        sizeClass = 'w-full text-sm sm:text-base py-2 px-1.5 leading-none tracking-wide rounded-lg shadow-xs';
+        sizeClass = 'w-full text-sm sm:text-base py-2 px-1 leading-none tracking-wide rounded-lg shadow-xs';
       }
 
-      const notePill = renderShiftNotePillHTML(hasNote, sizeMode === 'compact' || sizeMode === true);
+      const isCompact = sizeMode === 'compact' || sizeMode === true || sizeMode === 'individual-wide';
+      const notePill = renderShiftNotePillHTML(hasNote, isCompact);
 
-      return `<span class="inline-flex items-center justify-center gap-1 font-extrabold rounded-md ${sizeClass} ${swapClass}"
+      if (sizeMode === 'individual-wide') {
+        return `<span class="relative inline-flex items-center justify-center font-extrabold rounded-md ${sizeClass} ${swapClass}"
+          style="background-color:${cfg.bg};color:${cfg.text};"><span class="truncate ${hasNote ? 'pr-3.5' : ''}">${cfg.code}</span>${hasNote ? `<span class="absolute right-1 top-1/2 -translate-y-1/2">${notePill}</span>` : ''}</span>`;
+      }
+
+      return `<span class="inline-flex items-center justify-between gap-1 font-extrabold rounded-md ${sizeClass} ${swapClass}"
         style="background-color:${cfg.bg};color:${cfg.text};"><span>${cfg.code}</span>${notePill}</span>`;
     }
 
@@ -285,11 +291,10 @@
                 }
                 const notePill = renderShiftNotePillHTML(hasItemNote, true);
                 content.innerHTML += `
-                  <div class="w-full flex flex-col items-center justify-center rounded-lg px-1 py-1 leading-tight shadow-xs ${swapClass}"
+                  <div class="relative w-full flex flex-col items-center justify-center rounded-lg px-1 py-1 leading-tight shadow-xs ${swapClass}"
                     style="background-color:${cfg.bg};color:${cfg.text};">
-                    <span class="inline-flex items-center justify-center gap-1 text-xs sm:text-sm font-extrabold tracking-wide">
-                      <span>${cfg.code}</span>${notePill}
-                    </span>
+                    <span class="text-xs sm:text-sm font-extrabold tracking-wide truncate max-w-full ${hasItemNote ? 'pr-3.5' : ''}">${cfg.code}</span>
+                    ${hasItemNote ? `<span class="absolute right-1 top-1">${notePill}</span>` : ''}
                     ${subLineHtml ? `<span class="text-[8.5px] sm:text-[9px] font-bold opacity-95 truncate max-w-full">${subLineHtml}</span>` : ''}
                   </div>
                 `;
@@ -496,8 +501,8 @@
                 swapText = ` <span class="font-semibold opacity-95">• Fazer a ${ownerFull} [${cfg.code}]</span>`;
               }
             }
-            return `<span class="inline-flex items-center gap-1 font-extrabold rounded-md text-[10px] px-1.5 py-0.5 leading-tight ${swapClass}"
-              style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}${swapText}</span>`;
+            return `<span class="inline-flex items-center justify-between gap-1 font-extrabold rounded-md text-[10px] px-1.5 py-0.5 leading-tight ${swapClass}"
+              style="background-color:${cfg.bg};color:${cfg.text};"><span>${cfg.code}${swapText}</span>${notePill}</span>`;
           }).join('');
 
           if (appState.displayMode !== 'individual' && items.length > 0) {
@@ -688,8 +693,8 @@
               swapText = ` <span class="font-semibold opacity-95">• Fazer a ${ownerFull} [${cfg.code}]</span>`;
             }
           }
-          return `<span class="inline-flex items-center gap-1 font-extrabold rounded-md text-xs px-2 py-0.5 leading-tight ${swapClass}"
-            style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}${swapText}</span>`;
+          return `<span class="inline-flex items-center justify-between gap-1.5 font-extrabold rounded-md text-xs px-2 py-0.5 leading-tight ${swapClass}"
+            style="background-color:${cfg.bg};color:${cfg.text};"><span>${cfg.code}${swapText}</span>${notePill}</span>`;
         }).join('');
 
         const row = document.createElement('div');
