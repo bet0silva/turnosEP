@@ -2499,17 +2499,8 @@
             return;
           }
 
-          const shiftToCover = rule.shiftCode1 || rule.shiftCode || '';
-          const hasValidRespPayback = Boolean(
-            chosenResp.endDate &&
-            chosenResp.shiftCode2 &&
-            canRequesterPayBackSwapOnDate(rule.el1, chosenCandId, rule.startDate, toVisualDestrocaDateForT0Minus1(chosenResp.endDate, chosenResp.shiftCode2), rule.shiftCode1 || rule.shiftCode || '')
-          );
-
-          if (!hasValidRespPayback && !canElementCoverShiftOnDate(chosenCandId, shiftToCover, rule.startDate)) {
-            showToast('O elemento escolhido já não cumpre os critérios na Data da Troca.');
-            return;
-          }
+          const finalEndDate = chosenResp.endDate || rule.endDate || '';
+          const finalShiftCode2 = chosenResp.shiftCode2 || rule.shiftCode2 || '';
 
           if (!Array.isArray(rule.originalTargetIds) || rule.originalTargetIds.length === 0) {
             rule.originalTargetIds = Array.isArray(rule.targetIds) && rule.targetIds.length > 0
@@ -2519,9 +2510,11 @@
           rule.el2 = chosenCandId;
           rule.targetIds = [chosenCandId];
           rule.isBroadcast = false;
-          if (chosenResp.endDate && chosenResp.shiftCode2) {
-            rule.endDate = chosenResp.endDate;
-            rule.shiftCode2 = chosenResp.shiftCode2;
+          if (finalEndDate) {
+            rule.endDate = finalEndDate;
+          }
+          if (finalShiftCode2) {
+            rule.shiftCode2 = finalShiftCode2;
           }
           rule.approvals = { [Number(rule.el1)]: true, [chosenCandId]: true };
           rule.status = 'approved';
@@ -2530,8 +2523,8 @@
             requesterId: Number(rule.el1),
             startDate: rule.startDate || '',
             shiftCode1: rule.shiftCode1 || rule.shiftCode || '',
-            endDate: chosenResp.endDate || rule.endDate || '',
-            shiftCode2: chosenResp.shiftCode2 || rule.shiftCode2 || '',
+            endDate: finalEndDate,
+            shiftCode2: finalShiftCode2,
             createdAt: new Date().toISOString(),
             dismissed: false
           };
