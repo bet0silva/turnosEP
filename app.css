@@ -104,83 +104,83 @@ body.light-theme .day-block .text-white {
 
 /* ==================== AURÉOLAS & SÍMBOLOS DE TROCAS ==================== */
 
-/* Trocas Certas (1/2 e 2/4) — Auréola Amarela grossa */
+/* Trocas Certas (1/2 e 2/4) — Auréola Amarela grossa + símbolo ↻ */
 .swap-circle-badge,
 .swap-folga-badge {
   position: relative;
-  box-shadow: 0 0 0 4px #facc15, 0 0 12px rgba(250, 204, 21, 0.95);
+  box-shadow: 0 0 0 4.5px #facc15, 0 0 14px rgba(250, 204, 21, 0.95);
 }
 
 .swap-circle-badge::after,
 .swap-folga-badge::after {
   content: '↻';
   position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 14px;
-  height: 14px;
+  top: -6px;
+  right: -6px;
+  width: 15px;
+  height: 15px;
   border-radius: 9999px;
   background-color: #facc15;
   color: #0f172a;
   font-size: 9px;
   font-weight: 900;
-  line-height: 14px;
+  line-height: 15px;
   text-align: center;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   pointer-events: none;
   z-index: 5;
 }
 
-/* Trocas Normais — Auréola Vermelha igualmente grossa */
+/* Trocas Normais — Auréola Vermelha grossa + símbolo ↻ */
 .swap-normal-circle-badge,
 .swap-normal-folga-badge {
   position: relative;
-  box-shadow: 0 0 0 4px #ef4444, 0 0 12px rgba(239, 68, 68, 0.95);
+  box-shadow: 0 0 0 4.5px #ef4444, 0 0 14px rgba(239, 68, 68, 0.95);
 }
 
 .swap-normal-circle-badge::after,
 .swap-normal-folga-badge::after {
   content: '↻';
   position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 14px;
-  height: 14px;
+  top: -6px;
+  right: -6px;
+  width: 15px;
+  height: 15px;
   border-radius: 9999px;
   background-color: #ef4444;
   color: #ffffff;
   font-size: 9px;
   font-weight: 900;
-  line-height: 14px;
+  line-height: 15px;
   text-align: center;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   pointer-events: none;
   z-index: 5;
 }
 
-/* Trocas Pendentes */
+/* Trocas Pendentes — Contorno tracejado grosso + símbolo ⏳ */
 .swap-pending-badge {
   position: relative;
-  outline: 2px dashed #fb923c;
+  outline: 3.5px dashed #fb923c;
   outline-offset: -1px;
-  box-shadow: 0 0 6px rgba(251, 146, 60, 0.65);
+  box-shadow: 0 0 10px rgba(251, 146, 60, 0.85);
 }
 
 .swap-pending-badge::after {
   content: '⏳';
   position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 14px;
-  height: 14px;
+  top: -6px;
+  right: -6px;
+  width: 15px;
+  height: 15px;
   border-radius: 9999px;
   background-color: #fb923c;
   color: #0f172a;
   font-size: 8px;
   font-weight: 900;
-  line-height: 14px;
+  line-height: 15px;
   text-align: center;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   pointer-events: none;
   z-index: 5;
 }

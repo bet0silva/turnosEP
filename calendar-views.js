@@ -144,7 +144,11 @@
       const scaleLabel = useScaleName ? formatElementScaleNameOnly(el) : formatElementScaleOnly(el);
 
       const widthClass = isFullWidthMonth ? 'w-full' : (useScaleName ? 'min-w-[118px]' : 'min-w-[92px]');
-      const swapOutline = hasAnyPending ? 'ring-2 ring-orange-400 border border-dashed border-orange-200' : (hasAnyNormalSwap ? 'ring-[3px] ring-red-500' : (hasAnySwap ? 'ring-[3px] ring-amber-400' : ''));
+      const swapOutline = hasAnyPending
+        ? 'ring-[3px] ring-orange-400 border border-dashed border-orange-200'
+        : (hasAnyNormalSwap
+          ? 'ring-[4px] ring-red-500 shadow-[0_0_12px_rgba(239,68,68,0.95)]'
+          : (hasAnySwap ? 'ring-[4px] ring-amber-400 shadow-[0_0_12px_rgba(250,204,21,0.95)]' : ''));
       const swapSymbol = hasAnyPending ? ' <span class="text-xs sm:text-sm font-black">⏳</span>' : (hasAnySwap ? ' <span class="text-xs sm:text-sm font-black">↻</span>' : '');
       const noteBadge = renderShiftNotePillHTML(hasAnyShiftNote, true);
 

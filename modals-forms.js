@@ -5106,7 +5106,6 @@
       appState.focusedDate = formatDateISO(new Date());
       saveState(true);
       syncControlsUI();
-      if (typeof updateNotificationsBadge === 'function') updateNotificationsBadge(false);
       renderActiveView();
       maybeAutoOpenNotificationsOnStartup();
     });
