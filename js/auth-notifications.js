@@ -963,6 +963,16 @@
           drawerBadge.classList.add('hidden');
         }
       }
+      const pendingSwapsCount = isGuest() ? 0 : getPendingSwapsRequestedByOrInvolvingMe().length;
+      const pendingSwapsBadge = document.getElementById('pendingSwapsBadgeCount');
+      if (pendingSwapsBadge) {
+        if (pendingSwapsCount > 0) {
+          pendingSwapsBadge.textContent = String(pendingSwapsCount);
+          pendingSwapsBadge.classList.remove('hidden');
+        } else {
+          pendingSwapsBadge.classList.add('hidden');
+        }
+      }
       const uidNow = getCurrentUserId();
       const acceptedSig = uidNow
         ? awaitingMe.map((r) => `${r.id}:${getAcceptedBroadcastResponsesForRequester(r, uidNow).map((x) => x.elementId).join(',')}`).join('|')
@@ -1028,9 +1038,9 @@
       }
       const el = !guest && currentUser && currentUser.id ? getElementById(currentUser.id) : null;
 
-      // Exclusivos do Administrador (Nível 1): Backup e Convidados (Nível 3)
-      document.querySelectorAll('[data-nav="backup"], [data-nav="guests"]').forEach((btn) => {
-        btn.classList.toggle('hidden', !admin);
+      // Exclusivos do Administrador (Nível 1): Backup, Convidados (Nível 3) e Sync Drive (Script)
+      document.querySelectorAll('[data-nav="backup"], [data-nav="guests"], [data-nav="script-sync"], #btnOpenScriptSync, #drawerAdminDivider').forEach((elItem) => {
+        elItem.classList.toggle('hidden', !admin);
       });
 
       // Nível 3 (Convidado) NÃO vê os botões rápidos de Elementos, Escala e Trocas
