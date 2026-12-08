@@ -763,7 +763,21 @@
       const holidayName = getHolidayName(dateISO);
 
       document.getElementById('dayModalTitle').textContent = `${wdName}, ${formatDatePT(dateISO)}${holidayName ? ` • ${holidayName}` : ''}`;
-      document.getElementById('dayModalSubtitle').textContent = 'Turnos dos elementos com trocas e notas';
+      const dayNormalSwaps = !isGuest()
+        ? (appState.swapRules || []).filter((r) => r && r.category === 'normal' && isSwapRuleVisibleInCalendar(r) && (r.startDate === dateISO || r.endDate === dateISO))
+        : [];
+      const dayModalSubEl = document.getElementById('dayModalSubtitle');
+      if (dayNormalSwaps.length > 0) {
+        dayModalSubEl.innerHTML = `Turnos dos elementos com trocas e notas • <button type="button" id="btnDayModalOpenNormalSwaps" class="text-amber-300 hover:text-amber-200 font-bold underline">Ver Troca Normal no Menu Trocas (${dayNormalSwaps.length})</button>`;
+        setTimeout(() => {
+          document.getElementById('btnDayModalOpenNormalSwaps')?.addEventListener('click', () => {
+            closeDayModal();
+            openNormalSwapFromCalendarDay(dateISO, dayNormalSwaps[0].id);
+          });
+        }, 0);
+      } else {
+        dayModalSubEl.textContent = 'Turnos dos elementos com trocas e notas';
+      }
 
       const body = document.getElementById('dayModalBody');
       if (appState.elements.length === 0) {
@@ -2881,6 +2895,33 @@
       if (btnAll) btnAll.className = swapsFilterMode === 'all' ? activeCls : inactiveCls;
     }
 
+    let selectedNormalSwapId = null;
+    let normalSwapCalYear = null;
+    let normalSwapCalMonth = null;
+
+    function openNormalSwapFromCalendarDay(dateISO, preferredRuleId = null) {
+      if (isGuest()) return;
+      openSwapsModal();
+      activeSwapCategory = 'normal';
+      updateSwapCategoryUI();
+      if (preferredRuleId) {
+        focusNormalSwapInCalendar(Number(preferredRuleId));
+        return;
+      }
+      const match = (appState.swapRules || [])
+        .filter((r) => r && r.category === 'normal' && isSwapRuleVisibleInCalendar(r) && (r.startDate === dateISO || r.endDate === dateISO))
+        .sort((a, b) => Number(b.id) - Number(a.id))[0];
+      if (match) {
+        focusNormalSwapInCalendar(Number(match.id));
+      } else if (dateISO) {
+        const d = parseDateISO(dateISO);
+        normalSwapCalYear = d.getFullYear();
+        normalSwapCalMonth = d.getMonth();
+        renderNormalSwapInteractiveView();
+      }
+    }
+    window.openNormalSwapFromCalendarDay = openNormalSwapFromCalendarDay;
+
     function openSwapsModal() {
       if (appState.elements.length < 2) {
         showToast('Registe pelo menos 2 elementos no menu Elementos para efetuar trocas.');
@@ -2911,6 +2952,360 @@
       document.getElementById('swapsModal').classList.add('hidden');
     }
 
+    function getNormalSwapShiftsSummary(rule) {
+      const c1Raw = String(rule.shiftCode1 || rule.shiftCode || '').split('|')[0].trim();
+      const c1Codes = parseShiftCodesList(c1Raw);
+      const s1Sigla = c1Codes.length > 0
+        ? c1Codes.map((c) => getShiftConfig(c).code).join('+')
+        : (c1Raw && c1Raw !== 'AUTO' ? getShiftConfig(c1Raw).code : 'Turno');
+      const s1Hours = c1Codes.length === 1 ? (getShiftConfig(c1Codes[0]).hours || '') : '';
+      const s1PrimaryCode = c1Codes[0] || c1Raw || 'T1';
+
+      const rawC2 = String(rule.shiftCode2 || '').trim();
+      const [c2Clean, c2Src] = rawC2.includes('|')
+        ? rawC2.split('|')
+        : [rawC2, (rule.startDate && rule.endDate && rule.startDate === rule.endDate ? 'TROCA' : 'DESTROCA')];
+      const c2Codes = parseShiftCodesList(c2Clean);
+      const s2Sigla = c2Codes.length > 0
+        ? c2Codes.map((c) => getShiftConfig(c).code).join('+')
+        : (c2Clean && c2Clean !== 'AUTO' ? getShiftConfig(c2Clean).code : '');
+      const s2Hours = c2Codes.length === 1 ? (getShiftConfig(c2Codes[0]).hours || '') : '';
+      const s2PrimaryCode = c2Codes[0] || c2Clean || '';
+
+      return {
+        s1Sigla,
+        s1Hours,
+        s1PrimaryCode,
+        s2Sigla,
+        s2Hours,
+        s2PrimaryCode,
+        isSameDay: Boolean(rule.endDate && (c2Src === 'TROCA' || rule.startDate === rule.endDate))
+      };
+    }
+
+    function getNormalSwapElementsSummary(rule) {
+      const e1 = getElementById(rule.el1);
+      const e2 = rule.el2 ? getElementById(rule.el2) : null;
+      const acceptedEls = Array.isArray(rule.acceptedBy)
+        ? rule.acceptedBy.map((a) => getElementById(a && a.elementId)).filter(Boolean)
+        : [];
+      const targetEls = Array.isArray(rule.targetIds)
+        ? rule.targetIds.map((id) => getElementById(id)).filter(Boolean)
+        : [];
+
+      const e1Short = e1 ? formatElementShortLabel(e1) : 'Elemento 1';
+      let e2Short = 'A aguardar aceitação';
+      if (e2) {
+        e2Short = formatElementShortLabel(e2);
+      } else if (acceptedEls.length > 0) {
+        e2Short = `Aceite por: ${acceptedEls.map((el) => formatElementShortLabel(el)).join(', ')}`;
+      } else if (targetEls.length > 1) {
+        e2Short = `${targetEls.length} elegíveis (${targetEls.slice(0, 2).map((el) => getFirstAndLastName(el.name)).join(', ')}${targetEls.length > 2 ? '…' : ''})`;
+      } else if (targetEls.length === 1) {
+        e2Short = formatElementShortLabel(targetEls[0]);
+      }
+
+      return { e1, e2, acceptedEls, targetEls, e1Short, e2Short };
+    }
+
+    function focusNormalSwapInCalendar(ruleId) {
+      const rule = (appState.swapRules || []).find((r) => Number(r.id) === Number(ruleId) && r.category === 'normal');
+      if (!rule) return;
+      selectedNormalSwapId = Number(rule.id);
+      const refISO = rule.startDate || appState.focusedDate || formatDateISO(new Date());
+      const d = parseDateISO(refISO);
+      normalSwapCalYear = d.getFullYear();
+      normalSwapCalMonth = d.getMonth();
+      renderActiveSwapsList();
+      document.getElementById('normalSwapsInteractiveSection')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function renderNormalSwapDetailCard(rule) {
+      const detailEl = document.getElementById('normalSwapDetailCard');
+      if (!detailEl) return;
+
+      if (!rule) {
+        detailEl.innerHTML = `
+          <div class="bg-slate-950/75 border border-slate-800 rounded-xl px-3 py-2 text-[11px] text-slate-400">
+            Clique numa Troca Normal da lista abaixo para visualizar os dias no calendário, os elementos envolvidos e o turno.
+          </div>
+        `;
+        return;
+      }
+
+      const shifts = getNormalSwapShiftsSummary(rule);
+      const elsInfo = getNormalSwapElementsSummary(rule);
+      const cfg1 = getShiftConfig(shifts.s1PrimaryCode);
+      const cfg2 = shifts.s2PrimaryCode ? getShiftConfig(shifts.s2PrimaryCode) : null;
+
+      const t0M1 = getUserT1Minus1();
+      const visStart = toVisualDestrocaDateForT0Minus1(rule.startDate, rule.shiftCode1 || rule.shiftCode || '');
+      const visEnd = rule.endDate ? toVisualDestrocaDateForT0Minus1(rule.endDate, rule.shiftCode2 || '') : '';
+
+      const trocaDateStr = rule.startDate
+        ? `${formatDatePT(rule.startDate)}${t0M1 && visStart && visStart !== rule.startDate ? ` (T0-1: ${formatDatePT(visStart)})` : ''}`
+        : '—';
+      const destrocaDateStr = rule.endDate
+        ? `${formatDatePT(rule.endDate)}${t0M1 && visEnd && visEnd !== rule.endDate ? ` (T0-1: ${formatDatePT(visEnd)})` : ''}`
+        : 'Sem destroca / por definir';
+
+      const isPending = isSwapRulePending(rule);
+      const parts = getSwapParticipants(rule);
+      const approvedCount = parts.filter((pid) => rHasApproval(rule, pid)).length;
+      const statusBadge = isPending
+        ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-400/40">⏳ Por autorizar (${approvedCount}/${parts.length})</span>`
+        : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">✓ Autorizada</span>`;
+
+      detailEl.innerHTML = `
+        <div class="bg-slate-950/95 border border-amber-400/50 rounded-xl p-2.5 space-y-2 shadow">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="inline-flex items-center font-extrabold text-[11px] px-2 py-0.5 rounded-md shadow-xs"
+                style="background-color:${cfg1.bg};color:${cfg1.text};">
+                ${shifts.s1Sigla}${shifts.s1Hours ? ` • ${shifts.s1Hours}` : ''}
+              </span>
+              ${shifts.s2Sigla && cfg2 ? `
+                <span class="text-xs font-extrabold text-amber-300">${shifts.isSameDay ? '+' : '⇄'}</span>
+                <span class="inline-flex items-center font-extrabold text-[11px] px-2 py-0.5 rounded-md shadow-xs"
+                  style="background-color:${cfg2.bg};color:${cfg2.text};">
+                  ${shifts.s2Sigla}${shifts.s2Hours ? ` • ${shifts.s2Hours}` : ''}
+                </span>
+              ` : ''}
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${statusBadge}
+              <button type="button" data-pdf-id="${rule.id}"
+                class="btn-detail-open-pdf px-2 py-0.5 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 border border-sky-400/40 text-sky-200 text-[10px] font-bold transition">
+                📄 Folha PDF
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+            <div class="bg-slate-900/90 border border-amber-500/35 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-1">
+              <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Dia da Troca</div>
+                <div class="text-white font-extrabold">${trocaDateStr}</div>
+              </div>
+              ${rule.startDate ? `<button type="button" data-jump-date="${rule.startDate}" class="btn-jump-normal-swap-date px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/35 text-[10px] font-bold text-amber-200">Ir</button>` : ''}
+            </div>
+            <div class="bg-slate-900/90 border border-emerald-500/35 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-1">
+              <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">${shifts.isSameDay ? 'Troca no Mesmo Dia (6/7)' : 'Dia da Destroca'}</div>
+                <div class="text-white font-extrabold">${destrocaDateStr}</div>
+              </div>
+              ${rule.endDate && rule.endDate !== rule.startDate ? `<button type="button" data-jump-date="${rule.endDate}" class="btn-jump-normal-swap-date px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/35 text-[10px] font-bold text-emerald-200">Ir</button>` : ''}
+            </div>
+          </div>
+
+          <div class="bg-slate-900/70 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 flex flex-wrap items-center gap-1.5">
+            <span class="text-slate-400 font-semibold">Elementos envolvidos:</span>
+            <strong class="text-white">${elsInfo.e1Short}</strong>
+            <span class="text-amber-300 font-extrabold">${shifts.isSameDay ? '→' : '↔'}</span>
+            <strong class="text-sky-200">${elsInfo.e2Short}</strong>
+          </div>
+        </div>
+      `;
+
+      detailEl.querySelector('.btn-detail-open-pdf')?.addEventListener('click', () => {
+        openSwapPdfModal(Number(rule.id));
+      });
+
+      detailEl.querySelectorAll('.btn-jump-normal-swap-date').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetISO = btn.dataset.jumpDate;
+          if (!targetISO) return;
+          const d = parseDateISO(targetISO);
+          normalSwapCalYear = d.getFullYear();
+          normalSwapCalMonth = d.getMonth();
+          renderNormalSwapCalendar(rule, getFilteredNormalSwapsForCalendar());
+        });
+      });
+    }
+
+    function rHasApproval(rule, pid) {
+      return Boolean(rule && rule.approvals && rule.approvals[pid] === true);
+    }
+
+    function getFilteredNormalSwapsForCalendar() {
+      return (appState.swapRules || []).filter((r) => {
+        if (!r || r.category !== 'normal') return false;
+        if (r.status === 'rejected') return false;
+        if (swapsFilterMode === 'individual' && swapsFilterElementId) {
+          const targetId = Number(swapsFilterElementId);
+          const inTargets = Array.isArray(r.targetIds) && r.targetIds.map(Number).includes(targetId);
+          const inAccepted = Array.isArray(r.acceptedBy) && r.acceptedBy.some((a) => Number(a && a.elementId) === targetId);
+          return Number(r.el1) === targetId || Number(r.el2) === targetId || inTargets || inAccepted;
+        }
+        return true;
+      });
+    }
+
+    function renderNormalSwapCalendar(selectedRule, normalSwapsPool) {
+      const calContainer = document.getElementById('normalSwapCalendarContainer');
+      if (!calContainer) return;
+
+      const refISO = (selectedRule && selectedRule.startDate)
+        || (normalSwapsPool[0] && normalSwapsPool[0].startDate)
+        || appState.focusedDate
+        || formatDateISO(new Date());
+      const refObj = parseDateISO(refISO);
+
+      if (normalSwapCalYear === null || normalSwapCalMonth === null) {
+        normalSwapCalYear = refObj.getFullYear();
+        normalSwapCalMonth = refObj.getMonth();
+      }
+
+      const year = normalSwapCalYear;
+      const monthIndex = normalSwapCalMonth;
+      const firstDay = new Date(year, monthIndex, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+
+      const swapsByDate = new Map();
+      (normalSwapsPool || []).forEach((r) => {
+        if (r.startDate) {
+          if (!swapsByDate.has(r.startDate)) swapsByDate.set(r.startDate, []);
+          swapsByDate.get(r.startDate).push(r);
+        }
+        if (r.endDate && r.endDate !== r.startDate) {
+          if (!swapsByDate.has(r.endDate)) swapsByDate.set(r.endDate, []);
+          swapsByDate.get(r.endDate).push(r);
+        }
+      });
+
+      const contextElId = selectedRule
+        ? Number(selectedRule.el1 || selectedRule.el2 || 0)
+        : Number(swapsFilterElementId || appState.selectedElement || 0);
+
+      let cellsHtml = '';
+      for (let i = 0; i < startOffset; i++) {
+        cellsHtml += `<div class="h-9"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateISO = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const isTrocaDay = Boolean(selectedRule && selectedRule.startDate === dateISO);
+        const isDestrocaDay = Boolean(selectedRule && selectedRule.endDate === dateISO);
+        const daySwaps = swapsByDate.get(dateISO) || [];
+        const hasAnySwapOnDay = daySwaps.length > 0;
+
+        const dayItems = contextElId ? getDayItemsForElement(contextElId, dateISO) : [];
+        const baseShiftTxt = dayItems.map((it) => getShiftConfig(it.code).code).filter(Boolean).join('+') || '—';
+
+        let cls = 'h-9 w-full rounded-md text-[10px] font-semibold flex flex-col items-center justify-center leading-tight px-0.5 transition ';
+        let subCls = 'text-slate-400';
+        let subText = baseShiftTxt;
+
+        if (isTrocaDay && isDestrocaDay) {
+          cls += 'bg-amber-400 text-slate-950 font-extrabold ring-2 ring-emerald-400 cursor-pointer shadow';
+          subCls = 'text-slate-950';
+          subText = 'Troca 6/7';
+        } else if (isTrocaDay) {
+          const shifts = getNormalSwapShiftsSummary(selectedRule);
+          cls += 'bg-amber-400 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer shadow';
+          subCls = 'text-slate-950';
+          subText = `Troca ${shifts.s1Sigla}`;
+        } else if (isDestrocaDay) {
+          const shifts = getNormalSwapShiftsSummary(selectedRule);
+          cls += 'bg-emerald-500 text-slate-950 font-extrabold ring-2 ring-white cursor-pointer shadow';
+          subCls = 'text-emerald-950';
+          subText = shifts.s2Sigla ? `Destr. ${shifts.s2Sigla}` : 'Destroca';
+        } else if (hasAnySwapOnDay) {
+          cls += 'bg-slate-800 hover:bg-slate-700 text-amber-200 border border-amber-500/45 cursor-pointer';
+          subCls = 'text-amber-300';
+          subText = daySwaps.length > 1 ? `${daySwaps.length} trocas` : 'Troca';
+        } else {
+          cls += 'bg-slate-950/65 text-slate-400 border border-slate-800/80 cursor-default';
+        }
+
+        const clickRuleAttr = hasAnySwapOnDay ? `data-pick-rule-id="${daySwaps[0].id}"` : '';
+        const titleAttr = hasAnySwapOnDay
+          ? `${formatDatePT(dateISO)} • ${daySwaps.length} troca(s) normal(is) — clique para selecionar`
+          : formatDatePT(dateISO);
+
+        cellsHtml += `
+          <button type="button" ${clickRuleAttr} title="${titleAttr}" class="norm-swap-cal-cell ${cls}">
+            <span>${d}</span>
+            <span class="w-full truncate text-center text-[7.5px] font-black tracking-tight ${subCls}">${subText}</span>
+          </button>
+        `;
+      }
+
+      calContainer.innerHTML = `
+        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2 space-y-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <button type="button" id="btnNormSwapCalPrev" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">◀</button>
+            <span class="text-[10px] font-extrabold text-white">
+              ${MONTH_NAMES[monthIndex]} ${year}
+            </span>
+            <button type="button" id="btnNormSwapCalNext" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold">▶</button>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400">
+            <div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div><div>D</div>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5">
+            ${cellsHtml}
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[9px] text-slate-300 pt-0.5">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span> Troca</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Destroca</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-slate-800 border border-amber-500/45 inline-block"></span> Outros dias com troca</span>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('btnNormSwapCalPrev')?.addEventListener('click', () => {
+        const prevD = new Date(year, monthIndex - 1, 1);
+        normalSwapCalYear = prevD.getFullYear();
+        normalSwapCalMonth = prevD.getMonth();
+        renderNormalSwapCalendar(selectedRule, normalSwapsPool);
+      });
+
+      document.getElementById('btnNormSwapCalNext')?.addEventListener('click', () => {
+        const nextD = new Date(year, monthIndex + 1, 1);
+        normalSwapCalYear = nextD.getFullYear();
+        normalSwapCalMonth = nextD.getMonth();
+        renderNormalSwapCalendar(selectedRule, normalSwapsPool);
+      });
+
+      calContainer.querySelectorAll('.norm-swap-cal-cell[data-pick-rule-id]').forEach((cellBtn) => {
+        cellBtn.addEventListener('click', () => {
+          const pickedRuleId = Number(cellBtn.dataset.pickRuleId);
+          if (pickedRuleId) {
+            focusNormalSwapInCalendar(pickedRuleId);
+          }
+        });
+      });
+    }
+
+    function renderNormalSwapInteractiveView(sortedNormalSwaps) {
+      const wrap = document.getElementById('normalSwapsInteractiveSection');
+      if (!wrap) return;
+
+      if (activeSwapCategory !== 'normal') {
+        wrap.classList.add('hidden');
+        return;
+      }
+
+      wrap.classList.remove('hidden');
+      const pool = Array.isArray(sortedNormalSwaps) ? sortedNormalSwaps : getFilteredNormalSwapsForCalendar();
+
+      let selectedRule = pool.find((r) => Number(r.id) === Number(selectedNormalSwapId)) || null;
+      if (!selectedRule && pool.length > 0) {
+        selectedRule = pool[0];
+        selectedNormalSwapId = Number(selectedRule.id);
+        const d = parseDateISO(selectedRule.startDate || formatDateISO(new Date()));
+        normalSwapCalYear = d.getFullYear();
+        normalSwapCalMonth = d.getMonth();
+      } else if (!selectedRule) {
+        selectedNormalSwapId = null;
+      }
+
+      renderNormalSwapDetailCard(selectedRule);
+      renderNormalSwapCalendar(selectedRule, pool);
+    }
+
     function renderActiveSwapsList() {
       const list = document.getElementById('activeSwapsList');
       const filteredSwaps = appState.swapRules.filter((r) => {
@@ -2918,7 +3313,9 @@
         if (swapsFilterMode === 'individual' && swapsFilterElementId) {
           const targetId = Number(swapsFilterElementId);
           if (r.category === 'normal') {
-            return Number(r.el1) === targetId || Number(r.el2) === targetId;
+            const inTargets = Array.isArray(r.targetIds) && r.targetIds.map(Number).includes(targetId);
+            const inAccepted = Array.isArray(r.acceptedBy) && r.acceptedBy.some((a) => Number(a && a.elementId) === targetId);
+            return Number(r.el1) === targetId || Number(r.el2) === targetId || inTargets || inAccepted;
           }
           if (r.category === 'certas') {
             return Number(r.elA) === targetId || Number(r.elB) === targetId || Number(r.elC) === targetId;
@@ -2927,7 +3324,18 @@
         return true;
       });
 
-      if (filteredSwaps.length === 0) {
+      const sortedSwaps = [...filteredSwaps].sort((a, b) => {
+        if (b.startDate !== a.startDate) return b.startDate.localeCompare(a.startDate);
+        return Number(b.id) - Number(a.id);
+      });
+
+      if (activeSwapCategory === 'normal') {
+        renderNormalSwapInteractiveView(sortedSwaps);
+      } else {
+        document.getElementById('normalSwapsInteractiveSection')?.classList.add('hidden');
+      }
+
+      if (sortedSwaps.length === 0) {
         const emptyLabel = swapsFilterMode === 'individual'
           ? (activeSwapCategory === 'normal'
             ? 'Nenhuma Troca Normal aplicada para este elemento.'
@@ -2939,51 +3347,7 @@
         return;
       }
 
-      const sortedSwaps = [...filteredSwaps].sort((a, b) => {
-        if (b.startDate !== a.startDate) return b.startDate.localeCompare(a.startDate);
-        return Number(b.id) - Number(a.id);
-      });
-
       list.innerHTML = sortedSwaps.map((r) => {
-        let title = '';
-        let desc = '';
-        if (r.category === 'normal') {
-          const e1 = getElementById(r.el1);
-          const e2 = getElementById(r.el2);
-          const c1 = r.shiftCode1 || r.shiftCode;
-          const rawC2 = String(r.shiftCode2 || r.shiftCode || '');
-          const [c2Clean, c2Src] = rawC2.includes('|')
-            ? rawC2.split('|')
-            : [rawC2, (r.startDate === r.endDate ? 'TROCA' : 'DESTROCA')];
-          const formatMultiSigla = (raw) => {
-            const list = parseShiftCodesList(raw);
-            if (list.length > 0) return list.map((x) => getShiftConfig(x).code).join('+');
-            return raw && raw !== 'AUTO' ? getShiftConfig(raw).code : 'Turno';
-          };
-          const s1Label = formatMultiSigla(c1);
-          const s2Label = formatMultiSigla(c2Clean);
-          if (!r.endDate) {
-            const targetCount = Array.isArray(r.targetIds) ? r.targetIds.length : 0;
-            const targetLabel = e2
-              ? getFirstAndLastName(e2.name)
-              : (targetCount > 1 ? `${targetCount} elementos notificados` : 'A aguardar aceitação');
-            title = `Troca Normal (${s1Label}) — Sem Destroca`;
-            desc = `${e1 ? getFirstAndLastName(e1.name) : 'El.1'} → ${targetLabel} • Troca: ${formatDatePT(r.startDate)}`;
-          } else if (c2Src === 'TROCA' || r.startDate === r.endDate) {
-            title = `Troca 6/7 (${s1Label} + ${s2Label})`;
-            desc = `${e1 ? getFirstAndLastName(e1.name) : 'El.1'} acumula ${s2Label} de ${e2 ? getFirstAndLastName(e2.name) : 'El.2'} • Data: ${formatDatePT(r.startDate)}`;
-          } else {
-            title = `Troca Normal (${s1Label} ↔ ${s2Label})`;
-            desc = `${e1 ? getFirstAndLastName(e1.name) : 'El.1'} ↔ ${e2 ? getFirstAndLastName(e2.name) : 'El.2'} • Troca: ${formatDatePT(r.startDate)} | Destroca: ${formatDatePT(r.endDate)}`;
-          }
-        } else {
-          const eA = getElementById(r.elA);
-          const eB = getElementById(r.elB);
-          const eC = getElementById(r.elC);
-          title = r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`;
-          desc = `A: ${eA ? getFirstAndLastName(eA.name) : 'A'} | B: ${eB ? getFirstAndLastName(eB.name) : 'B'} | C: ${eC ? getFirstAndLastName(eC.name) : 'C'} • ${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`;
-        }
-
         const isPending = isSwapRulePending(r);
         const parts = getSwapParticipants(r);
         const approvedCount = parts.filter((pid) => r.approvals && r.approvals[pid] === true).length;
@@ -2991,6 +3355,71 @@
           ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-400/40">⏳ Por autorizar (${approvedCount}/${parts.length})</span>`
           : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">✓ Autorizada</span>`;
         const canDeleteThisSwap = isAdmin() || parts.includes(getCurrentUserId());
+
+        if (r.category === 'normal') {
+          const shifts = getNormalSwapShiftsSummary(r);
+          const elsInfo = getNormalSwapElementsSummary(r);
+          const cfg1 = getShiftConfig(shifts.s1PrimaryCode);
+          const cfg2 = shifts.s2PrimaryCode ? getShiftConfig(shifts.s2PrimaryCode) : null;
+          const isSelectedCard = Number(selectedNormalSwapId) === Number(r.id);
+
+          let typeLabel = `Troca Normal`;
+          let datesHtml = '';
+          if (!r.endDate) {
+            typeLabel = `Troca Normal • Sem Destroca`;
+            datesHtml = `<span class="text-amber-200 font-bold">📅 Troca: ${formatDatePT(r.startDate)}</span> <span class="text-slate-400">• Destroca: Por definir</span>`;
+          } else if (shifts.isSameDay) {
+            typeLabel = `Troca 6/7 (Mesmo Dia)`;
+            datesHtml = `<span class="text-amber-200 font-bold">📅 Data: ${formatDatePT(r.startDate)}</span>`;
+          } else {
+            datesHtml = `<span class="text-amber-200 font-bold">📅 Troca: ${formatDatePT(r.startDate)}</span> <span class="text-slate-500 mx-1">|</span> <span class="text-emerald-300 font-bold">🔁 Destroca: ${formatDatePT(r.endDate)}</span>`;
+          }
+
+          const cardBorder = isSelectedCard
+            ? 'border-amber-400 ring-2 ring-amber-400/40 bg-slate-800'
+            : (isPending
+              ? 'border-orange-400/60 bg-slate-800/85 hover:bg-slate-800'
+              : 'border-slate-700 bg-slate-800/85 hover:bg-slate-800 hover:border-amber-400/60');
+
+          return `
+            <div data-id="${r.id}" class="swap-rule-card cursor-pointer border ${cardBorder} rounded-2xl p-3 flex items-start justify-between gap-2 text-xs transition shadow-xs">
+              <div class="min-w-0 flex-1 space-y-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="inline-flex items-center font-extrabold text-[11px] px-2 py-0.5 rounded-md shadow-xs"
+                    style="background-color:${cfg1.bg};color:${cfg1.text};">${shifts.s1Sigla}</span>
+                  ${shifts.s2Sigla && cfg2 ? `
+                    <span class="text-[11px] font-extrabold text-amber-300">${shifts.isSameDay ? '+' : '⇄'}</span>
+                    <span class="inline-flex items-center font-extrabold text-[11px] px-2 py-0.5 rounded-md shadow-xs"
+                      style="background-color:${cfg2.bg};color:${cfg2.text};">${shifts.s2Sigla}</span>
+                  ` : ''}
+                  <span class="font-extrabold text-white text-xs">${typeLabel}</span>
+                  ${statusBadge}
+                  ${isSelectedCard ? '<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">👁️ No calendário</span>' : ''}
+                </div>
+
+                <div class="text-[11px] text-slate-200 font-semibold flex flex-wrap items-center gap-1">
+                  <span class="text-white">${elsInfo.e1Short}</span>
+                  <span class="text-amber-300 font-extrabold">${shifts.isSameDay ? '→' : '↔'}</span>
+                  <span class="text-sky-200">${elsInfo.e2Short}</span>
+                </div>
+
+                <div class="text-[11px] flex flex-wrap items-center justify-between gap-1.5 pt-0.5 border-t border-slate-700/70">
+                  <div>${datesHtml}</div>
+                  <button type="button" data-id="${r.id}" class="btn-open-swap-pdf text-[10px] font-bold px-2 py-0.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-300 border border-sky-500/35 transition">
+                    📄 Folha PDF
+                  </button>
+                </div>
+              </div>
+              ${canDeleteThisSwap ? `<button type="button" data-id="${r.id}" title="Anular / Eliminar Troca" class="btn-del-swap px-2.5 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 font-bold shrink-0">✕</button>` : ''}
+            </div>
+          `;
+        }
+
+        const eA = getElementById(r.elA);
+        const eB = getElementById(r.elB);
+        const eC = getElementById(r.elC);
+        const title = r.subType === '1_2' ? 'Troca Certa 1/2' : `Troca Certa 2/4 (${r.elevador || '16-00'})`;
+        const desc = `A: ${eA ? getFirstAndLastName(eA.name) : 'A'} | B: ${eB ? getFirstAndLastName(eB.name) : 'B'} | C: ${eC ? getFirstAndLastName(eC.name) : 'C'} • ${formatDatePT(r.startDate)} a ${formatDatePT(r.endDate)}`;
 
         return `
           <div data-id="${r.id}" class="swap-rule-card cursor-pointer bg-slate-800 hover:bg-slate-700/80 border ${isPending ? 'border-orange-400/60' : 'border-slate-700'} hover:border-amber-400/60 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs transition">
@@ -3007,11 +3436,22 @@
         `;
       }).join('');
 
+      list.querySelectorAll('.btn-open-swap-pdf').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openSwapPdfModal(Number(btn.dataset.id));
+        });
+      });
+
       list.querySelectorAll('.swap-rule-card').forEach((card) => {
         card.addEventListener('click', (e) => {
-          if (e.target.closest('.btn-del-swap')) return;
+          if (e.target.closest('.btn-del-swap') || e.target.closest('.btn-open-swap-pdf')) return;
           const id = Number(card.dataset.id);
-          openSwapPdfModal(id);
+          if (activeSwapCategory === 'normal') {
+            focusNormalSwapInCalendar(id);
+          } else {
+            openSwapPdfModal(id);
+          }
         });
       });
 
@@ -3039,7 +3479,8 @@
             tipoLabel = isSameDay ? 'Troca Normal (6/7)' : 'Troca Normal';
             elementosTexto = `${lbl1} ↔ ${lbl2}`;
             datasTexto =
-              `• Data Início (Troca): ${formatDatePT(rule.startDate)}\n` +
+              `• Data Início (Troca): ${formatDatePT(rule.startDate)}
+` +
               `• Data Fim (Destroca): ${formatDatePT(rule.endDate)}`;
           } else {
             const eA = getElementById(rule.elA);
@@ -3051,16 +3492,23 @@
             tipoLabel = rule.subType === '1_2'
               ? 'Troca Certa 1/2'
               : `Troca Certa 2/4 (${rule.elevador || '16-00'})`;
-            elementosTexto = `A: ${lblA}\n  B: ${lblB}\n  C: ${lblC}`;
+            elementosTexto = `A: ${lblA}
+  B: ${lblB}
+  C: ${lblC}`;
             datasTexto =
-              `• Data Início: ${formatDatePT(rule.startDate)}\n` +
+              `• Data Início: ${formatDatePT(rule.startDate)}
+` +
               `• Data Fim: ${formatDatePT(rule.endDate)}`;
           }
 
           const confirmMsg =
-            `Tem a certeza que pretende anular/eliminar esta Troca (${tipoLabel})?\n` +
-            `Esta ação irá REVERTER a escala dos elementos envolvidos.\n\n` +
-            `${datasTexto}\n` +
+            `Tem a certeza que pretende anular/eliminar esta Troca (${tipoLabel})?
+` +
+            `Esta ação irá REVERTER a escala dos elementos envolvidos.
+
+` +
+            `${datasTexto}
+` +
             `• Elementos: ${elementosTexto}`;
 
           if (isAdmin() && typeof executeAdminSwapDeletionWithPrompt === 'function') {
@@ -3080,7 +3528,9 @@
             const reqEl = getElementById(actingUid);
             const reqName = reqEl ? getFirstAndLastName(reqEl.name) : 'O elemento';
             const cancelConfirmMsg =
-              `Esta troca já tem aceitação.\n\n` +
+              `Esta troca já tem aceitação.
+
+` +
               `Será enviada uma notificação a informar que ${reqName} pretende anular a troca (${tipoLabel}) e a perguntar se aceita. A troca só será apagada e a escala revertida após a concordância.`;
             openConfirmDialog('Solicitar Anulação de Troca', cancelConfirmMsg, () => {
               const res = initiateOrAgreeSwapCancellation(rule, actingUid);
@@ -4380,15 +4830,18 @@
 
       document.getElementById('swapsFilterElementSelect').addEventListener('change', (e) => {
         swapsFilterElementId = Number(e.target.value);
+        selectedNormalSwapId = null;
         renderActiveSwapsList();
       });
       document.getElementById('btnSwapsFilterIndividual').addEventListener('click', () => {
         swapsFilterMode = 'individual';
+        selectedNormalSwapId = null;
         syncSwapsFilterBarUI();
         renderActiveSwapsList();
       });
       document.getElementById('btnSwapsFilterAll').addEventListener('click', () => {
         swapsFilterMode = 'all';
+        selectedNormalSwapId = null;
         syncSwapsFilterBarUI();
         renderActiveSwapsList();
       });
