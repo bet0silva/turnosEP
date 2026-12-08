@@ -1,3 +1,4 @@
+/* Turnos EP — v8_16_27 */
 /* ==================== MODAIS, FORMULÁRIOS, BACKUPS, EXTENSÕES E EVENTOS ==================== */
     let confirmCallback = null;
     let activeSwapCategory = 'normal'; // 'normal' | 'certas'

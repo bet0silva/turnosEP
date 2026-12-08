@@ -1,3 +1,4 @@
+/* Turnos EP — v8_16_27 */
 /* ==================== VISTAS DO CALENDÁRIO (MÊS, SEMANA, DIA) E SINCRONIZAÇÃO DE INTERFACE ==================== */
     let renderedMonths = [];
     let renderedWeeks = [];

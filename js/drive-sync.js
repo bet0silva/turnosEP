@@ -1,4 +1,4 @@
-/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE (v7_12_19) ==================== */
+/* ==================== SINCRONIZAÇÃO GOOGLE APPS SCRIPT & MERGE (v8_16_27) ==================== */
 (function () {
       const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
@@ -1173,7 +1173,9 @@
         const cleanPayload = {
           to: uniqueRecipients.join(','),
           subject: String(emailPayload.subject || 'Turnos EP — Notificação de Troca').trim(),
-          body: String(emailPayload.body || '')
+          body: String(emailPayload.body || ''),
+          name: String(emailPayload.name || emailPayload.senderName || 'Turnos EP').trim(),
+          senderName: String(emailPayload.senderName || emailPayload.name || 'Turnos EP').trim()
         };
         if (emailPayload.replyTo) {
           cleanPayload.replyTo = String(emailPayload.replyTo).trim();

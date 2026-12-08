@@ -1,3 +1,4 @@
+/* Turnos EP — v8_16_27 */
 /* ==================== MOTOR DE TURNOS, CICLO DE 6 DIAS, T0-1 E TROCAS ==================== */
     /* ==================== CÁLCULO DE ESCALA BASE & TROCAS ==================== */
 

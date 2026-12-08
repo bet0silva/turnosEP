@@ -1,3 +1,4 @@
+/* Turnos EP — v8_16_27 */
 /* ==================== EXPORTAÇÃO PDF (LISTAGEM DE ELEMENTOS E FOLHAS DE TROCAS) ==================== */
 
     /* ==================== PDF: LISTAGEM DE ELEMENTOS ==================== */

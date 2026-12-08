@@ -1,3 +1,4 @@
+/* Turnos EP — v8_16_27 */
 /* ==================== EXTENSÕES: MAIÚSCULAS E MINI-CALENDÁRIOS ==================== */
 
 /* ==================== MAIÚSCULAS EM ELEMENTOS E CONVIDADOS (EXCETO EMAIL E PALAVRA-PASSE) ==================== */

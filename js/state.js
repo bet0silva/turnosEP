@@ -1,3 +1,4 @@
+/* Turnos EP — v8_16_27 */
 /* ==================== ESTADO GLOBAL, CONSTANTES, DATAS E PERSISTÊNCIA ==================== */
     window.addEventListener('error', function (event) {
       try {

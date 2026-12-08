@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v7.15.26)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v8.16.27)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1164,6 +1164,7 @@
       window.sendSwapEmailAuto = async function (emailPayload) {
         var payload = Object.assign({
           action: 'send_swap_email',
+          senderName: 'Turnos EP',
           secret: NEW_SECRET,
           appSecret: NEW_SECRET
         }, emailPayload || {});
