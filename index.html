@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v6.12.25)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v7.14.23)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1137,7 +1137,6 @@
       var NEW_SECRET = 'k9mP2vL8xQ4nR7zT1wY6jH3';
       var CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
 
-      // 1. Gravar imediatamente o novo URL e API_SECRET antes de carregar os módulos JS
       try {
         var raw = localStorage.getItem(CFG_KEY);
         var cfg = raw ? JSON.parse(raw) : {};
@@ -1147,17 +1146,8 @@
         localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
       } catch (e) {}
 
-      // 2. Bloquear fecho automático do login enquanto os dados do Drive não forem lidos
       window.__turnosEpDriveReady = false;
       window.__turnosEpLockLogin = true;
-
-      function forceKeepLoginOpen() {
-        if (!window.__turnosEpLockLogin) return;
-        var overlay = document.getElementById('loginOverlay');
-        if (overlay && overlay.classList.contains('hidden')) {
-          overlay.classList.remove('hidden');
-        }
-      }
 
       var overlayEl = document.getElementById('loginOverlay');
       if (overlayEl && typeof MutationObserver !== 'undefined') {
@@ -1170,7 +1160,6 @@
         window.__turnosEpLoginObserver = obs;
       }
 
-      // 3. Helper global para envio automático de emails via POST (sem mailto:)
       window.sendSwapEmailAuto = async function (emailPayload) {
         var payload = Object.assign({
           action: 'send_swap_email',
@@ -1192,18 +1181,18 @@
       };
     })();
   </script>
-  <script src="./js/state.js?v=6.12.25"></script>
-  <script src="./js/shifts-engine.js?v=6.12.25"></script>
-  <script src="./js/auth-notifications.js?v=6.12.25"></script>
-  <script src="./js/drive-sync.js?v=6.12.25"></script>
-  <script src="./js/pdf-exports.js?v=6.12.25"></script>
-  <script src="./js/calendar-views.js?v=6.12.25"></script>
-  <script src="./js/modals-forms.js?v=6.12.25"></script>
-  <script src="./js/mini-calendars.js?v=6.12.25"></script>
+  <script src="./js/state.js?v=7.14.23"></script>
+  <script src="./js/shifts-engine.js?v=7.14.23"></script>
+  <script src="./js/auth-notifications.js?v=7.14.23"></script>
+  <script src="./js/drive-sync.js?v=7.14.23"></script>
+  <script src="./js/pdf-exports.js?v=7.14.23"></script>
+  <script src="./js/calendar-views.js?v=7.14.23"></script>
+  <script src="./js/modals-forms.js?v=7.14.23"></script>
+  <script src="./js/mini-calendars.js?v=7.14.23"></script>
   <script>
     (function () {
-      var NEW_URL = 'https://script.google.com/macros/s/AKfycbwCYUp2el1f_M3Q06PoHsYaIPvGGXBTcCgC3Xezqm8Soj2ZZHQBASrrEDMvB9m1FkgGdA/exec';
-      var NEW_SECRET = 'k9mP2vL8xQ4nR7zT1wY6jH3';
+      var RETRY_DELAY_MS = 1500;
+      var loginUnblockFallbackTimer = null;
 
       function setLoginSyncUI(state, text) {
         var banner = document.getElementById('loginDriveSyncBanner');
@@ -1241,42 +1230,68 @@
       }
 
       function countElementsInData() {
-        if (typeof appState === 'object' && appState) {
-          if (Array.isArray(appState.elements)) return appState.elements.length;
+        if (typeof appState === 'object' && appState && Array.isArray(appState.elements)) {
+          return appState.elements.length;
         }
         return 0;
       }
 
-      window.__onTurnosEpInitialDriveSyncDone = function (success, pulledData) {
-        window.__turnosEpDriveReady = true;
+      function finalizeInitialDriveSync(pulledData, attemptNum) {
+        clearTimeout(loginUnblockFallbackTimer);
         var elCount = countElementsInData();
-        if (success && pulledData) {
+
+        if (pulledData) {
+          window.__turnosEpDriveReady = true;
           setLoginSyncUI('ready', '✅ Dados atualizados (' + elCount + ' elementos). Pode iniciar sessão.');
-        } else if (success && !pulledData) {
-          setLoginSyncUI('error', '⚠️ Ficheiro escalas_drive_data.json vazio no Drive (' + elCount + ' elementos).');
+          if (typeof window.checkLoginOnStartup === 'function' && (!window.currentUser)) {
+            window.checkLoginOnStartup(true);
+          }
+        } else if (attemptNum < 2) {
+          window.__turnosEpDriveReady = false;
+          setLoginSyncUI('loading', '⏳ A ler dados atualizados do Drive...');
+          setTimeout(function () {
+            runDrivePullAttempt(2);
+          }, RETRY_DELAY_MS);
         } else {
+          window.__turnosEpDriveReady = true;
           setLoginSyncUI('error', '⚠️ Não foi possível ler do Drive agora. Verifique a ligação ou tente novamente.');
         }
+      }
+
+      function runDrivePullAttempt(attemptNum) {
+        if (typeof window.pullFromAppsScript !== 'function') {
+          finalizeInitialDriveSync(null, attemptNum);
+          return;
+        }
+
+        window.pullFromAppsScript(true, { forceApply: true })
+          .then(function (data) {
+            finalizeInitialDriveSync(data || null, attemptNum);
+          })
+          .catch(function () {
+            finalizeInitialDriveSync(null, attemptNum);
+          });
+      }
+
+      window.__onTurnosEpInitialDriveSyncDone = function (success, pulledData) {
+        finalizeInitialDriveSync(success ? pulledData : null, 2);
       };
 
       function syncDriveBeforeLogin() {
+        clearTimeout(loginUnblockFallbackTimer);
         window.__turnosEpLockLogin = true;
         window.__turnosEpDriveReady = false;
         setLoginSyncUI('loading', '⏳ A ler dados atualizados do Drive...');
 
-        if (typeof window.pullFromAppsScript === 'function') {
-          window.pullFromAppsScript(true, { forceApply: true }).then(function (data) {
-            window.__onTurnosEpInitialDriveSyncDone(Boolean(data !== undefined), data);
-            if (typeof window.checkLoginOnStartup === 'function' && (!window.currentUser)) {
-              window.checkLoginOnStartup(true);
-            }
-          }).catch(function () {
-            window.__onTurnosEpInitialDriveSyncDone(false, null);
-          });
-        }
+        loginUnblockFallbackTimer = setTimeout(function () {
+          if (!window.__turnosEpDriveReady) {
+            finalizeInitialDriveSync(null, 2);
+          }
+        }, 12000);
+
+        runDrivePullAttempt(1);
       }
 
-      // Liberta o bloqueio do ecrã de login apenas quando o utilizador clicar em Entrar após a leitura terminar
       function attachLoginReleaseHandlers() {
         var loginForm = document.getElementById('loginForm');
         var loginBtn = document.getElementById('btnDoLogin');
@@ -1311,28 +1326,17 @@
         }
       }
 
-      var loginUnblockFallbackTimer = setTimeout(function () {
-        if (!window.__turnosEpDriveReady && typeof window.__onTurnosEpInitialDriveSyncDone === 'function') {
-          window.__onTurnosEpInitialDriveSyncDone(false, null);
-        }
-      }, 8000);
-
-      var origDoneCb = window.__onTurnosEpInitialDriveSyncDone;
-      window.__onTurnosEpInitialDriveSyncDone = function (success, pulledData) {
-        clearTimeout(loginUnblockFallbackTimer);
-        if (typeof origDoneCb === 'function') {
-          origDoneCb(success, pulledData);
-        }
-      };
+      function startInitialSyncOnce() {
+        if (window.__turnosEpInitialSyncStarted) return;
+        window.__turnosEpInitialSyncStarted = true;
+        attachLoginReleaseHandlers();
+        syncDriveBeforeLogin();
+      }
 
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () {
-          attachLoginReleaseHandlers();
-          setLoginSyncUI('loading', '⏳ A ler dados atualizados do Drive...');
-        });
+        document.addEventListener('DOMContentLoaded', startInitialSyncOnce);
       } else {
-        attachLoginReleaseHandlers();
-        setLoginSyncUI('loading', '⏳ A ler dados atualizados do Drive...');
+        startInitialSyncOnce();
       }
     })();
   </script>
