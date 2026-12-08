@@ -78,6 +78,24 @@
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
     }
 
+    .swap-normal-badge {
+      box-shadow: 0 0 0 3.5px #dc2626, 0 0 14px rgba(220, 38, 38, 0.96);
+    }
+
+    .swap-normal-badge::after {
+      background: #dc2626 !important;
+      color: #ffffff !important;
+    }
+
+    .swap-normal-folga-badge {
+      box-shadow: 0 0 0 4px #dc2626, 0 0 15px rgba(220, 38, 38, 0.98);
+    }
+
+    .swap-normal-folga-badge::after {
+      background: #dc2626 !important;
+      color: #ffffff !important;
+    }
+
     .swap-pending-badge {
       box-shadow: 0 0 0 3px #fb923c, 0 0 11px rgba(251, 146, 60, 0.8);
       border: 1.5px dashed #fed7aa !important;
@@ -248,4 +266,3 @@
     #loginConfirmPasswordInput {
       text-transform: none;
     }
-  

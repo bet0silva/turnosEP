@@ -30,9 +30,26 @@
       return `<span title="Este turno tem nota" class="${cls}" style="background-color:${st.bg};color:${st.color};border:1px solid ${st.border};">📝</span>`;
     }
 
+    function getSwapBadgeClass(item) {
+      if (!item) return '';
+      const hasCededNormal = Array.isArray(item.cededNormalSwaps) && item.cededNormalSwaps.length > 0;
+      if (item.pending) return 'swap-pending-badge';
+      if (item.swapped) return item.isNormalSwap ? 'swap-circle-badge swap-normal-badge' : 'swap-circle-badge';
+      if (item.swapFolga) return item.isNormalSwap ? 'swap-folga-badge swap-normal-folga-badge' : 'swap-folga-badge';
+      if (hasCededNormal) return 'swap-circle-badge swap-normal-badge';
+      return '';
+    }
+
+    function formatCededNormalSwapTag(item) {
+      if (!item || !Array.isArray(item.cededNormalSwaps) || item.cededNormalSwaps.length === 0) return '';
+      return item.cededNormalSwaps
+        .map((c) => `${c.pending ? '⏳' : '↻'}${c.sigla}${c.doerName ? `→${c.doerName}` : ''}`)
+        .join(' ');
+    }
+
     function createShiftBadgeHTML(item, sizeMode = 'normal', hasNote = false) {
       const cfg = getShiftConfig(item.code);
-      const swapClass = item.pending ? 'swap-pending-badge' : (item.swapped ? 'swap-circle-badge' : (item.swapFolga ? 'swap-folga-badge' : ''));
+      const swapClass = getSwapBadgeClass(item);
       let sizeClass = 'text-xs px-2 py-0.5 leading-tight';
 
       if (sizeMode === 'compact' || sizeMode === true) {
@@ -117,7 +134,9 @@
       const primaryItem = items[0];
       const cfg = getShiftConfig(primaryItem.code);
       const hasAnyPending = items.some((it) => it.pending);
-      const hasAnySwap = items.some((it) => it.swapped || it.swapFolga);
+      const hasAnyCededNormal = items.some((it) => Array.isArray(it.cededNormalSwaps) && it.cededNormalSwaps.length > 0);
+      const hasAnySwap = items.some((it) => it.swapped || it.swapFolga || (Array.isArray(it.cededNormalSwaps) && it.cededNormalSwaps.length > 0));
+      const hasAnyNormalSwap = items.some((it) => (it.isNormalSwap && (it.swapped || it.swapFolga)) || (Array.isArray(it.cededNormalSwaps) && it.cededNormalSwaps.length > 0));
       const isOwnEl = Boolean(dateISO && el && Number(el.id) === Number(getCurrentUserId()));
       const hasAnyShiftNote = isOwnEl && items.some((it, idx) =>
         typeof hasNoteForShiftItem === 'function' ? hasNoteForShiftItem(dateISO, el.id, it, idx) : false
@@ -125,13 +144,14 @@
       const codesText = items.map((it) => {
         const codeLabel = getShiftConfig(it.code).code;
         const ownerTag = showOwnerParens && it.ownerEl ? formatOwnerInParens(it.ownerEl) : '';
-        return `${codeLabel}${ownerTag}`;
+        const cededTag = formatCededNormalSwapTag(it);
+        return `${codeLabel}${ownerTag}${cededTag ? ` [${cededTag}]` : ''}`;
       }).join('+');
       const scaleLabel = useScaleName ? formatElementScaleNameOnly(el) : formatElementScaleOnly(el);
 
       const widthClass = isFullWidthMonth ? 'w-full' : (useScaleName ? 'min-w-[118px]' : 'min-w-[92px]');
-      const swapOutline = hasAnyPending ? 'ring-2 ring-orange-400 border border-dashed border-orange-200' : (hasAnySwap ? 'ring-2 ring-amber-400' : '');
-      const swapSymbol = hasAnyPending ? ' <span class="text-xs sm:text-sm font-black">⏳</span>' : (hasAnySwap ? ' <span class="text-xs sm:text-sm font-black">↻</span>' : '');
+      const swapOutline = hasAnyPending ? 'ring-2 ring-orange-400 border border-dashed border-orange-200' : (hasAnySwap ? (hasAnyNormalSwap ? 'ring-2 ring-red-600' : 'ring-2 ring-amber-400') : '');
+      const swapSymbol = hasAnyPending ? ' <span class="text-xs sm:text-sm font-black">⏳</span>' : ((hasAnySwap && !hasAnyCededNormal) ? ' <span class="text-xs sm:text-sm font-black">↻</span>' : '');
       const noteBadge = renderShiftNotePillHTML(hasAnyShiftNote, true);
 
       return `
@@ -269,12 +289,13 @@
               const hasItemNote = elObj && typeof hasNoteForShiftItem === 'function'
                 ? hasNoteForShiftItem(dateISO, elObj.id, it, idx)
                 : false;
-              const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending);
+              const cededTag = formatCededNormalSwapTag(it);
+              const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending || cededTag);
               if (!hasSwap) {
                 content.innerHTML += createShiftBadgeHTML(it, 'individual-wide', hasItemNote);
               } else {
                 const cfg = getShiftConfig(it.code);
-                const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
+                const swapClass = getSwapBadgeClass(it);
                 const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
                 let subLineHtml = '';
                 if (isFolgaItem) {
@@ -285,6 +306,8 @@
                   if (coveringShort) parts.push(`Faz ${coveringShort}`);
                   if (swappedSigla) parts.push(`[${swappedSigla}]`);
                   subLineHtml = parts.join(' ');
+                } else if (cededTag) {
+                  subLineHtml = cededTag;
                 } else {
                   const ownerShort = it.ownerEl ? formatElementAbbreviatedName(it.ownerEl) : '';
                   subLineHtml = ownerShort ? `Fazer a ${ownerShort}` : '';
@@ -480,8 +503,9 @@
 
           const renderWeekShiftChips = (shiftItems) => shiftItems.map((it, idx) => {
             const cfg = getShiftConfig(it.code);
-            const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
-            const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending);
+            const swapClass = getSwapBadgeClass(it);
+            const cededTag = formatCededNormalSwapTag(it);
+            const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending || cededTag);
             const hasItemNote = isOwnElement && typeof hasNoteForShiftItem === 'function'
               ? hasNoteForShiftItem(dISO, el.id, it, idx)
               : false;
@@ -496,6 +520,8 @@
                 if (coveringFull || swappedSigla) {
                   swapText = ` <span class="font-semibold opacity-95">• ${coveringFull ? `Faz ${coveringFull}` : ''}${swappedSigla ? ` [${swappedSigla}]` : ''}</span>`;
                 }
+              } else if (cededTag) {
+                swapText = ` <span class="font-semibold opacity-95">• ${cededTag}</span>`;
               } else if (it.ownerEl) {
                 const ownerFull = formatElementFirstLastAndScale(it.ownerEl);
                 swapText = ` <span class="font-semibold opacity-95">• Fazer a ${ownerFull} [${cfg.code}]</span>`;
@@ -672,8 +698,9 @@
 
         const renderDayShiftBadges = (shiftItems) => shiftItems.map((it, idx) => {
           const cfg = getShiftConfig(it.code);
-          const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
-          const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending);
+          const swapClass = getSwapBadgeClass(it);
+          const cededTag = formatCededNormalSwapTag(it);
+          const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending || cededTag);
             const hasItemNote = isOwnElement && typeof hasNoteForShiftItem === 'function'
               ? hasNoteForShiftItem(dISO, el.id, it, idx)
               : false;
@@ -688,6 +715,8 @@
               if (coveringFull || swappedSigla) {
                 swapText = ` <span class="font-semibold opacity-95">• ${coveringFull ? `Faz ${coveringFull}` : ''}${swappedSigla ? ` [${swappedSigla}]` : ''}</span>`;
               }
+            } else if (cededTag) {
+              swapText = ` <span class="font-semibold opacity-95">• ${cededTag}</span>`;
             } else if (it.ownerEl) {
               const ownerFull = formatElementFirstLastAndScale(it.ownerEl);
               swapText = ` <span class="font-semibold opacity-95">• Fazer a ${ownerFull} [${cfg.code}]</span>`;
