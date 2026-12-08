@@ -668,12 +668,30 @@
       const isAccepted = eventType === 'accepted';
       const isApproved = !isAccepted && (rule.status === 'approved' || eventType === 'approved');
       const isCancellationReq = eventType === 'cancellation_request';
+      const isRejected = eventType === 'rejected';
       const isCancelled = eventType === 'cancelled';
 
       let subject = '';
       let lines = [];
 
-      if (isCancellationReq) {
+      if (isRejected) {
+        const rejectorId = Number((extraContext && extraContext.rejectedById) || getCurrentUserId() || 0);
+        const rejEl = rejectorId ? getElementById(rejectorId) : null;
+        const rejName = rejEl ? formatElementShortLabel(rejEl) : 'O colega';
+        subject = `Turnos EP — ${rejName} recusou o seu pedido de ${info.tipoLabel} (${info.datesLabel})`;
+        lines = [
+          'Olá,',
+          '',
+          `O colega ${rejName} recusou o seu pedido de ${info.tipoLabel}:`,
+          `• Tipo: ${info.tipoLabel}`,
+          `• Data(s): ${info.datesLabel}`
+        ];
+        if (info.shiftsLabel) lines.push(`• Turno(s): ${info.shiftsLabel}`);
+        lines.push(
+          '',
+          `Consulte a aplicação Turnos EP em: ${appUrl}`
+        );
+      } else if (isCancellationReq) {
         const crObj = rule.cancellationRequest || {};
         const reqEl = crObj.requestedById ? getElementById(crObj.requestedById) : null;
         const reqName = reqEl ? formatElementShortLabel(reqEl) : (crObj.requestedByAdmin ? 'Administrador' : 'Um elemento');
@@ -2802,6 +2820,11 @@
                 rule.el2 = rule.targetIds[0];
               }
               saveState();
+              if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
+              const requesterTargetId = Number(rule.requestedBy || rule.el1 || 0);
+              if (requesterTargetId > 0 && requesterTargetId !== Number(uid)) {
+                dispatchImmediateSwapEmailNotification(rule, 'rejected', [requesterTargetId], { rejectedById: uid });
+              }
               updateNotificationsBadge(false);
               renderActiveView();
               openNotificationsModal();
@@ -2845,11 +2868,20 @@
             `• Elementos: ${info.resumo}`;
           openConfirmDialog('Recusar / Eliminar Troca', confirmMsg, () => {
             const ruleSnapshot = JSON.parse(JSON.stringify(rule));
+            const requesterId = Number(ruleSnapshot.requestedBy || (ruleSnapshot.category === 'normal' ? ruleSnapshot.el1 : ruleSnapshot.elA) || 0);
+            const isRequesterCancelling = requesterId > 0 && Number(uid) === requesterId;
             if (typeof window.recordDeletedEntity === 'function') window.recordDeletedEntity('swap', id);
             appState.swapRules = appState.swapRules.filter((r) => Number(r.id) !== id);
             saveState();
             if (typeof flushPendingAppsScriptSync === 'function') flushPendingAppsScriptSync();
-            dispatchImmediateSwapEmailNotification(ruleSnapshot, 'cancelled');
+            if (isRequesterCancelling) {
+              const otherRecipients = getSwapParticipants(ruleSnapshot).filter((pid) => Number(pid) !== Number(uid));
+              if (otherRecipients.length > 0) {
+                dispatchImmediateSwapEmailNotification(ruleSnapshot, 'cancelled', otherRecipients);
+              }
+            } else if (requesterId > 0) {
+              dispatchImmediateSwapEmailNotification(ruleSnapshot, 'rejected', [requesterId], { rejectedById: uid });
+            }
             updateNotificationsBadge(false);
             renderActiveView();
             openNotificationsModal();
