@@ -5,7 +5,32 @@
 
     /* ==================== RENDERIZAÇÃO DE BADGES E LINHAS DE ELEMENTO ==================== */
 
-    function createShiftBadgeHTML(item, sizeMode = 'normal') {
+    function getAdaptiveNoteBadgeStyle() {
+      const bg = getUserAppBgColor();
+      if (isHexColorLight(bg)) {
+        return {
+          bg: '#1e1b4b',
+          color: '#ffffff',
+          border: '#f59e0b'
+        };
+      }
+      return {
+        bg: '#fbbf24',
+        color: '#0f172a',
+        border: '#fef3c7'
+      };
+    }
+
+    function renderShiftNotePillHTML(hasNote, compact = false) {
+      if (!hasNote) return '';
+      const st = getAdaptiveNoteBadgeStyle();
+      const cls = compact
+        ? 'inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[8px] font-black leading-none shrink-0 shadow-xs'
+        : 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black leading-none shrink-0 shadow-xs';
+      return `<span title="Este turno tem nota" class="${cls}" style="background-color:${st.bg};color:${st.color};border:1px solid ${st.border};">📝${compact ? '' : ' NOTA'}</span>`;
+    }
+
+    function createShiftBadgeHTML(item, sizeMode = 'normal', hasNote = false) {
       const cfg = getShiftConfig(item.code);
       const swapClass = item.pending ? 'swap-pending-badge' : (item.swapped ? 'swap-circle-badge' : (item.swapFolga ? 'swap-folga-badge' : ''));
       let sizeClass = 'text-xs px-2 py-0.5 leading-tight';
@@ -16,8 +41,10 @@
         sizeClass = 'w-full text-sm sm:text-base py-2 px-1.5 leading-none tracking-wide rounded-lg shadow-xs';
       }
 
-      return `<span class="inline-flex items-center justify-center font-extrabold rounded-md ${sizeClass} ${swapClass}"
-        style="background-color:${cfg.bg};color:${cfg.text};">${cfg.code}</span>`;
+      const notePill = renderShiftNotePillHTML(hasNote, sizeMode === 'compact' || sizeMode === true);
+
+      return `<span class="inline-flex items-center justify-center gap-1 font-extrabold rounded-md ${sizeClass} ${swapClass}"
+        style="background-color:${cfg.bg};color:${cfg.text};"><span>${cfg.code}</span>${notePill}</span>`;
     }
 
     function getShiftSortRank(code, includeFolga = false) {
@@ -80,11 +107,15 @@
       return getFirstAndLastName(el.name);
     }
 
-    function createColoredElementRowHTML(el, items, isFullWidthMonth = true, useScaleName = false, showOwnerParens = false) {
+    function createColoredElementRowHTML(el, items, isFullWidthMonth = true, useScaleName = false, showOwnerParens = false, dateISO = '') {
       const primaryItem = items[0];
       const cfg = getShiftConfig(primaryItem.code);
       const hasAnyPending = items.some((it) => it.pending);
       const hasAnySwap = items.some((it) => it.swapped || it.swapFolga);
+      const isOwnEl = Boolean(dateISO && el && Number(el.id) === Number(getCurrentUserId()));
+      const hasAnyShiftNote = isOwnEl && items.some((it, idx) =>
+        typeof hasNoteForShiftItem === 'function' ? hasNoteForShiftItem(dateISO, el.id, it, idx) : false
+      );
       const codesText = items.map((it) => {
         const codeLabel = getShiftConfig(it.code).code;
         const ownerTag = showOwnerParens && it.ownerEl ? formatOwnerInParens(it.ownerEl) : '';
@@ -95,13 +126,17 @@
       const widthClass = isFullWidthMonth ? 'w-full' : (useScaleName ? 'min-w-[118px]' : 'min-w-[92px]');
       const swapOutline = hasAnyPending ? 'ring-2 ring-orange-400 border border-dashed border-orange-200' : (hasAnySwap ? 'ring-2 ring-amber-400' : '');
       const swapSymbol = hasAnyPending ? ' <span class="text-xs sm:text-sm font-black">⏳</span>' : (hasAnySwap ? ' <span class="text-xs sm:text-sm font-black">↻</span>' : '');
+      const noteBadge = renderShiftNotePillHTML(hasAnyShiftNote, true);
 
       return `
-        <div class="${widthClass} flex items-center px-1.5 py-0.5 rounded-[4px] ${swapOutline}"
+        <div class="${widthClass} flex items-center justify-between px-1.5 py-0.5 rounded-[4px] gap-1 ${swapOutline}"
           style="background-color:${cfg.bg};color:${cfg.text};">
           <span class="w-1/2 text-left text-[9px] sm:text-[10px] font-bold opacity-95 truncate pr-1">${scaleLabel}</span>
-          <span class="w-1/2 text-left text-[10px] sm:text-[11px] font-extrabold tracking-tight truncate">
-            ${codesText}${swapSymbol}
+          <span class="flex-1 flex items-center justify-end gap-1 min-w-0">
+            <span class="text-[10px] sm:text-[11px] font-extrabold tracking-tight truncate">
+              ${codesText}${swapSymbol}
+            </span>
+            ${noteBadge}
           </span>
         </div>
       `;
@@ -224,10 +259,13 @@
           if (items.length === 0) {
             content.innerHTML = `<span class="text-[10px] text-slate-600 text-center">—</span>`;
           } else {
-            items.forEach((it) => {
+            items.forEach((it, idx) => {
+              const hasItemNote = elObj && typeof hasNoteForShiftItem === 'function'
+                ? hasNoteForShiftItem(dateISO, elObj.id, it, idx)
+                : false;
               const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending);
               if (!hasSwap) {
-                content.innerHTML += createShiftBadgeHTML(it, 'individual-wide');
+                content.innerHTML += createShiftBadgeHTML(it, 'individual-wide', hasItemNote);
               } else {
                 const cfg = getShiftConfig(it.code);
                 const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
@@ -245,10 +283,13 @@
                   const ownerShort = it.ownerEl ? formatElementAbbreviatedName(it.ownerEl) : '';
                   subLineHtml = ownerShort ? `Fazer a ${ownerShort}` : '';
                 }
+                const notePill = renderShiftNotePillHTML(hasItemNote, true);
                 content.innerHTML += `
                   <div class="w-full flex flex-col items-center justify-center rounded-lg px-1 py-1 leading-tight shadow-xs ${swapClass}"
                     style="background-color:${cfg.bg};color:${cfg.text};">
-                    <span class="text-xs sm:text-sm font-extrabold tracking-wide">${cfg.code}</span>
+                    <span class="inline-flex items-center justify-center gap-1 text-xs sm:text-sm font-extrabold tracking-wide">
+                      <span>${cfg.code}</span>${notePill}
+                    </span>
                     ${subLineHtml ? `<span class="text-[8.5px] sm:text-[9px] font-bold opacity-95 truncate max-w-full">${subLineHtml}</span>` : ''}
                   </div>
                 `;
@@ -266,12 +307,12 @@
             elementsToDisplay.forEach((el) => {
               const items = getDayItemsForElement(el.id, dateISO);
               if (items.length === 0) return;
-              content.innerHTML += createColoredElementRowHTML(el, items, true, false, true);
+              content.innerHTML += createColoredElementRowHTML(el, items, true, false, true, dateISO);
             });
           } else {
             const orderedTodos = getOrderedElementsForTodos(dateISO);
             orderedTodos.forEach(({ el, items }) => {
-              content.innerHTML += createColoredElementRowHTML(el, items, true);
+              content.innerHTML += createColoredElementRowHTML(el, items, true, false, false, dateISO);
             });
           }
         }
@@ -432,10 +473,14 @@
           const isOwnElement = Number(el.id) === Number(getCurrentUserId());
           const note = isOwnElement && hasAnyNoteForElementOnDate(dISO, el.id);
 
-          const renderWeekShiftChips = (shiftItems) => shiftItems.map((it) => {
+          const renderWeekShiftChips = (shiftItems) => shiftItems.map((it, idx) => {
             const cfg = getShiftConfig(it.code);
             const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
             const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending);
+            const hasItemNote = isOwnElement && typeof hasNoteForShiftItem === 'function'
+              ? hasNoteForShiftItem(dISO, el.id, it, idx)
+              : false;
+            const notePill = renderShiftNotePillHTML(hasItemNote, true);
             const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
             let swapText = '';
             if (hasSwap) {
@@ -458,7 +503,7 @@
           if (appState.displayMode !== 'individual' && items.length > 0) {
             return `
               <div class="flex items-center gap-1">
-                ${createColoredElementRowHTML(el, items, false, true, true)}
+                ${createColoredElementRowHTML(el, items, false, true, true, dISO)}
                 ${note ? '<span class="text-amber-400 text-xs" title="Tem nota">📝</span>' : ''}
               </div>
             `;
@@ -620,10 +665,14 @@
         const isOwnElement = Number(el.id) === Number(getCurrentUserId());
         const notesInputsHtml = isOwnElement ? buildElementNotesHTML(dISO, el, items, 'day') : '';
 
-        const renderDayShiftBadges = (shiftItems) => shiftItems.map((it) => {
+        const renderDayShiftBadges = (shiftItems) => shiftItems.map((it, idx) => {
           const cfg = getShiftConfig(it.code);
           const swapClass = it.pending ? 'swap-pending-badge' : (it.swapped ? 'swap-circle-badge' : (it.swapFolga ? 'swap-folga-badge' : ''));
           const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending);
+            const hasItemNote = isOwnElement && typeof hasNoteForShiftItem === 'function'
+              ? hasNoteForShiftItem(dISO, el.id, it, idx)
+              : false;
+            const notePill = renderShiftNotePillHTML(hasItemNote, false);
           const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
           let swapText = '';
           if (hasSwap) {

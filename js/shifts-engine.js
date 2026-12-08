@@ -1092,6 +1092,23 @@
       );
     }
 
+    function hasNoteForShiftItem(dateISO, elementId, item, itemIndex = 0) {
+      const uid = getCurrentUserId();
+      if (!uid || Number(elementId) !== Number(uid) || !item) return false;
+      const notesObj = appState.notes || {};
+      const prefix = `${getUserNotePrefix()}${dateISO}|${elementId}`;
+      const specificKey = `${prefix}|${item.code}_${itemIndex}`;
+      if (Boolean(notesObj[specificKey])) return true;
+
+      const hasAnySpecificOnDay = Object.keys(notesObj).some(
+        (k) => k.startsWith(`${prefix}|`) && Boolean(notesObj[k])
+      );
+      if (!hasAnySpecificOnDay && itemIndex === 0 && Boolean(notesObj[prefix])) {
+        return true;
+      }
+      return false;
+    }
+
     /* ==================== DIÁLOGO INTERATIVO DE ESCOLHAS ==================== */
 
     function openChoiceDialog({ title, text, inputLabel = null, inputDefault = '', buttons = [] }) {
