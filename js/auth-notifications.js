@@ -1,7 +1,7 @@
-/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v7_12_19) ==================== */
+/* ==================== AUTENTICAÇÃO, NÍVEIS DE ACESSO E NOTIFICAÇÕES (v7_15_24) ==================== */
     const SESSION_KEY = 'turnos_ep_session_v1';
     const APP_LINK_VERSION_KEY = 'turnos_ep_link_version_v1';
-    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v7.12.19'}`;
+    const CURRENT_APP_LINK_SIGNATURE = `${window.location.origin}${window.location.pathname}|${document.title || 'v7.15.24'}`;
     let currentUser = null; // { id, email, level, isGuest, hostElementId, preferredElementId }
     let swapVisibilityMode = 'approved'; // 'approved' | 'all_with_pending'
     let pendingFirstLoginTarget = null; // { type: 'element' | 'guest', id: number }
@@ -930,7 +930,25 @@
       }
     }
 
+    function updatePendingSwapsFilterBadge() {
+      const badge = document.getElementById('swapPendingBadgeCount');
+      if (!badge) return;
+      if (isGuest()) {
+        badge.classList.add('hidden');
+        return;
+      }
+      const pendingRules = getPendingSwapsRequestedByOrInvolvingMe();
+      const count = pendingRules.length;
+      if (count > 0) {
+        badge.textContent = String(count);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
     function updateNotificationsBadge(notifyIfIncreased = false) {
+      updatePendingSwapsFilterBadge();
       const cancelReqsForMe = getPendingCancellationNotificationsForMe();
       const awaitingMe = getPendingSwapsAwaitingMe();
       const certasAcceptances = getCertasAcceptanceNotificationsForMe();
@@ -1011,11 +1029,12 @@
       if (!btnApp || !btnPend) return;
       if (swapVisibilityMode === 'approved') {
         btnApp.className = 'px-2 py-1 text-[11px] font-bold rounded-md bg-emerald-600 text-white shadow-xs transition';
-        btnPend.className = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
+        btnPend.className = 'relative px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
       } else {
-        btnPend.className = 'px-2 py-1 text-[11px] font-bold rounded-md bg-amber-500 text-slate-950 shadow-xs transition';
+        btnPend.className = 'relative px-2 py-1 text-[11px] font-bold rounded-md bg-amber-500 text-slate-950 shadow-xs transition';
         btnApp.className = 'px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition';
       }
+      updatePendingSwapsFilterBadge();
     }
 
     function applyRoleRestrictionsUI(forceSelectOwn = false) {
@@ -1028,8 +1047,8 @@
       }
       const el = !guest && currentUser && currentUser.id ? getElementById(currentUser.id) : null;
 
-      // Exclusivos do Administrador (Nível 1): Backup e Convidados (Nível 3)
-      document.querySelectorAll('[data-nav="backup"], [data-nav="guests"]').forEach((btn) => {
+      // Exclusivos do Administrador (Nível 1): Backup, Convidados (Nível 3) e Sync Drive (Script)
+      document.querySelectorAll('[data-nav="backup"], [data-nav="guests"], [data-nav="script-sync"], #btnOpenScriptSync').forEach((btn) => {
         btn.classList.toggle('hidden', !admin);
       });
 

@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="./1000101809.png" />
   <link rel="apple-touch-icon" href="./1000101809.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <title>Turnos EP — Gestão de Escalas e Trocas (v7.14.23)</title>
+  <title>Turnos EP — Gestão de Escalas e Trocas (v7.15.24)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -204,8 +204,9 @@
         <button id="btnSwapFilterApproved" type="button" class="px-2 py-1 text-[11px] font-bold rounded-md bg-emerald-600 text-white shadow-xs transition">
           Autoriz.
         </button>
-        <button id="btnSwapFilterPending" type="button" class="px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition">
-          + Pend.
+        <button id="btnSwapFilterPending" type="button" class="relative px-2 py-1 text-[11px] font-semibold rounded-md text-slate-300 hover:text-white transition">
+          <span>+ Pend.</span>
+          <span id="swapPendingBadgeCount" class="hidden absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black flex items-center justify-center shadow">0</span>
         </button>
       </div>
 
@@ -1181,14 +1182,14 @@
       };
     })();
   </script>
-  <script src="./js/state.js?v=7.14.23"></script>
-  <script src="./js/shifts-engine.js?v=7.14.23"></script>
-  <script src="./js/auth-notifications.js?v=7.14.23"></script>
-  <script src="./js/drive-sync.js?v=7.14.23"></script>
-  <script src="./js/pdf-exports.js?v=7.14.23"></script>
-  <script src="./js/calendar-views.js?v=7.14.23"></script>
-  <script src="./js/modals-forms.js?v=7.14.23"></script>
-  <script src="./js/mini-calendars.js?v=7.14.23"></script>
+  <script src="./js/state.js?v=7.15.24"></script>
+  <script src="./js/shifts-engine.js?v=7.15.24"></script>
+  <script src="./js/auth-notifications.js?v=7.15.24"></script>
+  <script src="./js/drive-sync.js?v=7.15.24"></script>
+  <script src="./js/pdf-exports.js?v=7.15.24"></script>
+  <script src="./js/calendar-views.js?v=7.15.24"></script>
+  <script src="./js/modals-forms.js?v=7.15.24"></script>
+  <script src="./js/mini-calendars.js?v=7.15.24"></script>
   <script>
     (function () {
       var RETRY_DELAY_MS = 1500;
