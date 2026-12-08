@@ -2,7 +2,7 @@
 (function () {
       const SCRIPT_SYNC_CFG_KEY = 'turnos_ep_apps_script_cfg_v1';
       const LOCAL_STATE_KEY = 'turnos_ep_v5_data';
-      const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwCYUp2el1f_M3Q06PoHsYaIPvGGXBTcCgC3Xezqm8Soj2ZZHQBASrrEDMvB9m1FkgGdA/exec';
+      const DEFAULT_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyhES5vW4NKia7WdY8czF-CadZiViqZSixm0RKBe46JwwqKgPQoWurJjHHX2GfEov4pUA/exec';
       const POLL_INTERVAL_MS = 3000;
 
       function loadScriptSyncCfg() {
