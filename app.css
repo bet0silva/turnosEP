@@ -1,0 +1,223 @@
+/* ==================== TURNOS EP — ESTILOS PRINCIPAIS & TEMA ==================== */
+
+:root {
+  --app-bg: #ffffff;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overscroll-behavior-y: contain;
+}
+
+/* ==================== TEMA CLARO / FUNDO PERSONALIZADO ==================== */
+
+body.light-theme,
+body.light-theme #calendarScrollContainer,
+body.light-theme #monthContinuousView,
+body.light-theme #weekViewContainer,
+body.light-theme #dayViewContainer {
+  background-color: var(--app-bg, #ffffff) !important;
+  color: #0f172a;
+}
+
+body.light-theme .month-block {
+  border-color: #cbd5e1 !important;
+}
+
+body.light-theme .month-block > div:first-child {
+  background-color: rgba(248, 250, 252, 0.95) !important;
+  border-color: #cbd5e1 !important;
+}
+
+body.light-theme .month-block > div:first-child h2 {
+  color: #0f172a !important;
+}
+
+body.light-theme .month-block > div:first-child span {
+  color: #475569 !important;
+}
+
+body.light-theme .month-block .grid.bg-slate-900\/70 {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+body.light-theme .month-block .grid.bg-slate-950 {
+  background-color: var(--app-bg, #ffffff) !important;
+}
+
+body.light-theme .month-block button[data-date],
+body.light-theme .month-block .grid.bg-slate-950 > div {
+  border-color: #cbd5e1 !important;
+}
+
+body.light-theme .month-block button[data-date]:hover {
+  background-color: rgba(226, 232, 240, 0.65) !important;
+}
+
+body.light-theme .month-block button[data-date].today-ring {
+  background-color: rgba(224, 242, 254, 0.65) !important;
+}
+
+body.light-theme .week-block {
+  border-color: #cbd5e1 !important;
+}
+
+body.light-theme .week-block > div:first-child {
+  background-color: rgba(248, 250, 252, 0.95) !important;
+  border-color: #cbd5e1 !important;
+}
+
+body.light-theme .week-block > div:first-child span:first-child {
+  color: #0f172a !important;
+}
+
+body.light-theme .week-day-card,
+body.light-theme .day-block {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+
+body.light-theme .week-day-card .bg-slate-800\/90,
+body.light-theme .day-block .bg-slate-800\/70 {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+
+body.light-theme .week-day-card .text-slate-300,
+body.light-theme .day-block .text-white {
+  color: #0f172a !important;
+}
+
+/* ==================== DESTAQUE DO DIA ATUAL ==================== */
+
+.today-ring {
+  box-shadow: inset 0 0 0 2px #0ea5e9;
+}
+
+/* ==================== AURÉOLAS & SÍMBOLOS DE TROCAS ==================== */
+
+/* Trocas Certas (1/2 e 2/4) — Auréola Amarela grossa */
+.swap-circle-badge,
+.swap-folga-badge {
+  position: relative;
+  box-shadow: 0 0 0 4px #facc15, 0 0 12px rgba(250, 204, 21, 0.95);
+}
+
+.swap-circle-badge::after,
+.swap-folga-badge::after {
+  content: '↻';
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background-color: #facc15;
+  color: #0f172a;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Trocas Normais — Auréola Vermelha igualmente grossa */
+.swap-normal-circle-badge,
+.swap-normal-folga-badge {
+  position: relative;
+  box-shadow: 0 0 0 4px #ef4444, 0 0 12px rgba(239, 68, 68, 0.95);
+}
+
+.swap-normal-circle-badge::after,
+.swap-normal-folga-badge::after {
+  content: '↻';
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background-color: #ef4444;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Trocas Pendentes */
+.swap-pending-badge {
+  position: relative;
+  outline: 2px dashed #fb923c;
+  outline-offset: -1px;
+  box-shadow: 0 0 6px rgba(251, 146, 60, 0.65);
+}
+
+.swap-pending-badge::after {
+  content: '⏳';
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background-color: #fb923c;
+  color: #0f172a;
+  font-size: 8px;
+  font-weight: 900;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* ==================== ANIMAÇÃO DO SINO DE NOTIFICAÇÕES ==================== */
+
+@keyframes bellShake {
+  0%, 100% { transform: rotate(0deg); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(10deg); }
+  60% { transform: rotate(-8deg); }
+  75% { transform: rotate(5deg); }
+}
+
+.bell-shake-anim {
+  display: inline-block;
+  transform-origin: top center;
+  animation: bellShake 1.4s ease-in-out infinite;
+}
+
+/* ==================== BARRA DE SCROLL DISCRETA ==================== */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.7);
+}
