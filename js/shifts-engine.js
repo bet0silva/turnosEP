@@ -539,6 +539,51 @@
         const turnoEl1Desc = turnoEl1 ? formatShiftCodeAndHoursForUser(turnoEl1) : '';
         const turnoEl2Desc = turnoEl2Clean ? formatShiftCodeAndHoursForUser(turnoEl2Clean) : '';
 
+        const replaceCededWithFolgaOrCard = (codesList, doerObj, ownerObj, doerNameStr, noteForFolga, notePrefixCard) => {
+          const indicesToReplace = [];
+          const remaining = [];
+          items.forEach((it) => {
+            if (codesList.includes(it.code) && !it.isCededNormalCard) {
+              indicesToReplace.push(remaining.length);
+            } else {
+              remaining.push(it);
+            }
+          });
+          const hasOtherWork = remaining.some((it) => WORK_SHIFT_CODES.includes(it.code) && !it.isCededNormalCard);
+          if (!hasOtherWork) {
+            items = [{
+              code: 'F',
+              swapped: false,
+              swapFolga: true,
+              isNormalSwap: true,
+              doerEl: doerObj || ownerObj,
+              ownerEl: ownerObj,
+              swappedShiftCode: codesList.join('+'),
+              pending: rulePending,
+              note: noteForFolga
+            }];
+            return;
+          }
+          const filteredRemaining = remaining.filter((it) => it.code !== 'F');
+          const sigLabel = codesList.map((c) => getCustomShiftSigla(c)).join('+');
+          const cardItem = {
+            code: codesList[0],
+            swapped: false,
+            swapFolga: false,
+            isNormalSwap: true,
+            isCededNormalCard: true,
+            cededShiftCode: codesList.join('+'),
+            cededSigla: sigLabel,
+            doerEl: doerObj,
+            ownerEl: ownerObj,
+            pending: rulePending,
+            note: `${notePrefixCard}: ${doerNameStr || 'Colega'} faz ${sigLabel}`
+          };
+          const insertAt = indicesToReplace.length > 0 ? Math.min(indicesToReplace[0], filteredRemaining.length) : filteredRemaining.length;
+          filteredRemaining.splice(insertAt, 0, cardItem);
+          items = filteredRemaining;
+        };
+
         if (isSameDayAccumulation) {
           if (dateISO === dataTroca && shift2CodesList.length > 0) {
             if (elId === el1) {
@@ -556,88 +601,34 @@
                 });
               });
             } else if (elId === el2) {
-              shift2CodesList.forEach((sc2) => {
-                const idx = items.findIndex((it) => it.code === sc2);
-                if (idx !== -1) items.splice(idx, 1);
-              });
-              const hasOtherWork = items.some((it) => WORK_SHIFT_CODES.includes(it.code));
-              if (!hasOtherWork) {
-                items = [{
-                  code: 'F',
-                  swapped: false,
-                  swapFolga: true,
-                  isNormalSwap: true,
-                  doerEl: e1Obj,
-                  ownerEl: e2Obj,
-                  swappedShiftCode: shift2CodesList.join('+'),
-                  pending: rulePending,
-                  note: `${pendPrefix}Folga derivada de troca (${name1} acumula ${turnoEl2Desc})`
-                }];
-              } else {
-                const cededSummary = shift2CodesList.map((sc2) => ({
-                  code: sc2,
-                  sigla: getCustomShiftSigla(sc2),
-                  doerName: e1Obj ? formatElementAbbreviatedName(e1Obj) : (rulePending ? 'pendente' : ''),
-                  pending: rulePending
-                }));
-                items = items
-                  .filter((it) => it.code !== 'F')
-                  .map((it) => ({
-                    ...it,
-                    cededNormalSwaps: [
-                      ...(Array.isArray(it.cededNormalSwaps) ? it.cededNormalSwaps : []),
-                      ...cededSummary
-                    ],
-                    pending: it.pending || (rulePending && cededSummary.length > 0)
-                  }));
-              }
+              replaceCededWithFolgaOrCard(
+                shift2CodesList,
+                e1Obj,
+                e2Obj,
+                name1,
+                `${pendPrefix}Folga derivada de troca (${name1} acumula ${turnoEl2Desc})`,
+                `${pendPrefix}Troca normal`
+              );
             }
           }
         } else {
           if (dateISO === dataTroca && shift1CodesList.length > 0) {
             if (elId === el1) {
-              shift1CodesList.forEach((sc1) => {
-                const idx = items.findIndex((it) => it.code === sc1);
-                if (idx !== -1) items.splice(idx, 1);
-              });
-              const hasOtherWork = items.some((it) => WORK_SHIFT_CODES.includes(it.code));
-              if (!hasOtherWork) {
-                items = [{
-                  code: 'F',
-                  swapped: false,
-                  swapFolga: true,
-                  isNormalSwap: true,
-                  doerEl: e2Obj || e1Obj,
-                  ownerEl: e1Obj,
-                  swappedShiftCode: shift1CodesList.join('+'),
-                  pending: rulePending,
-                  note: `${pendPrefix}Folga derivada de troca (${name2} faz ${turnoEl1Desc})`
-                }];
-              } else {
-                const cededSummary = shift1CodesList.map((sc1) => ({
-                  code: sc1,
-                  sigla: getCustomShiftSigla(sc1),
-                  doerName: e2Obj ? formatElementAbbreviatedName(e2Obj) : (rulePending ? 'pendente' : ''),
-                  pending: rulePending
-                }));
-                items = items
-                  .filter((it) => it.code !== 'F')
-                  .map((it) => ({
-                    ...it,
-                    cededNormalSwaps: [
-                      ...(Array.isArray(it.cededNormalSwaps) ? it.cededNormalSwaps : []),
-                      ...cededSummary
-                    ],
-                    pending: it.pending || (rulePending && cededSummary.length > 0)
-                  }));
-              }
+              replaceCededWithFolgaOrCard(
+                shift1CodesList,
+                e2Obj,
+                e1Obj,
+                name2,
+                `${pendPrefix}Folga derivada de troca (${name2} faz ${turnoEl1Desc})`,
+                `${pendPrefix}Troca normal`
+              );
             } else if (elId === el2 || isPendingTarget) {
               const curDoerObj = getElementById(elId);
               items = ensureElementHasOwnBaseShiftOnDate(items, elId, dateISO, shift1CodesList[0]);
               items = items.filter((it) => it.code !== 'F');
 
               const existingWorkCodes = items
-                .filter((it) => WORK_SHIFT_CODES.includes(it.code))
+                .filter((it) => WORK_SHIFT_CODES.includes(it.code) && !it.isCededNormalCard)
                 .map((it) => formatShiftCodeAndHoursForUser(it.code));
 
               const extraNote = existingWorkCodes.length > 0
@@ -645,9 +636,9 @@
                 : '';
 
               shift1CodesList.forEach((sc1) => {
-                const alreadyHasSc1 = items.some((it) => it.code === sc1);
+                const alreadyHasSc1 = items.some((it) => it.code === sc1 && !it.isCededNormalCard);
                 if (alreadyHasSc1) {
-                  items = items.map((it) => it.code === sc1
+                  items = items.map((it) => (it.code === sc1 && !it.isCededNormalCard)
                     ? {
                         ...it,
                         swapped: true,
@@ -690,41 +681,14 @@
                 });
               });
             } else if (elId === el2) {
-              shift2CodesList.forEach((sc2) => {
-                const idx = items.findIndex((it) => it.code === sc2);
-                if (idx !== -1) items.splice(idx, 1);
-              });
-              const hasOtherWork = items.some((it) => WORK_SHIFT_CODES.includes(it.code));
-              if (!hasOtherWork) {
-                items = [{
-                  code: 'F',
-                  swapped: false,
-                  swapFolga: true,
-                  isNormalSwap: true,
-                  doerEl: e1Obj,
-                  ownerEl: e2Obj,
-                  swappedShiftCode: shift2CodesList.join('+'),
-                  pending: rulePending,
-                  note: `${pendPrefix}Folga derivada de destroca (ref. ${formatDatePT(dataTroca)}: ${name1} faz ${turnoEl2Desc})`
-                }];
-              } else {
-                const cededSummary = shift2CodesList.map((sc2) => ({
-                  code: sc2,
-                  sigla: getCustomShiftSigla(sc2),
-                  doerName: e1Obj ? formatElementAbbreviatedName(e1Obj) : (rulePending ? 'pendente' : ''),
-                  pending: rulePending
-                }));
-                items = items
-                  .filter((it) => it.code !== 'F')
-                  .map((it) => ({
-                    ...it,
-                    cededNormalSwaps: [
-                      ...(Array.isArray(it.cededNormalSwaps) ? it.cededNormalSwaps : []),
-                      ...cededSummary
-                    ],
-                    pending: it.pending || (rulePending && cededSummary.length > 0)
-                  }));
-              }
+              replaceCededWithFolgaOrCard(
+                shift2CodesList,
+                e1Obj,
+                e2Obj,
+                name1,
+                `${pendPrefix}Folga derivada de destroca (ref. ${formatDatePT(dataTroca)}: ${name1} faz ${turnoEl2Desc})`,
+                `${pendPrefix}Destroca (ref. ${formatDatePT(dataTroca)})`
+              );
             }
           }
 
@@ -756,41 +720,14 @@
                   });
                 });
               } else if (elId === candId) {
-                accShiftCodes.forEach((scAcc) => {
-                  const idx = items.findIndex((it) => it.code === scAcc);
-                  if (idx !== -1) items.splice(idx, 1);
-                });
-                const hasOtherWork = items.some((it) => WORK_SHIFT_CODES.includes(it.code));
-                if (!hasOtherWork) {
-                  items = [{
-                    code: 'F',
-                    swapped: false,
-                    swapFolga: true,
-                    isNormalSwap: true,
-                    doerEl: e1Obj,
-                    ownerEl: candElObj,
-                    swappedShiftCode: accShiftCodes.join('+'),
-                    pending: true,
-                    note: `[Por autorizar] Folga derivada da destroca proposta (ref. ${formatDatePT(dataTroca)}: ${name1} faz ${accShiftDesc})`
-                  }];
-                } else {
-                  const cededSummary = accShiftCodes.map((scAcc) => ({
-                    code: scAcc,
-                    sigla: getCustomShiftSigla(scAcc),
-                    doerName: e1Obj ? formatElementAbbreviatedName(e1Obj) : 'pendente',
-                    pending: true
-                  }));
-                  items = items
-                    .filter((it) => it.code !== 'F')
-                    .map((it) => ({
-                      ...it,
-                      cededNormalSwaps: [
-                        ...(Array.isArray(it.cededNormalSwaps) ? it.cededNormalSwaps : []),
-                        ...cededSummary
-                      ],
-                      pending: true
-                    }));
-                }
+                replaceCededWithFolgaOrCard(
+                  accShiftCodes,
+                  e1Obj,
+                  candElObj,
+                  name1,
+                  `[Por autorizar] Folga derivada da destroca proposta (ref. ${formatDatePT(dataTroca)}: ${name1} faz ${accShiftDesc})`,
+                  `[Por autorizar] Destroca proposta (ref. ${formatDatePT(dataTroca)})`
+                );
               }
             });
           }

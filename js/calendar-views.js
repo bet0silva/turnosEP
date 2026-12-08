@@ -32,19 +32,25 @@
 
     function getSwapBadgeClass(item) {
       if (!item) return '';
-      const hasCededNormal = Array.isArray(item.cededNormalSwaps) && item.cededNormalSwaps.length > 0;
-      if (item.pending) return 'swap-pending-badge';
+      if (item.isCededNormalCard) {
+        return item.pending ? 'swap-ceded-pending-card' : 'swap-ceded-card';
+      }
+      if (item.pending) {
+        return (item.swapFolga && item.isNormalSwap) ? 'swap-normal-folga-pending-badge' : 'swap-pending-badge';
+      }
       if (item.swapped) return item.isNormalSwap ? 'swap-circle-badge swap-normal-badge' : 'swap-circle-badge';
       if (item.swapFolga) return item.isNormalSwap ? 'swap-folga-badge swap-normal-folga-badge' : 'swap-folga-badge';
-      if (hasCededNormal) return 'swap-circle-badge swap-normal-badge';
       return '';
     }
 
-    function formatCededNormalSwapTag(item) {
-      if (!item || !Array.isArray(item.cededNormalSwaps) || item.cededNormalSwaps.length === 0) return '';
-      return item.cededNormalSwaps
-        .map((c) => `${c.pending ? '⏳' : '↻'}${c.sigla}${c.doerName ? `→${c.doerName}` : ''}`)
-        .join(' ');
+    function formatCededNormalCardText(item, fullScale = false) {
+      if (!item || !item.isCededNormalCard) return '';
+      const doerShort = item.doerEl
+        ? (fullScale ? formatElementFirstLastAndScale(item.doerEl) : formatElementAbbreviatedName(item.doerEl))
+        : (item.pending ? 'Pendente' : '');
+      const sig = item.cededSigla || getCustomShiftSigla(item.code);
+      if (doerShort) return `Faz ${doerShort} [${sig}]`;
+      return `Pendente [${sig}]`;
     }
 
     function createShiftBadgeHTML(item, sizeMode = 'normal', hasNote = false) {
@@ -131,27 +137,29 @@
     }
 
     function createColoredElementRowHTML(el, items, isFullWidthMonth = true, useScaleName = false, showOwnerParens = false, dateISO = '') {
-      const primaryItem = items[0];
+      const activeItems = items.filter((it) => !it.isCededNormalCard);
+      const cededCards = items.filter((it) => it.isCededNormalCard);
+      const primaryItem = activeItems[0] || items[0];
       const cfg = getShiftConfig(primaryItem.code);
       const hasAnyPending = items.some((it) => it.pending);
-      const hasAnyCededNormal = items.some((it) => Array.isArray(it.cededNormalSwaps) && it.cededNormalSwaps.length > 0);
-      const hasAnySwap = items.some((it) => it.swapped || it.swapFolga || (Array.isArray(it.cededNormalSwaps) && it.cededNormalSwaps.length > 0));
-      const hasAnyNormalSwap = items.some((it) => (it.isNormalSwap && (it.swapped || it.swapFolga)) || (Array.isArray(it.cededNormalSwaps) && it.cededNormalSwaps.length > 0));
+      const hasAnySwap = items.some((it) => it.swapped || it.swapFolga || it.isCededNormalCard);
+      const hasAnyNormalSwap = items.some((it) => (it.isNormalSwap && (it.swapped || it.swapFolga)) || it.isCededNormalCard);
       const isOwnEl = Boolean(dateISO && el && Number(el.id) === Number(getCurrentUserId()));
       const hasAnyShiftNote = isOwnEl && items.some((it, idx) =>
         typeof hasNoteForShiftItem === 'function' ? hasNoteForShiftItem(dateISO, el.id, it, idx) : false
       );
-      const codesText = items.map((it) => {
+      const mainCodesText = (activeItems.length > 0 ? activeItems : items).map((it) => {
         const codeLabel = getShiftConfig(it.code).code;
         const ownerTag = showOwnerParens && it.ownerEl ? formatOwnerInParens(it.ownerEl) : '';
-        const cededTag = formatCededNormalSwapTag(it);
-        return `${codeLabel}${ownerTag}${cededTag ? ` [${cededTag}]` : ''}`;
+        return `${codeLabel}${ownerTag}`;
       }).join('+');
+      const cededExtraText = cededCards.map((c) => formatCededNormalCardText(c, false)).filter(Boolean).join(' • ');
+      const codesText = cededExtraText ? `${mainCodesText} (${cededExtraText})` : mainCodesText;
       const scaleLabel = useScaleName ? formatElementScaleNameOnly(el) : formatElementScaleOnly(el);
 
       const widthClass = isFullWidthMonth ? 'w-full' : (useScaleName ? 'min-w-[118px]' : 'min-w-[92px]');
       const swapOutline = hasAnyPending ? 'ring-2 ring-orange-400 border border-dashed border-orange-200' : (hasAnySwap ? (hasAnyNormalSwap ? 'ring-2 ring-red-600' : 'ring-2 ring-amber-400') : '');
-      const swapSymbol = hasAnyPending ? ' <span class="text-xs sm:text-sm font-black">⏳</span>' : ((hasAnySwap && !hasAnyCededNormal) ? ' <span class="text-xs sm:text-sm font-black">↻</span>' : '');
+      const swapSymbol = hasAnyPending ? ' <span class="text-xs sm:text-sm font-black">⏳</span>' : (hasAnySwap ? ' <span class="text-xs sm:text-sm font-black">↻</span>' : '');
       const noteBadge = renderShiftNotePillHTML(hasAnyShiftNote, true);
 
       return `
@@ -289,10 +297,20 @@
               const hasItemNote = elObj && typeof hasNoteForShiftItem === 'function'
                 ? hasNoteForShiftItem(dateISO, elObj.id, it, idx)
                 : false;
-              const cededTag = formatCededNormalSwapTag(it);
-              const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending || cededTag);
+              const isCededCard = Boolean(it.isCededNormalCard);
+              const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending || isCededCard);
               if (!hasSwap) {
                 content.innerHTML += createShiftBadgeHTML(it, 'individual-wide', hasItemNote);
+              } else if (isCededCard) {
+                const swapClass = getSwapBadgeClass(it);
+                const cededLabel = formatCededNormalCardText(it, false);
+                const notePill = renderShiftNotePillHTML(hasItemNote, true);
+                content.innerHTML += `
+                  <div class="relative w-full flex flex-col items-center justify-center px-1.5 py-1 leading-tight ${swapClass}">
+                    <span class="text-[9px] sm:text-[10px] font-extrabold tracking-tight truncate max-w-full ${hasItemNote ? 'pr-3.5' : ''}">${cededLabel}</span>
+                    ${hasItemNote ? `<span class="absolute right-1 top-1">${notePill}</span>` : ''}
+                  </div>
+                `;
               } else {
                 const cfg = getShiftConfig(it.code);
                 const swapClass = getSwapBadgeClass(it);
@@ -306,8 +324,6 @@
                   if (coveringShort) parts.push(`Faz ${coveringShort}`);
                   if (swappedSigla) parts.push(`[${swappedSigla}]`);
                   subLineHtml = parts.join(' ');
-                } else if (cededTag) {
-                  subLineHtml = cededTag;
                 } else {
                   const ownerShort = it.ownerEl ? formatElementAbbreviatedName(it.ownerEl) : '';
                   subLineHtml = ownerShort ? `Fazer a ${ownerShort}` : '';
@@ -504,12 +520,16 @@
           const renderWeekShiftChips = (shiftItems) => shiftItems.map((it, idx) => {
             const cfg = getShiftConfig(it.code);
             const swapClass = getSwapBadgeClass(it);
-            const cededTag = formatCededNormalSwapTag(it);
-            const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending || cededTag);
+            const isCededCard = Boolean(it.isCededNormalCard);
+            const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending || isCededCard);
             const hasItemNote = isOwnElement && typeof hasNoteForShiftItem === 'function'
               ? hasNoteForShiftItem(dISO, el.id, it, idx)
               : false;
             const notePill = renderShiftNotePillHTML(hasItemNote, true);
+            if (isCededCard) {
+              const cededLabel = formatCededNormalCardText(it, true);
+              return `<span class="inline-flex items-center justify-between gap-1 font-extrabold text-[10px] px-2 py-0.5 leading-tight ${swapClass}"><span>${cededLabel}</span>${notePill}</span>`;
+            }
             const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
             let swapText = '';
             if (hasSwap) {
@@ -520,8 +540,6 @@
                 if (coveringFull || swappedSigla) {
                   swapText = ` <span class="font-semibold opacity-95">• ${coveringFull ? `Faz ${coveringFull}` : ''}${swappedSigla ? ` [${swappedSigla}]` : ''}</span>`;
                 }
-              } else if (cededTag) {
-                swapText = ` <span class="font-semibold opacity-95">• ${cededTag}</span>`;
               } else if (it.ownerEl) {
                 const ownerFull = formatElementFirstLastAndScale(it.ownerEl);
                 swapText = ` <span class="font-semibold opacity-95">• Fazer a ${ownerFull} [${cfg.code}]</span>`;
@@ -699,12 +717,16 @@
         const renderDayShiftBadges = (shiftItems) => shiftItems.map((it, idx) => {
           const cfg = getShiftConfig(it.code);
           const swapClass = getSwapBadgeClass(it);
-          const cededTag = formatCededNormalSwapTag(it);
-          const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending || cededTag);
+          const isCededCard = Boolean(it.isCededNormalCard);
+          const hasSwap = Boolean(it.swapped || it.swapFolga || it.pending || isCededCard);
             const hasItemNote = isOwnElement && typeof hasNoteForShiftItem === 'function'
               ? hasNoteForShiftItem(dISO, el.id, it, idx)
               : false;
             const notePill = renderShiftNotePillHTML(hasItemNote, false);
+          if (isCededCard) {
+            const cededLabel = formatCededNormalCardText(it, true);
+            return `<span class="inline-flex items-center justify-between gap-1.5 font-extrabold text-xs px-2.5 py-0.5 leading-tight ${swapClass}"><span>${cededLabel}</span>${notePill}</span>`;
+          }
           const isFolgaItem = String(it.code || '').toUpperCase() === 'F';
           let swapText = '';
           if (hasSwap) {
@@ -715,8 +737,6 @@
               if (coveringFull || swappedSigla) {
                 swapText = ` <span class="font-semibold opacity-95">• ${coveringFull ? `Faz ${coveringFull}` : ''}${swappedSigla ? ` [${swappedSigla}]` : ''}</span>`;
               }
-            } else if (cededTag) {
-              swapText = ` <span class="font-semibold opacity-95">• ${cededTag}</span>`;
             } else if (it.ownerEl) {
               const ownerFull = formatElementFirstLastAndScale(it.ownerEl);
               swapText = ` <span class="font-semibold opacity-95">• Fazer a ${ownerFull} [${cfg.code}]</span>`;
