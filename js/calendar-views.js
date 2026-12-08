@@ -145,10 +145,10 @@
 
       const widthClass = isFullWidthMonth ? 'w-full' : (useScaleName ? 'min-w-[118px]' : 'min-w-[92px]');
       const swapOutline = hasAnyPending
-        ? 'ring-2 ring-amber-300 border border-dashed border-white'
+        ? 'ring-2 ring-orange-400 border border-dashed border-orange-200'
         : (hasAnyNormalSwap
-          ? 'ring-2 ring-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.85)]'
-          : (hasAnySwap ? 'ring-2 ring-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.75)]' : ''));
+          ? 'ring-[2.5px] ring-red-500 shadow-[0_0_9px_rgba(239,68,68,0.9)]'
+          : (hasAnySwap ? 'ring-[2.5px] ring-amber-400 shadow-[0_0_9px_rgba(250,204,21,0.85)]' : ''));
       const swapSymbol = hasAnyPending ? ' <span class="text-xs sm:text-sm font-black">⏳</span>' : (hasAnySwap ? ' <span class="text-xs sm:text-sm font-black">↻</span>' : '');
       const noteBadge = renderShiftNotePillHTML(hasAnyShiftNote, true);
 
