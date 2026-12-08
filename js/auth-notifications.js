@@ -868,23 +868,65 @@
 
     function getFirstPendingSwapDateForCurrentUser() {
       const uid = getCurrentUserId();
-      if (!uid) return null;
-      const pending = (appState.swapRules || []).filter((r) => {
+      const selElId = appState && appState.selectedElement ? Number(appState.selectedElement) : 0;
+      const allPending = (appState.swapRules || []).filter((r) => {
         if (!r || r.status !== 'pending') return false;
+        if (!r.startDate || !/^\d{4}-\d{2}-\d{2}$/.test(r.startDate)) return false;
         if (isAdmin()) return true;
+        if (!uid) return false;
         return getSwapParticipants(r).includes(uid) || Number(r.requestedBy) === uid;
       });
-      if (pending.length === 0) return null;
-      const dates = pending
-        .map((r) => r.startDate)
-        .filter((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
-        .sort();
-      if (dates.length === 0) return null;
-      const todayISO = formatDateISO(new Date());
-      const upcoming = dates.find((d) => d >= todayISO);
-      return upcoming || dates[0];
+      if (allPending.length === 0) return null;
+
+      const pickEarliestOrUpcoming = (rulesList) => {
+        const dates = rulesList.map((r) => r.startDate).sort();
+        if (dates.length === 0) return null;
+        const todayISO = formatDateISO(new Date());
+        return dates.find((d) => d >= todayISO) || dates[0];
+      };
+
+      if (selElId > 0) {
+        const forSelected = allPending.filter((r) => getSwapParticipants(r).includes(selElId) || Number(r.requestedBy) === selElId);
+        const pickedForSel = pickEarliestOrUpcoming(forSelected);
+        if (pickedForSel) return pickedForSel;
+      }
+
+      return pickEarliestOrUpcoming(allPending);
     }
     window.getFirstPendingSwapDateForCurrentUser = getFirstPendingSwapDateForCurrentUser;
+
+    function jumpCalendarToSwapDate(dateISO, includePending = false) {
+      if (!dateISO || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateISO).trim())) return false;
+      const cleanISO = String(dateISO).trim();
+      if (includePending && typeof swapVisibilityMode !== 'undefined' && !isGuest()) {
+        swapVisibilityMode = 'all_with_pending';
+        if (typeof syncSwapVisibilityFilterUI === 'function') syncSwapVisibilityFilterUI();
+      }
+      if (typeof appState === 'object' && appState) {
+        appState.focusedDate = cleanISO;
+        if (appState.viewMode !== 'month') {
+          appState.viewMode = 'month';
+          if (typeof syncControlsUI === 'function') syncControlsUI();
+        }
+        if (typeof saveState === 'function') saveState(false, true);
+        if (typeof renderActiveView === 'function') renderActiveView();
+      }
+      const dtObj = parseDateISO(cleanISO);
+      const yr = dtObj.getFullYear();
+      const mo = dtObj.getMonth();
+      setTimeout(() => {
+        const container = document.getElementById('monthContinuousView');
+        const scrollEl = document.getElementById('calendarScrollContainer');
+        const targetBlock = container && container.querySelector(`.month-block[data-year="${yr}"][data-month="${mo}"]`);
+        if (targetBlock && scrollEl) {
+          scrollEl.scrollTop = Math.max(0, targetBlock.offsetTop - scrollEl.offsetTop);
+        } else if (typeof scrollToMonth === 'function') {
+          scrollToMonth(yr, mo, 'auto');
+        }
+      }, 40);
+      return true;
+    }
+    window.jumpCalendarToSwapDate = jumpCalendarToSwapDate;
 
     function getFinalizedSwapNotificationsForMe() {
       const uid = getCurrentUserId();
@@ -2686,6 +2728,7 @@
           renderActiveView();
           openNotificationsModal();
           const candEl = getElementById(chosenCandId);
+          if (rule.startDate && typeof jumpCalendarToSwapDate === 'function') jumpCalendarToSwapDate(rule.startDate, false);
           showToast(`Troca aceite definitivamente com ${candEl ? getFirstAndLastName(candEl.name) : 'o elemento'}!`);
         });
       });
@@ -2806,6 +2849,7 @@
             updateNotificationsBadge(false);
             renderActiveView();
             openNotificationsModal();
+            if (rule.startDate && typeof jumpCalendarToSwapDate === 'function') jumpCalendarToSwapDate(rule.startDate, false);
             showToast('Troca aceite e oficializada no calendário!');
             return;
           }
@@ -3016,6 +3060,9 @@
               updateNotificationsBadge(false);
               renderActiveView();
               openNotificationsModal();
+              const nextPend = typeof getFirstPendingSwapDateForCurrentUser === 'function' ? getFirstPendingSwapDateForCurrentUser() : null;
+              if (nextPend && typeof jumpCalendarToSwapDate === 'function') jumpCalendarToSwapDate(nextPend, true);
+              else if (ruleSnapshot.startDate && typeof jumpCalendarToSwapDate === 'function') jumpCalendarToSwapDate(ruleSnapshot.startDate, false);
               showToast('Pedido de troca recusado! O requerente será notificado e o calendário pendente foi revertido.');
             }
           });
@@ -3094,6 +3141,13 @@
           openNotificationsModal();
         });
       });
+
+      const firstPendingIso = typeof getFirstPendingSwapDateForCurrentUser === 'function'
+        ? getFirstPendingSwapDateForCurrentUser()
+        : null;
+      if (firstPendingIso && typeof jumpCalendarToSwapDate === 'function') {
+        jumpCalendarToSwapDate(firstPendingIso, true);
+      }
 
       document.getElementById('notificationsModal').classList.remove('hidden');
     }

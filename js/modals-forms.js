@@ -5088,8 +5088,17 @@
       document.getElementById('btnSwapFilterPending')?.addEventListener('click', () => {
         swapVisibilityMode = 'all_with_pending';
         syncSwapVisibilityFilterUI();
-        renderActiveView();
-        showToast('A mostrar trocas autorizadas e trocas por autorizar (⏳).');
+        const firstPendingDate = typeof getFirstPendingSwapDateForCurrentUser === 'function'
+          ? getFirstPendingSwapDateForCurrentUser()
+          : null;
+        if (firstPendingDate && typeof jumpCalendarToSwapDate === 'function') {
+          const dtObj = parseDateISO(firstPendingDate);
+          jumpCalendarToSwapDate(firstPendingDate, true);
+          showToast(`A mostrar trocas pendentes (⏳) — ${MONTH_NAMES[dtObj.getMonth()]} ${dtObj.getFullYear()} (${formatDatePT(firstPendingDate)}).`);
+        } else {
+          renderActiveView();
+          showToast('A mostrar trocas autorizadas e trocas por autorizar (⏳).');
+        }
       });
 
       advanceRollingSchedulesToToday(false);
